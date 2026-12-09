@@ -8,7 +8,10 @@
 // It is also the backup: if the laptop dies mid-session, the game goes on with these
 // sheets, so each one carries the state at the moment of printing.
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
-import { showTerm, usedOf, type CharacterState, type PrintData, type SheetSummary, type TermKind, type TermMode } from '@holotable/protocol';
+import {
+  showTerm, usedOf, type CharacterState, type PrintData, type PrintEntry, type SheetDescriptions,
+  type SheetSummary, type TermKind, type TermMode,
+} from '@holotable/protocol';
 import { readMode } from './terms.js';
 import {
   Ability, ArmorClass, FeatureRow, Group, Panel, Pill, Sheet, SheetHeader, SkillRow, Ticks,
@@ -50,9 +53,25 @@ export function propertyText(term: (kind: TermKind, en: string) => string, raw: 
 /** "2nd" → "2": the books' ordinal, as a plain number for the sheet. */
 export const levelNumber = (ordinal: string): string => /^(\d+)/.exec(ordinal)?.[1] ?? ordinal;
 
+/** Whether the sheet prints in full (F-129). The device remembers the last choice. */
+const FULL_KEY = 'holotable:print-full';
+
+function readFull(search: string): boolean {
+  const param = new URLSearchParams(search).get('full');
+  if (param === '1' || param === 'yes') return true;
+  if (param === '0' || param === 'no') return false;
+  try {
+    return localStorage.getItem(FULL_KEY) !== '0';
+  } catch {
+    // A browser with storage switched off still prints; it just forgets the choice.
+    return true;
+  }
+}
+
 export function PrintPage(): JSX.Element {
   const [data, setData] = useState<PrintData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [full, setFull] = useState<boolean>(() => readFull(location.search));
   const only = new URLSearchParams(location.search).get('character');
 
   useEffect(() => {
@@ -73,9 +92,20 @@ export function PrintPage(): JSX.Element {
     <div className="print-root">
       <div className="print-toolbar">
         <button type="button" onClick={() => window.print()}>Друкувати</button>
+        <label className="print-full">
+          <input
+            type="checkbox"
+            checked={full}
+            onChange={(e) => {
+              setFull(e.target.checked);
+              try { localStorage.setItem(FULL_KEY, e.target.checked ? '1' : '0'); } catch { /* storage off */ }
+            }}
+          />
+          Повністю: сили, маневри й здібності текстом
+        </label>
         <span>
-          {slugs.length === 1 ? 'Один аркуш' : `${slugs.length} аркушів`} A4. У вікні друку: «Зберегти як PDF» або принтер;
-          поля — «Немає» або «Типові».
+          {slugs.length === 1 ? 'Один лист' : `${slugs.length} листів`} A4. У вікні друку: «Зберегти як PDF» або принтер;
+          поля — «Немає» або «Типові».{full ? '' : ' Зараз — лише бойова сторінка.'}
         </span>
       </div>
       {slugs.map((slug) => (
@@ -87,6 +117,8 @@ export function PrintPage(): JSX.Element {
           mode={readMode()}
           session={data.session}
           printedAt={new Date()}
+          full={full}
+          descriptions={data.descriptions?.[slug]}
         />
       ))}
     </div>
@@ -100,6 +132,8 @@ export function PrintSheet({
   mode,
   session,
   printedAt,
+  full = false,
+  descriptions,
 }: {
   sheet: SheetSummary;
   state: CharacterState;
@@ -107,6 +141,9 @@ export function PrintSheet({
   mode: TermMode;
   session: number;
   printedAt: Date;
+  /** Print the pages that carry the book's text, not only the combat page (F-129). */
+  full?: boolean;
+  descriptions?: SheetDescriptions;
 }): JSX.Element {
   const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
   // The skills column is 56mm wide, and a bilingual skill name takes three lines there —
@@ -299,7 +336,59 @@ export function PrintSheet({
       <Foot sheet={sheet} session={session} printedAt={printedAt} page="Бойова сторінка" />
     </Sheet>
 
-    {(powerPages.length > 0 || sheet.maneuvers.length > 0) && (
+    {full && (descriptions?.powers.length ?? 0) > 0 && (
+      <Sheet>
+        <SheetHeader
+          name={sheet.name}
+          caption="Сили й техніка — те, що вони роблять"
+          fields={[
+            { label: 'Клас і рівень', value: classLine },
+            { label: 'Сторінка', value: 'Сили' },
+          ]}
+        />
+        {powerPages.map((c) => (
+          <section key={`nums-${c.kind}-${c.source}`}>
+            <h2>
+              {c.kind === 'force' ? 'Сила' : 'Техніка'} · {term(sheet.classes.some((k) => k.name === c.source) ? 'class' : 'archetype', c.source)}
+            </h2>
+            <p className="paper-legend">
+              Поінти {c.points} · витрачено ______ · DC {c.saveDC} · атака {c.attack} · найвищий рівень{' '}
+              {levelNumber(c.maxPowerLevel)}
+            </p>
+          </section>
+        ))}
+        <Entries entries={descriptions?.powers ?? []} term={term} />
+        <Foot sheet={sheet} session={session} printedAt={printedAt} page="Сили" />
+      </Sheet>
+    )}
+
+    {full && ((descriptions?.maneuvers.length ?? 0) > 0 || (descriptions?.features.length ?? 0) > 0) && (
+      <Sheet>
+        <SheetHeader
+          name={sheet.name}
+          caption="Маневри, риси й здібності"
+          fields={[
+            { label: 'Клас і рівень', value: classLine },
+            { label: 'Сторінка', value: 'Здібності' },
+          ]}
+        />
+        {(descriptions?.maneuvers.length ?? 0) > 0 && sheet.superiority !== undefined && sheet.superiority !== null && (
+          <>
+            <h2>Маневри · суперіориті {sheet.superiority.quantity} × {sheet.superiority.size}</h2>
+            <Entries entries={descriptions?.maneuvers ?? []} term={term} />
+          </>
+        )}
+        {(descriptions?.features.length ?? 0) > 0 && (
+          <>
+            <h2>Риси й здібності</h2>
+            <Entries entries={descriptions?.features ?? []} term={term} />
+          </>
+        )}
+        <Foot sheet={sheet} session={session} printedAt={printedAt} page="Здібності" />
+      </Sheet>
+    )}
+
+    {!full && (powerPages.length > 0 || sheet.maneuvers.length > 0) && (
       <Sheet>
         <SheetHeader
           name={sheet.name}
@@ -328,7 +417,6 @@ export function PrintSheet({
             {c.customPowers.length > 0 && <p className="paper-legend">* вписано руками, понад книгу</p>}
           </section>
         ))}
-
         {sheet.maneuvers.length > 0 && sheet.superiority !== undefined && sheet.superiority !== null && (
           <section>
             <h2>Маневри · суперіориті {sheet.superiority.quantity} × {sheet.superiority.size}</h2>
@@ -351,6 +439,26 @@ export function PrintSheet({
       </Sheet>
     )}
     </>
+  );
+}
+
+/** A list of things with the book's text under each: powers, maneuvers, features. */
+function Entries(
+  { entries, term }: { entries: PrintEntry[]; term: (kind: TermKind, english: string) => string },
+): JSX.Element {
+  return (
+    <div className="sheet-entries">
+      {entries.map((entry) => (
+        <article className="sheet-entry" key={`${entry.from}-${entry.name}`}>
+          <h3>
+            {entry.kind === undefined ? entry.name : term(entry.kind, entry.name)}
+            <small>{entry.from}</small>
+          </h3>
+          {entry.facts.length > 0 && <p className="sheet-entry-facts">{entry.facts.join(' · ')}</p>}
+          {entry.text === '' ? <p className="paper-legend">опису в архіві немає</p> : <p>{entry.text}</p>}
+        </article>
+      ))}
+    </div>
   );
 }
 

@@ -899,6 +899,33 @@ export interface PrintData {
   roles?: RoleCard[];
   /** The actions of starship combat, as the book states them (F-032). */
   shipActions?: ShipActionCard[];
+  /** The full text behind the names on the sheet, per character (F-129). */
+  descriptions?: Record<string, SheetDescriptions>;
+}
+
+/**
+ * What a printed sheet needs to replace the phone (F-129): every power, maneuver,
+ * feature and trait the character has, with the book's own words. Built from the
+ * archive when asked for; nothing of it is stored (ADR 0003).
+ */
+export interface SheetDescriptions {
+  powers: PrintEntry[];
+  maneuvers: PrintEntry[];
+  features: PrintEntry[];
+}
+
+/** One named thing with the facts above its text, as the reference shows it. */
+export interface PrintEntry {
+  /** The name in the book's English; the sheet translates it with the glossary. */
+  name: string;
+  /** Which part of the glossary holds its Ukrainian name, when one does. */
+  kind?: TermKind;
+  /** Where it comes from: a class, an archetype, the species, a feat, the background. */
+  from: string;
+  /** Short facts for the line under the name: level, casting time, range, duration. */
+  facts: string[];
+  /** The book's text, as plain text. Empty when the archive has no description. */
+  text: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

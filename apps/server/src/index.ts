@@ -109,6 +109,7 @@ import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionRules } from './sheets.js';
+import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
@@ -480,6 +481,8 @@ export async function start(
         // player at it actually chose. Built on the spot from the archive.
         roles: allRoleCards(),
         shipActions: shipActionCards(compendium),
+        // The book's words behind every name on the sheet (F-129), built on the spot.
+        descriptions: buildDescriptions(sheets, compendium),
       };
       response.writeHead(200, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
       response.end(JSON.stringify(data));
