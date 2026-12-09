@@ -992,6 +992,8 @@ export interface PrintEntry {
   facts: string[];
   /** The book's text, as plain text. Empty when the archive has no description. */
   text: string;
+  /** One or two sentences in Ukrainian, from the owner's own file (F-143). */
+  summary?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

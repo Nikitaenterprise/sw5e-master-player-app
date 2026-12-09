@@ -68,3 +68,33 @@ export function saveGlossary(stateDir: string, terms: Record<string, string>): v
   writeFileSync(temporary, `${JSON.stringify({ ...notes, ...sorted }, null, 2)}\n`, 'utf8');
   renameSync(temporary, file);
 }
+
+/**
+ * Short Ukrainian lines for the printed sheet (F-143): state/i18n/uk/summaries.json,
+ * another plain file the owner edits by hand. The books are English, and a sheet has
+ * no room for their paragraphs; what a power does in one sentence belongs to us, and
+ * therefore to him. A missing or broken file costs nothing — the card then says that
+ * there is no summary, and the full text stays in the reference.
+ */
+export function loadSummaries(stateDir: string): { summaries: Record<string, string>; problem: string | null } {
+  const file = join(stateDir, 'i18n', 'uk', 'summaries.json');
+  if (!existsSync(file)) return { summaries: {}, problem: null };
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    return {
+      summaries: {},
+      problem: `описи state/i18n/uk/summaries.json зламані (${(error as Error).message}) — на аркуші буде «опису немає»`,
+    };
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    return { summaries: {}, problem: 'описи мусять бути обʼєктом «ключ: речення» — на аркуші буде «опису немає»' };
+  }
+  const summaries: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (key.startsWith('_') || typeof value !== 'string') continue;
+    summaries[key] = value.trim();
+  }
+  return { summaries, problem: null };
+}

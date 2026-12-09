@@ -526,24 +526,45 @@ export function PrintSheet({
   );
 }
 
-/** A list of things with the book's text under each: powers, maneuvers, features. */
+/**
+ * Powers, maneuvers and features as cards of one size (F-143).
+ *
+ * The owner's words: cards of equal size with a short description — action or bonus
+ * action, duration, damage, the gist. A wall of the book's English is for the reference
+ * in the app; on paper a player needs to find the thing in a second and know what it
+ * does. The Ukrainian line comes from his own file, state/i18n/uk/summaries.json; where
+ * there is none, the card shows the beginning of the book's text and says so.
+ */
 function Entries(
   { entries, term }: { entries: PrintEntry[]; term: (kind: TermKind, english: string) => string },
 ): JSX.Element {
   return (
-    <div className="sheet-entries">
+    <div className="sheet-cards">
       {entries.map((entry) => (
-        <article className="sheet-entry" key={`${entry.from}-${entry.name}`}>
-          <h3>
-            {entry.kind === undefined ? entry.name : term(entry.kind, entry.name)}
-            <small>{entry.from}</small>
-          </h3>
-          {entry.facts.length > 0 && <p className="sheet-entry-facts">{entry.facts.join(' · ')}</p>}
-          {entry.text === '' ? <p className="paper-legend">опису в архіві немає</p> : <p>{entry.text}</p>}
+        <article className="sheet-card" key={`${entry.from}-${entry.name}`}>
+          <h3>{entry.kind === undefined ? entry.name : term(entry.kind, entry.name)}</h3>
+          <p className="sheet-card-facts">
+            {(entry.kind === 'power' ? entry.facts : [entry.from, ...entry.facts]).join(' · ')}
+          </p>
+          {entry.summary !== undefined && entry.summary !== '' ? (
+            <p className="sheet-card-text">{entry.summary}</p>
+          ) : entry.text === '' ? (
+            <p className="sheet-card-text none">опису немає — дивись у довіднику</p>
+          ) : (
+            <p className="sheet-card-text book">{shortBook(entry.text)}</p>
+          )}
         </article>
       ))}
     </div>
   );
+}
+
+/** The first sentences of the book's text, when nobody has written a Ukrainian line yet. */
+function shortBook(text: string, max = 190): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '));
+  return `${stop > max / 2 ? cut.slice(0, stop + 1) : cut.trimEnd()}…`;
 }
 
 /** The same line at the foot of every page of a sheet. */

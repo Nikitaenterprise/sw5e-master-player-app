@@ -5,12 +5,12 @@
 // sheet is asked for — nothing is stored (ADR 0003), and nothing is retold in our own
 // words, because at the table the book's wording is what people argue about.
 import type { Compendium, CompendiumDoc } from '@holotable/compendium';
-import type { PrintEntry, SheetDescriptions, SheetSummary } from '@holotable/protocol';
+import { termKey, type PrintEntry, type SheetDescriptions, type SheetSummary, type TermKind } from '@holotable/protocol';
 import { plain } from './reference.js';
 
 /** Feet as the books give them, with metres beside them, as on the sheet. */
 function distance(text: string): string {
-  return text.replace(/(\d+)\s*(?:feet|foot|ft\.?)/gi, (_, n: string) => `${n} фт (${Math.round(Number(n) * 0.3)} м)`);
+  return text.replace(/(\d+)[\s-]*(?:feet|foot|ft\.?)/gi, (_, n: string) => `${n} фт (${Math.round(Number(n) * 0.3)} м)`);
 }
 
 const PERIOD: Record<string, string> = {
@@ -107,7 +107,22 @@ function featuresOf(
 }
 
 /** Everything one character has, with the book's words for each of it. */
-export function describeSheet(sheet: SheetSummary, compendium: Compendium): SheetDescriptions {
+/** A feature has no term kind of its own, so its line is keyed the same way by hand. */
+function summaryKey(kind: TermKind | 'feature', name: string): string {
+  return kind === 'feature'
+    ? `feature.${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`
+    : termKey(kind, name);
+}
+
+export function describeSheet(
+  sheet: SheetSummary,
+  compendium: Compendium,
+  summaries: Record<string, string> = {},
+): SheetDescriptions {
+  const said = (kind: TermKind | 'feature', name: string): { summary?: string } => {
+    const line = summaries[summaryKey(kind, name)];
+    return line === undefined || line === '' ? {} : { summary: line };
+  };
   const powers: PrintEntry[] = [];
   for (const casting of sheet.details.casting) {
     // Both force and tech powers live under one type in the archive.
@@ -119,10 +134,11 @@ export function describeSheet(sheet: SheetSummary, compendium: Compendium): Shee
         from: casting.source,
         facts: doc === undefined ? [] : powerFacts(doc),
         text: bookText(doc),
+        ...said('power', name),
       });
     }
     for (const name of casting.customPowers) {
-      powers.push({ name, kind: 'power', from: casting.source, facts: ['вписано руками'], text: '' });
+      powers.push({ name, kind: 'power', from: casting.source, facts: ['вписано руками'], text: '', ...said('power', name) });
     }
   }
 
@@ -130,27 +146,27 @@ export function describeSheet(sheet: SheetSummary, compendium: Compendium): Shee
     const doc = compendium.get('maneuver', maneuver.name);
     const facts = [maneuver.cost === 0 ? 'без кубика' : `${maneuver.cost} кубик суперіориті`];
     if (maneuver.saveDC !== null) facts.push(`DC ${maneuver.saveDC}`);
-    return { name: maneuver.name, kind: 'maneuver', from: 'маневр', facts, text: bookText(doc) };
+    return { name: maneuver.name, kind: 'maneuver', from: 'маневр', facts, text: bookText(doc), ...said('maneuver', maneuver.name) };
   });
 
   const features: PrintEntry[] = [];
   for (const cls of sheet.classes) {
     for (const doc of featuresOf(compendium, 'class', cls.name, cls.levels)) {
-      features.push({ name: doc.name, from: `${cls.name} ${levelOf(doc)}`, facts: [], text: bookText(doc) });
+      features.push({ name: doc.name, from: `${cls.name} ${levelOf(doc)}`, facts: [], text: bookText(doc), ...said('feature', doc.name) });
     }
     if (cls.archetype !== undefined) {
       for (const doc of featuresOf(compendium, 'archetype', cls.archetype, cls.levels)) {
-        features.push({ name: doc.name, from: `${cls.archetype} ${levelOf(doc)}`, facts: [], text: bookText(doc) });
+        features.push({ name: doc.name, from: `${cls.archetype} ${levelOf(doc)}`, facts: [], text: bookText(doc), ...said('feature', doc.name) });
       }
     }
   }
   if (sheet.species !== null) {
     for (const doc of featuresOf(compendium, 'species', sheet.species, 20)) {
-      features.push({ name: doc.name, from: sheet.species, facts: [], text: bookText(doc) });
+      features.push({ name: doc.name, from: sheet.species, facts: [], text: bookText(doc), ...said('feature', doc.name) });
     }
   }
   for (const feat of sheet.details.feats) {
-    features.push({ name: feat, kind: 'feat', from: 'риса', facts: [], text: bookText(compendium.get('feat', feat)) });
+    features.push({ name: feat, kind: 'feat', from: 'риса', facts: [], text: bookText(compendium.get('feat', feat)), ...said('feature', feat) });
   }
   if (sheet.details.background !== null) {
     const doc = compendium.get('background', sheet.details.background);
@@ -176,6 +192,8 @@ export function describeSheet(sheet: SheetSummary, compendium: Compendium): Shee
 export function buildDescriptions(
   sheets: Record<string, SheetSummary>,
   compendium: Compendium,
+  summaries: Record<string, string> = {},
 ): Record<string, SheetDescriptions> {
-  return Object.fromEntries(Object.entries(sheets).map(([slug, sheet]) => [slug, describeSheet(sheet, compendium)]));
+  return Object.fromEntries(Object.entries(sheets)
+    .map(([slug, sheet]) => [slug, describeSheet(sheet, compendium, summaries)]));
 }

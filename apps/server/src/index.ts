@@ -114,7 +114,7 @@ import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
 import { commitState } from './git.js';
-import { loadGlossary, saveGlossary } from './glossary.js';
+import { loadGlossary, loadSummaries, saveGlossary } from './glossary.js';
 import { loadTable, saveTable } from './table.js';
 import { buildTermCatalog, buildTermIndex, searchCatalog } from './termIndex.js';
 import { searchReference, presentDoc, resolveTerm, attitudeSentence, buildBriefs, exhaustionTable } from './reference.js';
@@ -274,6 +274,8 @@ export async function start(
   let closing = false;
   const demo = options.demo === true;
   const glossary = loadGlossary(stateDir);
+  // Short Ukrainian lines for the printed sheet (F-143); a missing file costs nothing.
+  const summaries = loadSummaries(stateDir);
   if (glossary.problem !== null) console.log(`  Увага: ${glossary.problem}`);
   // The editor's list of terms: computed once, like the sheets (F-033).
   const compendium = loadCompendium({ root: ROOT });
@@ -482,7 +484,7 @@ export async function start(
         roles: allRoleCards(),
         shipActions: shipActionCards(compendium),
         // The book's words behind every name on the sheet (F-129), built on the spot.
-        descriptions: buildDescriptions(sheets, compendium),
+        descriptions: buildDescriptions(sheets, compendium, summaries.summaries),
         // The droid gets a sheet of its own on paper (F-130).
         companions: companionsForPrint(sheets, companionsDir, companionRuleText),
         // Who the character is, for the biography pages (F-144).

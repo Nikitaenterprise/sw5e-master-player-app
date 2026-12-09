@@ -267,22 +267,39 @@
 .sheet-bottom { display: grid; grid-template-columns: 1fr 62mm; gap: 5mm; margin-top: 3mm; align-items: start; }
 .sheet-gear { columns: 3; column-gap: 5mm; font-size: 8.6pt; line-height: 1.45; }
 .sheet-gear-item { display: block; break-inside: avoid; }
-.sheet-entries { columns: 2; column-gap: 6mm; margin-bottom: 1.5mm; }
-.sheet-entry { break-inside: avoid; margin: 0 0 2.2mm; }
-.sheet-entry h3 {
-  font-family: "Exo 2", system-ui, sans-serif;
-  font-size: 9pt;
-  font-weight: 700;
-  margin: 0 0 .3mm;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 2mm;
-  border-bottom: 1px solid var(--rule);
+/* Cards of one size (F-143): three to a row, the same height, so the eye finds a power
+   by position and not by reading. A card that runs long is cut by the grid, never by
+   pushing its neighbours about. */
+.sheet-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; margin-bottom: 2mm; }
+.sheet-card {
+  position: relative;
+  border: 1px solid var(--rule);
+  border-radius: 1mm;
+  padding: 1.6mm 2mm;
+  min-height: 24mm;
+  break-inside: avoid;
+  overflow: hidden;
 }
-.sheet-entry h3 small { font-weight: 400; font-size: 6.8pt; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
-.sheet-entry-facts { font-size: 7.2pt; color: var(--ink-soft); margin: 0 0 .5mm; font-style: italic; }
-.sheet-entry p { margin: 0; font-size: 8pt; line-height: 1.3; text-align: justify; hyphens: auto; }
+.sheet-card h3 {
+  font-family: "Exo 2", system-ui, sans-serif;
+  font-size: 8.6pt;
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0 0 .5mm;
+}
+.sheet-card-facts {
+  margin: 0 0 1mm;
+  font-size: 6.8pt;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  border-bottom: .8px solid var(--rule);
+  padding-bottom: .8mm;
+}
+.sheet-card-text { margin: 0; font-size: 8pt; line-height: 1.3; }
+.sheet-card-text.book { font-size: 7.4pt; color: var(--ink-soft); }
+.sheet-card-text.none { font-size: 7.4pt; color: var(--ink-soft); font-style: italic; }
+
 .print-full { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
 /* ── The character page (F-144) ─────────────────────────────────────────
    Who the player wrote, not what the engine counted: two columns of their own words,
