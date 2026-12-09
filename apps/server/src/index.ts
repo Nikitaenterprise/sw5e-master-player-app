@@ -108,7 +108,7 @@ import { CrewStations } from './crew.js';
 import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.js';
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
-import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionRules } from './sheets.js';
+import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
@@ -483,6 +483,10 @@ export async function start(
         shipActions: shipActionCards(compendium),
         // The book's words behind every name on the sheet (F-129), built on the spot.
         descriptions: buildDescriptions(sheets, compendium),
+        // The droid gets a sheet of its own on paper (F-130).
+        companions: companionsForPrint(sheets, companionsDir, companionRuleText),
+        // Who the character is, for the biography pages (F-144).
+        profiles: profilesForPrint(charactersDir),
       };
       response.writeHead(200, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
       response.end(JSON.stringify(data));

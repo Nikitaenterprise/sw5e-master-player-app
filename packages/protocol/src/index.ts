@@ -901,6 +901,72 @@ export interface PrintData {
   shipActions?: ShipActionCard[];
   /** The full text behind the names on the sheet, per character (F-129). */
   descriptions?: Record<string, SheetDescriptions>;
+  /** Companions, with everything their own sheet needs (F-130). */
+  companions?: Record<string, CompanionPrint>;
+  /** Who the character is, for the pages the sample has and the card does not (F-144). */
+  profiles?: Record<string, CharacterProfile>;
+}
+
+/**
+ * The part of a character that no number can hold (F-144): what they look like, what
+ * drives them, where they came from, what they own and what they are trained in. The
+ * player wrote all of it on sw5e.com, mostly in Ukrainian; the sheet prints it as it
+ * stands and translates nothing.
+ */
+export interface CharacterProfile {
+  /** Appearance and papers: gender, age, height, weight, hair, eyes, skin, birthplace. */
+  looks: { label: string; value: string }[];
+  /** How they look, in the player's own words. */
+  appearance: string;
+  /** Personality trait, ideal, bond, flaw — the four of the book, as written. */
+  traits: { label: string; value: string }[];
+  backstory: string;
+  credits: number;
+  /** Weapons, armour and tools the character is trained with, beyond the class list. */
+  proficiencies: { label: string; names: string[] }[];
+  languages: string[];
+  /** Notes the player keeps on the sheet itself. */
+  notes: string;
+}
+
+/**
+ * A companion as its printed sheet needs it (F-130). The card at the table needs three
+ * numbers and sends `CompanionSummary`; paper needs the whole creature, so the server
+ * puts the engine's sheet here — computed, never stored (ADR 0003).
+ */
+export interface CompanionPrint {
+  slug: string;
+  name: string;
+  /** The owner's name as printed, not the slug. */
+  ownerName: string;
+  /** What kind of companion it is, in the book's words: "Tracker droid". */
+  label: string;
+  level: number;
+  proficiencyBonus: number;
+  size: string;
+  creatureType: string;
+  speed: number;
+  abilityScores: Record<string, number>;
+  abilityModifiers: Record<string, number>;
+  armorClass: number;
+  initiative: number;
+  maxHitPoints: number;
+  hitDice: string;
+  passivePerception: number;
+  skills: { name: string; ability: string; proficient: boolean; modifier: number }[];
+  attacks: { name: string; toHit: number; damage: string; damageType: string }[];
+  resistances: string[];
+  immunities: string[];
+  vulnerabilities: string[];
+  traits: string[];
+  languages: string[];
+  feats: string[];
+  tool: string | null;
+  companionClass: string | null;
+  /** What the engine could not work out — printed, not hidden. */
+  warnings: string[];
+  /** The two sentences of the book on fighting with a companion. */
+  rules: string[];
 }
 
 /**

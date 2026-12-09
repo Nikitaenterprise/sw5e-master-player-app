@@ -87,12 +87,13 @@ describe('F-030 · лист персонажа на A4', () => {
   it('ручні правки позначені й на папері, а стан на момент друку записаний', () => {
     const anam = text(render('anam-melekh', { hitPointsLost: 15, conditions: ['Prone'] }));
     expect(anam).toContain(' 16✎ Клас броні ');
-    expect(anam).toContain('✎ — ручна правка, див. екран майстра');
+    // F-142 cut the foot to one line: the mark stays, the sentence about it is shorter.
+    expect(anam).toContain('✎ правлено руками');
     expect(anam).toContain('на момент друку: 36');
     expect(anam).toContain('Збитий з ніг (Prone)');
     // Every page of a sheet carries the same foot (F-128): who, which page, which session.
-    expect(anam).toContain('Бойова сторінка · сесія 03');
-    expect(anam).toContain('Надруковано 17.11.2026');
+    expect(anam).toContain('Бойова сторінка');
+    expect(anam).toContain('сесія 03 · 17.11.2026');
     expect(text(render('alister')), 'без правок — без примітки').not.toContain('ручна правка');
   });
 

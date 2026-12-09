@@ -19,7 +19,7 @@
   --caption: 6.8pt;
   color: var(--ink);
   background: var(--paper);
-  font: 8.8pt/1.3 system-ui, "Segoe UI", sans-serif;
+  font: 9.2pt/1.34 system-ui, "Segoe UI", sans-serif;
   /* Red banners and black fills must reach the page, not be dropped as "backgrounds". */
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -48,7 +48,7 @@
 /* 1 · Panel with a bowed frame and its caption below, outside it. */
 .paper-panel { position: relative; display: flex; flex-direction: column; }
 .paper-panel > .paper-panel-body { position: relative; flex: 1; min-height: 7mm; }
-.paper-panel-inner { position: relative; padding: 1.8mm 2.4mm 3.4mm; }
+.paper-panel-inner { position: relative; padding: 2mm 2.6mm 3.6mm; }
 .paper-panel.plain .paper-panel-inner { padding: 1.4mm 2mm; }
 .paper-caption {
   text-align: center;
@@ -103,6 +103,15 @@
   clip-path: polygon(0 0, 100% 0, calc(100% - 3mm) 50%, 100% 100%, 0 100%);
 }
 .paper-banner.wide { font-size: 9.5pt; padding: 1.2mm 7mm 1.2mm 3mm; }
+/* Red is the sheet's one loud colour, and the sample spends it on the six abilities.
+   Everything else that needs a banner gets the same shape in ink (F-142). */
+.paper-banner.quiet {
+  background: none;
+  color: var(--ink);
+  border-bottom: 1.3px solid var(--rule);
+  clip-path: none;
+  padding-left: 0;
+}
 
 /* 5 · Skill row: the marks, the modifier on its rule, the name. */
 .paper-skill { display: flex; align-items: baseline; gap: 1.2mm; padding: .3mm 0; }
@@ -146,7 +155,7 @@
 }
 
 /* 8 · Vital: the computed number, and a rule to write the one that changes in play. */
-.paper-vital { position: relative; padding: 1.4mm 2.2mm 1.6mm; }
+.paper-vital { position: relative; padding: 1.8mm 2.4mm 2mm; }
 .paper-vital .paper-vital-top { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
 .paper-vital .paper-vital-label {
   font-family: "Exo 2", system-ui, sans-serif;
@@ -174,24 +183,24 @@
   border-bottom: 1.3px solid var(--rule);
   padding: .5mm 1.4mm;
 }
-.paper-table th:nth-child(1), .paper-table td:nth-child(1) { width: 44%; }
-.paper-table th:nth-child(2), .paper-table td:nth-child(2) { width: 12%; }
-.paper-table th:nth-child(3), .paper-table td:nth-child(3) { width: 30%; }
+.paper-table th:nth-child(1), .paper-table td:nth-child(1) { width: 40%; }
+.paper-table th:nth-child(2), .paper-table td:nth-child(2) { width: 13%; text-align: center; }
+.paper-table th:nth-child(3), .paper-table td:nth-child(3) { width: 33%; overflow-wrap: normal; }
 .paper-table th:nth-child(4), .paper-table td:nth-child(4) { width: 14%; font-size: 7.6pt; }
-.paper-table td { padding: .8mm 1.4mm .4mm; vertical-align: top; overflow-wrap: break-word; }
+.paper-table td { padding: 1.3mm 1.6mm .6mm; vertical-align: top; overflow-wrap: break-word; }
 .paper-table td.paper-num { font: 700 9pt/1.2 "JetBrains Mono", ui-monospace, monospace; }
 .paper-table tr.paper-under td {
-  border-bottom: 1px solid var(--rule);
+  border-bottom: .8px solid var(--rule);
   font-size: 7.2pt;
   line-height: 1.2;
   color: var(--ink-soft);
   padding: 0 1.4mm .8mm;
 }
-.paper-table tr:not(.paper-under) td { border-bottom: 1px solid var(--rule); }
+.paper-table tr:not(.paper-under) td { border-bottom: .8px solid var(--rule); }
 .paper-table tr.paper-under + tr td { border-top: 0; }
 
 /* 11 · Feature row: name, how it comes back, boxes for its uses. */
-.paper-feature { display: flex; align-items: baseline; gap: 1.5mm; padding: .45mm 0; border-bottom: .7px dotted var(--rule); }
+.paper-feature { display: flex; align-items: baseline; gap: 1.5mm; padding: .9mm 0; }
 .paper-feature .paper-what { flex: 1; font-weight: 600; }
 .paper-feature .paper-refresh { font-size: 7pt; color: var(--ink-soft); }
 
@@ -223,27 +232,27 @@
 .paper-legend { font-size: 7pt; line-height: 1.25; color: var(--ink-soft); margin: .4mm 0 0; }
 .paper h2 {
   font-family: "Exo 2", system-ui, sans-serif;
-  font-size: 9pt;
+  font-size: 9.4pt;
   font-weight: 700;
   letter-spacing: .09em;
   text-transform: uppercase;
-  margin: .8mm 0 .8mm;
-  padding-bottom: .4mm;
+  margin: 1.4mm 0 1.2mm;
+  padding-bottom: .5mm;
   border-bottom: 1.3px solid var(--rule);
 }
 
 /* ── The character sheet, page one (F-128) ──────────────────────────────
    Three columns, as on the sample: abilities on the left, what a turn needs in the
    middle, what changes during play on the right. */
-.sheet-columns { display: grid; grid-template-columns: 57mm 1fr 47mm; gap: 3.5mm; align-items: start; }
-.sheet-columns > section { display: grid; gap: 2mm; min-width: 0; align-content: start; }
+.sheet-columns { display: grid; grid-template-columns: 58mm 1fr 48mm; gap: 4.5mm; align-items: start; }
+.sheet-columns > section { display: grid; gap: 2.8mm; min-width: 0; align-content: start; }
 .sheet-row { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; }
 .sheet-row > * { min-width: 0; }
 /* In a column a banner must be allowed to wrap: a line that cannot break pushes the
    plate beside it over its neighbour. Found by the snapshot of Анам's top row. */
 .sheet-columns .paper-pill .paper-banner { white-space: normal; font-size: 8pt; line-height: 1.15; }
-.sheet-col-abilities .paper-ability { margin-bottom: 1.4mm; }
-.sheet-col-abilities .paper-skill { font-size: 8pt; }
+.sheet-col-abilities .paper-ability { margin-bottom: 2.4mm; }
+.sheet-col-abilities .paper-skill { font-size: 8.6pt; padding: .55mm 0; }
 .sheet-col-abilities .paper-skill .paper-what { line-height: 1.15; }
 .sheet-col-vitals .paper-skill b { font: 700 9pt/1 "JetBrains Mono", ui-monospace, monospace; }
 .sheet-features { columns: 2; column-gap: 4mm; }
@@ -255,19 +264,9 @@
 .paper-table.maneuvers th:nth-child(2), .paper-table.maneuvers td:nth-child(2) { width: 12%; }
 .paper-table.maneuvers th:nth-child(3), .paper-table.maneuvers td:nth-child(3) { width: 12%; }
 .sheet-powers p { margin: 0 0 .8mm; break-inside: avoid; }
-.sheet-bottom { display: grid; grid-template-columns: 1fr 62mm; gap: 3.5mm; margin-top: 2mm; align-items: start; }
-.sheet-gear { columns: 4; column-gap: 3.5mm; font-size: 7.4pt; line-height: 1.3; }
+.sheet-bottom { display: grid; grid-template-columns: 1fr 62mm; gap: 5mm; margin-top: 3mm; align-items: start; }
+.sheet-gear { columns: 3; column-gap: 5mm; font-size: 8.6pt; line-height: 1.45; }
 .sheet-gear-item { display: block; break-inside: avoid; }
-.sheet-gaps {
-  margin-top: 1.5mm;
-  border: 1px dashed var(--rule);
-  border-radius: 1.5mm;
-  padding: 1.4mm 2mm;
-  font-size: 7.2pt;
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
-.sheet-gaps b { color: var(--ink); }
 .sheet-entries { columns: 2; column-gap: 6mm; margin-bottom: 1.5mm; }
 .sheet-entry { break-inside: avoid; margin: 0 0 2.2mm; }
 .sheet-entry h3 {
@@ -285,6 +284,31 @@
 .sheet-entry-facts { font-size: 7.2pt; color: var(--ink-soft); margin: 0 0 .5mm; font-style: italic; }
 .sheet-entry p { margin: 0; font-size: 8pt; line-height: 1.3; text-align: justify; hyphens: auto; }
 .print-full { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+/* ── The character page (F-144) ─────────────────────────────────────────
+   Who the player wrote, not what the engine counted: two columns of their own words,
+   and the backstory across the full width, where a long text reads best. */
+.sheet-who { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; align-items: start; }
+.sheet-looks { display: grid; grid-template-columns: 1fr 1fr; gap: .4mm 5mm; margin-bottom: 1.5mm; }
+.sheet-looks > div { display: flex; justify-content: space-between; gap: 2mm; border-bottom: .8px dotted var(--rule); padding: .4mm 0; }
+.sheet-looks span { font-size: 7.4pt; color: var(--ink-soft); }
+.sheet-trait { margin: 0 0 1.2mm; font-size: 8.4pt; line-height: 1.35; }
+.sheet-trait > span {
+  display: block;
+  font-family: "Exo 2", system-ui, sans-serif;
+  font-size: 6.8pt;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.sheet-prose { margin: 0 0 1.5mm; font-size: 8.4pt; line-height: 1.4; text-align: justify; hyphens: auto; }
+.sheet-backstory { columns: 2; column-gap: 6mm; margin-top: .5mm; }
+.sheet-backstory p { margin: 0 0 1.4mm; font-size: 8.4pt; line-height: 1.42; text-align: justify; hyphens: auto; }
+.paper-table.gear th:nth-child(1), .paper-table.gear td:nth-child(1) { width: 60%; }
+.paper-table.gear th:nth-child(2), .paper-table.gear td:nth-child(2) { width: 14%; }
+.paper-table.gear th:nth-child(3), .paper-table.gear td:nth-child(3) { width: 18%; }
+.paper-table.gear td { padding: .5mm 1.4mm; font-size: 8pt; }
+
 .sheet-foot {
   margin-top: 1.5mm;
   padding-top: 1mm;

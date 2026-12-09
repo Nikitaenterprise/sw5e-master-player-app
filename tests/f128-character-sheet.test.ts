@@ -114,14 +114,15 @@ describe('F-128 лист персонажа: бойова сторінка', () 
     expect(krinzh).toContain('Згуртування (Rally)');
   });
 
-  it('спорядження й пробіли листа друкуються на бойовій сторінці', () => {
+  it('на бойовій сторінці — лише те, що в руках, і жодного службового блоку', () => {
     const t = text(html('anam-melekh'));
-    expect(t, 'вдягнуте позначене').toContain('✦ Vibroaxe');
-    expect(t).toContain('Спорядження');
-    // The engine's warnings are the gaps F-134 will let the GM fill; on paper they are
-    // said out loud rather than hidden.
-    expect(t).toContain('Чого бракує в листі');
-    expect(t).toContain('нерозподілений рівень');
+    expect(t, 'вдягнута зброя — під рукою').toContain('Зброя під рукою');
+    expect(t).toContain('Вібросокира (Vibroaxe)');
+    expect(t, 'решта речей — на сторінці «Персонаж»').toContain('Решта речей');
+    // F-142: the engine's warnings belong on the GM's screen, not on a player's sheet;
+    // so does the "state at the moment of printing" box.
+    expect(t).not.toContain('Чого бракує в листі');
+    expect(t).not.toContain('Стан на момент друку');
   });
 
   it('у шапці — клас із рівнем, вид, передісторія, світогляд', () => {

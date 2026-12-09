@@ -10,7 +10,7 @@
 // without touching a single file in state/.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { effectsAfter, usedOf, type CharacterState, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type SheetSummary, type TurnAction } from '@holotable/protocol';
+import { effectsAfter, usedOf, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type SheetSummary, type TurnAction } from '@holotable/protocol';
 import { loadCompendium as loadFresh, type Compendium } from '@holotable/compendium';
 
 // One compendium per root: a card is now recomputed whenever effects change (F-065),
@@ -386,4 +386,104 @@ export const COMPANION_RULES = [
 export function companionRules(root: string): string[] {
   const body = String(loadCompendium({ root }).get('rule', 'ec-customization-options')?.['body'] ?? '');
   return COMPANION_RULES.flatMap((r) => r.exec(body)?.[0] ?? []);
+}
+
+/**
+ * Companions for paper (F-130): the whole creature, not the three numbers the card
+ * needs. Read from the same files and the same engine as everything else; nothing of
+ * it is stored (ADR 0003).
+ */
+export function companionsForPrint(
+  sheets: Record<string, SheetSummary>,
+  companionsDir: string,
+  rules: string[],
+): Record<string, CompanionPrint> {
+  const out: Record<string, CompanionPrint> = Object.create(null) as Record<string, CompanionPrint>;
+  if (!existsSync(companionsDir)) return out;
+  for (const file of readdirSync(companionsDir).filter((f) => f.endsWith('.json'))) {
+    const raw = JSON.parse(readFileSync(join(companionsDir, file), 'utf8')) as RawCompanion;
+    const owner = sheets[raw.owner];
+    if (owner === undefined) continue;
+    const sheet = computeCompanion(raw, owner.details.level, owner.name);
+    const slug = basename(file, '.json');
+    out[slug] = {
+      slug,
+      name: sheet.name,
+      ownerName: owner.name,
+      label: sheet.label,
+      level: sheet.level,
+      proficiencyBonus: sheet.proficiencyBonus,
+      size: sheet.size,
+      creatureType: sheet.creatureType,
+      speed: sheet.speed,
+      abilityScores: Object.fromEntries(Object.entries(sheet.abilities).map(([k, v]) => [k, v.score])),
+      abilityModifiers: Object.fromEntries(Object.entries(sheet.abilities).map(([k, v]) => [k, v.modifier])),
+      armorClass: sheet.armorClass,
+      initiative: sheet.initiative,
+      maxHitPoints: sheet.hitPoints.maximum,
+      hitDice: sheet.hitPoints.hitDice,
+      passivePerception: sheet.passivePerception,
+      skills: Object.entries(sheet.skills).map(([name, skill]) => ({
+        name, ability: skill.ability, proficient: skill.proficient, modifier: skill.modifier,
+      })),
+      attacks: sheet.attacks,
+      resistances: sheet.resistances,
+      immunities: sheet.immunities,
+      vulnerabilities: sheet.vulnerabilities,
+      traits: sheet.traits,
+      languages: sheet.languages,
+      feats: sheet.feats,
+      tool: sheet.tool,
+      companionClass: sheet.companionClass,
+      warnings: sheet.warnings,
+      rules,
+    };
+  }
+  return out;
+}
+
+const LOOKS: [string, string][] = [
+  ['Gender', 'Стать'], ['Age', 'Вік'], ['Height', 'Зріст'], ['Weight', 'Вага'],
+  ['Hair', 'Волосся'], ['Eyes', 'Очі'], ['Skin', 'Шкіра'], ['Place of Birth', 'Місце народження'],
+];
+
+const TRAITS: [string, string][] = [
+  ['Personality Traits', 'Риса характеру'], ['Ideal', 'Ідеал'], ['Bond', 'Звʼязок'], ['Flaw', 'Вада'],
+];
+
+const PROFICIENCY_KINDS: [string, string][] = [
+  ['weapon', 'Зброя'], ['armor', 'Броня'], ['tool', 'Інструменти'], ['language', 'Мови'],
+];
+
+/** The biography pages (F-144), straight out of the player's own sheet on sw5e.com. */
+export function profilesForPrint(charactersDir: string): Record<string, CharacterProfile> {
+  const out: Record<string, CharacterProfile> = Object.create(null) as Record<string, CharacterProfile>;
+  if (!existsSync(charactersDir)) return out;
+  for (const file of readdirSync(charactersDir).filter((f) => f.endsWith('.json'))) {
+    const raw = JSON.parse(readFileSync(join(charactersDir, file), 'utf8')) as RawCharacter & {
+      characteristics?: Record<string, string>;
+      credits?: number;
+      notes?: string;
+      customProficiencies?: { name: string; type: string }[];
+      customLanguages?: string[];
+    };
+    const c = raw.characteristics ?? {};
+    const said = (key: string): string => String(c[key] ?? '').trim();
+    out[basename(file, '.json')] = {
+      looks: LOOKS.map(([key, label]) => ({ label, value: said(key) })).filter((row) => row.value !== ''),
+      appearance: said('Appearance'),
+      traits: TRAITS.map(([key, label]) => ({ label, value: said(key) })).filter((row) => row.value !== ''),
+      backstory: said('Backstory'),
+      credits: typeof raw.credits === 'number' ? raw.credits : 0,
+      proficiencies: PROFICIENCY_KINDS
+        .map(([kind, label]) => ({
+          label,
+          names: (raw.customProficiencies ?? []).filter((prof) => prof.type === kind).map((prof) => prof.name),
+        }))
+        .filter((group) => group.names.length > 0),
+      languages: raw.customLanguages ?? [],
+      notes: String(raw.notes ?? '').trim(),
+    };
+  }
+  return out;
 }

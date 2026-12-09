@@ -9,7 +9,8 @@
 // sheets, so each one carries the state at the moment of printing.
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import {
-  showTerm, usedOf, type CharacterState, type PrintData, type PrintEntry, type SheetDescriptions,
+  showTerm, usedOf, type CharacterProfile, type CharacterState, type PrintData, type PrintEntry,
+  type SheetDescriptions,
   type SheetSummary, type TermKind, type TermMode,
 } from '@holotable/protocol';
 import { readMode } from './terms.js';
@@ -119,6 +120,7 @@ export function PrintPage(): JSX.Element {
           printedAt={new Date()}
           full={full}
           descriptions={data.descriptions?.[slug]}
+          profile={data.profiles?.[slug]}
         />
       ))}
     </div>
@@ -134,6 +136,7 @@ export function PrintSheet({
   printedAt,
   full = false,
   descriptions,
+  profile,
 }: {
   sheet: SheetSummary;
   state: CharacterState;
@@ -144,6 +147,7 @@ export function PrintSheet({
   /** Print the pages that carry the book's text, not only the combat page (F-129). */
   full?: boolean;
   descriptions?: SheetDescriptions;
+  profile?: CharacterProfile;
 }): JSX.Element {
   const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
   // The skills column is 56mm wide, and a bilingual skill name takes three lines there —
@@ -151,6 +155,12 @@ export function PrintSheet({
   // thing up in the book (weapons, powers, maneuvers, conditions); skill names do not.
   const narrow = (kind: TermKind, english: string): string =>
     showTerm(glossary, mode === 'en' ? 'en' : 'uk', kind, english);
+  // An item may be a weapon, and the glossary keeps weapons under their own kind; try
+  // both before falling back to the book's English.
+  const itemName = (english: string): string => {
+    const asItem = term('item', english);
+    return asItem === english ? term('weapon', english) : asItem;
+  };
   const d = sheet.details;
   // A hand edit on a number is marked, as on the GM card (F-043): paper must not hide it.
   const edited = (key: string): string =>
@@ -244,14 +254,6 @@ export function PrintSheet({
             </>
           )}
 
-          <Panel label="Стан на момент друку">
-            <div className="paper-legend">
-              {[
-                num(state.exhaustion) > 0 ? `виснаження ${num(state.exhaustion)}` : null,
-                conditions.length > 0 ? conditions.map((c) => term('condition', c)).join(', ') : null,
-              ].filter((x) => x !== null).join(' · ') || 'умов немає'}
-            </div>
-          </Panel>
         </section>
 
         <section className="sheet-col-vitals">
@@ -265,7 +267,11 @@ export function PrintSheet({
             {d.languages.length > 0 && <div className="paper-legend">Мови: {d.languages.join(', ')}</div>}
           </Panel>
           <Vital label="Максимум ХП" value={`${sheet.maxHitPoints}${edited('hitPoints')}`} write={false}>
-            <div className="paper-legend">на момент друку: {Math.max(0, sheet.maxHitPoints - lost)}</div>
+            <div className="paper-legend">
+              на момент друку: {Math.max(0, sheet.maxHitPoints - lost)}
+              {num(state.exhaustion) > 0 ? ` · виснаження ${num(state.exhaustion)}` : ''}
+              {conditions.length > 0 ? ` · ${conditions.map((c) => term('condition', c)).join(', ')}` : ''}
+            </div>
           </Vital>
           <Vital label="Поточні ХП" />
           <Vital label="Тимчасові ХП" />
@@ -310,28 +316,22 @@ export function PrintSheet({
       </div>
 
       <section className="sheet-bottom">
-        <Panel label="Спорядження">
+        <div>
+          <h2>Зброя під рукою</h2>
           <div className="sheet-gear">
-            {sheet.equipment.map((item) => (
-              <span key={item.name} className="sheet-gear-item">
-                {item.equipped === true ? '✦ ' : ''}{term('item', item.name)}
-                {item.quantity > 1 ? ` × ${item.quantity}` : ''}
-              </span>
+            {sheet.equipment.filter((item) => item.equipped === true).map((item) => (
+              <span key={item.name} className="sheet-gear-item">{itemName(item.name)}</span>
             ))}
-            {sheet.equipment.length === 0 && <span className="paper-legend">у листі порожньо</span>}
+            {sheet.equipment.every((item) => item.equipped !== true) && (
+              <span className="paper-legend">у листі нічого не вдягнуто</span>
+            )}
           </div>
-          <p className="paper-legend">✦ — вдягнуте або в руках</p>
-        </Panel>
+          <p className="paper-legend">Решта речей — на сторінці «Персонаж»</p>
+        </div>
         <Panel label="Нотатки">
-          <div className="paper-lines" style={{ height: '13.8mm' }} />
+          <div className="paper-lines" style={{ height: '27.6mm' }} />
         </Panel>
       </section>
-
-      {sheet.warnings.length > 0 && (
-        <section className="sheet-gaps">
-          <b>Чого бракує в листі:</b> {sheet.warnings.join(' · ')}
-        </section>
-      )}
 
       <Foot sheet={sheet} session={session} printedAt={printedAt} page="Бойова сторінка" />
     </Sheet>
@@ -438,6 +438,90 @@ export function PrintSheet({
         <Foot sheet={sheet} session={session} printedAt={printedAt} page="Сили й маневри" />
       </Sheet>
     )}
+    {full && profile !== undefined && (
+      <Sheet>
+        <SheetHeader
+          name={sheet.name}
+          caption="Хто це"
+          fields={[
+            { label: 'Клас і рівень', value: classLine },
+            { label: 'Сторінка', value: 'Персонаж' },
+          ]}
+        />
+
+        <div className="sheet-who">
+          <div>
+            {profile.looks.length > 0 && (
+              <>
+                <h2>Зовнішність</h2>
+                <div className="sheet-looks">
+                  {profile.looks.map((row) => (
+                    <div key={row.label}><span>{row.label}</span><b>{row.value}</b></div>
+                  ))}
+                </div>
+              </>
+            )}
+            {profile.appearance !== '' && <p className="sheet-prose">{profile.appearance}</p>}
+
+            {profile.traits.length > 0 && (
+              <>
+                <h2>Характер</h2>
+                {profile.traits.map((row) => (
+                  <p className="sheet-trait" key={row.label}><span>{row.label}</span>{row.value}</p>
+                ))}
+              </>
+            )}
+
+            {(profile.proficiencies.length > 0 || profile.languages.length > 0) && (
+              <>
+                <h2>Володіння й мови</h2>
+                {profile.proficiencies.map((group) => (
+                  <p className="sheet-trait" key={group.label}><span>{group.label}</span>{group.names.join(', ')}</p>
+                ))}
+                {profile.languages.length > 0 && (
+                  <p className="sheet-trait"><span>Мови</span>{[...new Set([...d.languages, ...profile.languages])].join(', ')}</p>
+                )}
+              </>
+            )}
+          </div>
+
+          <div>
+            <h2>Спорядження · {profile.credits} кредитів</h2>
+            <table className="paper-table gear">
+              <thead><tr><th>Річ</th><th>К-сть</th><th>При собі</th><th>&nbsp;</th></tr></thead>
+              <tbody>
+                {sheet.equipment.map((item) => (
+                  <tr key={item.name}>
+                    <td>{itemName(item.name)}</td>
+                    <td className="paper-num">{item.quantity}</td>
+                    <td>{item.equipped === true ? '✦' : ''}</td>
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {profile.notes !== '' && (
+              <>
+                <h2>Нотатки гравця</h2>
+                <p className="sheet-prose">{profile.notes}</p>
+              </>
+            )}
+          </div>
+        </div>
+
+        {profile.backstory !== '' && (
+          <>
+            <h2>Передісторія</h2>
+            <div className="sheet-backstory">
+              {profile.backstory.split(/\n{1,}/).filter((part) => part.trim() !== '').map((part) => (
+                <p key={part.slice(0, 24)}>{part.trim()}</p>
+              ))}
+            </div>
+          </>
+        )}
+        <Foot sheet={sheet} session={session} printedAt={printedAt} page="Персонаж" />
+      </Sheet>
+    )}
     </>
   );
 }
@@ -468,12 +552,10 @@ function Foot({ sheet, session, printedAt, page }: {
 }): JSX.Element {
   return (
     <footer className="sheet-foot">
+      <span>{sheet.name} · {page}</span>
       <span>
-        {sheet.name} · {page} · сесія {String(session).padStart(2, '0')}
-      </span>
-      <span>
-        Надруковано {printedAt.toLocaleDateString('uk-UA')} · числа рахує рушій Holotable
-        {sheet.handEdits.some((h) => h.verdict !== 'customItem') ? ' · ✎ — ручна правка, див. екран майстра' : ''}
+        сесія {String(session).padStart(2, '0')} · {printedAt.toLocaleDateString('uk-UA')}
+        {sheet.handEdits.some((h) => h.verdict !== 'customItem') ? ' · ✎ правлено руками' : ''}
       </span>
     </footer>
   );

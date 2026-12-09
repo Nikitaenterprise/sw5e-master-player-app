@@ -109,11 +109,13 @@ export function SkillRow(
 }
 
 /** 6 · A framed number with a banner beside it: proficiency bonus, initiative. */
-export function Pill({ value, label }: { value: ReactNode; label: string }): JSX.Element {
+export function Pill(
+  { value, label, loud = false }: { value: ReactNode; label: string; loud?: boolean },
+): JSX.Element {
   return (
     <div className="paper-pill">
       <div className="paper-pill-value"><Frame shape="pill" /><span>{value}</span></div>
-      <div className="paper-banner wide">{label}</div>
+      <div className={`paper-banner wide${loud ? '' : ' quiet'}`}>{label}</div>
     </div>
   );
 }
@@ -124,7 +126,7 @@ export function ArmorClass({ value, children }: { value: ReactNode; children?: R
     <div className="paper-ac">
       <div className="paper-ac-value"><Frame shape="ac" /><span>{value}</span></div>
       <div style={{ flex: 1 }}>
-        <div className="paper-banner wide">Клас броні</div>
+        <div className="paper-banner wide quiet">Клас броні</div>
         {children}
       </div>
     </div>
