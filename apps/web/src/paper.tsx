@@ -191,7 +191,7 @@ export function SheetHeader(
   return (
     <header className="paper-head">
       <div>
-        <div className="paper-name">{name}</div>
+        <div className="paper-name"><span>{name}</span></div>
         <div className="paper-caption">{caption}</div>
       </div>
       <div className="paper-fields">

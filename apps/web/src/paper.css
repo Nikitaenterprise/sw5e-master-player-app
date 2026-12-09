@@ -115,6 +115,7 @@
 
 /* 6 · Number pill: a small framed number next to a long banner (proficiency, initiative). */
 .paper-pill { display: flex; align-items: stretch; gap: 1.2mm; }
+.paper-pill .paper-banner { white-space: nowrap; font-size: 8.6pt; }
 .paper-pill .paper-pill-value {
   border: 1.2px solid var(--rule);
   border-radius: 1.5mm 1.5mm 3mm 3mm / 1.5mm 1.5mm 4mm 4mm;
@@ -165,7 +166,14 @@
   padding: .6mm 1.4mm;
 }
 .paper-table td { padding: .7mm 1.4mm; border-bottom: .8px solid var(--rule); vertical-align: top; }
-.paper-table td.paper-num { font: 700 9pt/1.2 "JetBrains Mono", ui-monospace, monospace; white-space: nowrap; }
+.paper-table { table-layout: fixed; }
+/* Named columns, so a long weapon name never squeezes the numbers into a stack. */
+.paper-table th:nth-child(1), .paper-table td:nth-child(1) { width: 46%; }
+.paper-table th:nth-child(2), .paper-table td:nth-child(2) { width: 15%; }
+.paper-table th:nth-child(3), .paper-table td:nth-child(3) { width: 24%; }
+.paper-table th:nth-child(4), .paper-table td:nth-child(4) { width: 15%; }
+.paper-table td { overflow-wrap: break-word; }
+.paper-table td.paper-num { font: 700 8.6pt/1.2 "JetBrains Mono", ui-monospace, monospace; }
 .paper-table tr.paper-under td {
   border-bottom: 1px solid var(--rule);
   font-size: 7.6pt;
@@ -179,16 +187,23 @@
 .paper-feature .paper-refresh { font-size: 7.4pt; color: var(--ink-soft); }
 
 /* 12 · Sheet header: name in a banner frame with pointed ends, fields beside it. */
-.paper-head { display: grid; grid-template-columns: 1fr 86mm; gap: 3mm; align-items: end; margin-bottom: 2mm; }
+.paper-head { display: grid; grid-template-columns: 1fr 86mm; gap: 3mm; align-items: end; margin-bottom: 1.5mm; }
 .paper-name {
-  border: 1.4px solid var(--rule);
-  border-radius: 2mm;
-  padding: 1.8mm 4mm;
+  /* A pointed frame: a black plate with a white one on top, both cut to the same shape.
+     A border would be cut away by the clip, so the frame is drawn, not bordered. */
+  background: var(--rule);
+  padding: .4mm;
+  clip-path: polygon(3mm 0, 100% 0, calc(100% - 3mm) 50%, 100% 100%, 3mm 100%, 0 50%);
+}
+.paper-name > span {
+  display: block;
+  background: var(--paper);
+  clip-path: polygon(3mm 0, 100% 0, calc(100% - 3mm) 50%, 100% 100%, 3mm 100%, 0 50%);
+  padding: 1.6mm 5mm;
   font-family: "Exo 2", system-ui, sans-serif;
   font-weight: 700;
   font-size: 15pt;
-  line-height: 1.1;
-  clip-path: polygon(2.5mm 0, 100% 0, calc(100% - 2.5mm) 50%, 100% 100%, 2.5mm 100%, 0 50%);
+  line-height: 1.15;
 }
 .paper-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2mm; }
 .paper-field { border-bottom: .9px solid var(--rule); padding: .4mm 1mm 0; }
@@ -229,11 +244,17 @@
   color: #333;
 }
 .paper-kit-bar button { font: inherit; font-weight: 600; padding: .4rem 1rem; cursor: pointer; }
-.paper-demo { display: grid; grid-template-columns: 58mm 1fr; gap: 2mm 4mm; align-items: start; margin-bottom: 3mm; }
-.paper-demo > .paper-demo-text { font-size: 8.5pt; color: var(--ink-soft); }
+.paper-demo > * { min-width: 0; }
+.paper-demo { display: grid; grid-template-columns: 58mm 1fr; gap: 1.5mm 4mm; align-items: start; margin-bottom: 1.2mm; }
+.paper-demo > .paper-demo-text { font-size: 8pt; line-height: 1.28; color: var(--ink-soft); }
 .paper-demo > .paper-demo-text b { color: var(--ink); display: block; font-size: 9pt; }
 
 @media print {
+  /* The screens' sky is dark, and its rule sits later in style.css than that file's own
+     print block — so in print it won, and any part of a page the white sheet did not
+     cover came out black. Found by the snapshots of F-127 on the kit's second page. */
+  html, body { background: #fff; }
+  body::before, body::after { display: none; }
   .paper-kit { background: #fff; padding: 0; }
   .paper-kit-bar { display: none; }
   .paper-kit .paper-sheet { box-shadow: none; margin: 0; }

@@ -18,6 +18,16 @@ function Demo({ title, what, children }: { title: string; what: string; children
   );
 }
 
+/** The weapon table is as wide as the sheet, so it is shown that way, not in a column. */
+function WideDemo({ title, what, children }: { title: string; what: string; children: ReactNode }): JSX.Element {
+  return (
+    <div style={{ marginBottom: '1.2mm' }}>
+      <div className="paper-demo-text" style={{ marginBottom: '.8mm' }}><b>{title}</b>{` — ${what}`}</div>
+      {children}
+    </div>
+  );
+}
+
 export function PaperKitPage(): JSX.Element {
   return (
     <div className="paper-kit">
@@ -89,7 +99,7 @@ export function PaperKitPage(): JSX.Element {
           </div>
         </Demo>
 
-        <Demo title="10 · Таблиця зброї" what="Рядок зброї, під ним вужчий рядок властивостей. Числа — моноширинні, щоб стояли одне під одним.">
+        <WideDemo title="10 · Таблиця зброї" what="Рядок зброї, під ним вужчий рядок властивостей. Числа — моноширинні, щоб стояли одне під одним.">
           <WeaponTable
             rows={[
               { name: 'Віброкира (Vibroaxe)', toHit: '+4', damage: '1d12+2 кінетична', range: '—', under: 'важка, дворучна, Сила 11' },
@@ -97,7 +107,7 @@ export function PaperKitPage(): JSX.Element {
             ]}
             blanks={1}
           />
-        </Demo>
+        </WideDemo>
 
         <Demo title="11 · Риса з лічильником" what="Назва, чим відновлюється, і клітинки використань. Короткий відпочинок — ○, довгий — ●.">
           <div>

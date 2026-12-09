@@ -920,9 +920,15 @@ a.ref-link:hover { color: var(--accent); }
 
 /* The sky: a nebula and two layers of stars behind every screen. The nebula's colours
    are the character's alignment (F-115); Balanced until it is set. */
-body {
-  isolation: isolate;
-  background: var(--bg);
+/* Screens only. Before F-127 this rule had no @media, and because it stands later in
+   this file than the print block above — where @media adds no specificity — the dark
+   colour won on paper too: every part of a printed page that the white sheet did not
+   cover came out black. The first snapshots of the paper kit showed it. */
+@media screen {
+  body {
+    isolation: isolate;
+    background: var(--bg);
+  }
 }
 body::before {
   content: "";
