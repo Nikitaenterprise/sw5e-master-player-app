@@ -5,7 +5,9 @@ import { ReferencePage, rememberWhereFrom } from './Reference.js';
 import { ShipSheetPage } from './ShipSheet.js';
 import { StyleguidePage, applySavedLook } from './Look.js';
 import { ChooseCharacter } from './Choose.js';
+import { PaperKitPage } from './PaperKit.js';
 import './style.css';
+import './paper.css';
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('немає #корінь у index.html');
@@ -30,6 +32,7 @@ createRoot(root).render(
     : page === 'ref' ? <ReferencePage />
       : page === 'ship' ? <ShipSheetPage />
         : page === 'styleguide' ? <StyleguidePage />
-          : choosing ? <ChooseCharacter />
-            : <App />,
+          : page === 'paper' ? <PaperKitPage />
+            : choosing ? <ChooseCharacter />
+              : <App />,
 );
