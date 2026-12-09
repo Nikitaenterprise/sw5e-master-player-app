@@ -42,6 +42,8 @@ describe('F-048 · назви сил, рис і передісторій', () =>
     }));
     expect(html).toContain('Поштовх/Притягування Силою (Force Push/Pull)');
     expect(html).toContain('Майстер-ремісник (Crafter)');
-    expect(html).toContain('Передісторія: Сітх (Sith)');
+    // F-128 moved the background into the sheet's head: the value above, its label below.
+    expect(html).toContain('Сітх (Sith)');
+    expect(html).toContain('Передісторія');
   });
 });

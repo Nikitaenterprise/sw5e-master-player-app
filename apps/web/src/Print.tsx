@@ -10,6 +10,10 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { showTerm, usedOf, type CharacterState, type PrintData, type SheetSummary, type TermKind, type TermMode } from '@holotable/protocol';
 import { readMode } from './terms.js';
+import {
+  Ability, ArmorClass, FeatureRow, Group, Panel, Pill, Sheet, SheetHeader, SkillRow, Ticks,
+  Vital, WeaponTable, signed, type Mark,
+} from './paper.js';
 
 const ABILITIES: { key: string; short: string }[] = [
   { key: 'Strength', short: 'СИЛ' },
@@ -32,7 +36,6 @@ const MOVE: Record<string, string> = {
   climbing: 'лазіння', swimming: 'плавання', flying: 'політ', burrowing: 'риття',
 };
 
-const signed = (n: number): string => (n >= 0 ? `+${n}` : String(n));
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 /** Feet as the books give them, with metres next to them for the table. */
 export const feet = (n: number): string => `${n} фт (${Math.round(n * 0.3)} м)`;
@@ -46,9 +49,6 @@ export function propertyText(term: (kind: TermKind, en: string) => string, raw: 
 
 /** "2nd" → "2": the books' ordinal, as a plain number for the sheet. */
 export const levelNumber = (ordinal: string): string => /^(\d+)/.exec(ordinal)?.[1] ?? ordinal;
-
-/** Empty boxes to tick in pencil. */
-const boxes = (n: number, used = 0): string => '☒'.repeat(Math.min(used, n)) + '☐'.repeat(Math.max(0, n - used));
 
 export function PrintPage(): JSX.Element {
   const [data, setData] = useState<PrintData | null>(null);
@@ -93,15 +93,6 @@ export function PrintPage(): JSX.Element {
   );
 }
 
-function Box({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }): JSX.Element {
-  return (
-    <div className={`p-box${wide === true ? ' wide' : ''}`}>
-      <div className="p-value">{children}</div>
-      <div className="p-label">{label}</div>
-    </div>
-  );
-}
-
 export function PrintSheet({
   sheet,
   state,
@@ -118,169 +109,264 @@ export function PrintSheet({
   printedAt: Date;
 }): JSX.Element {
   const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
+  // The skills column is 56mm wide, and a bilingual skill name takes three lines there —
+  // ten of those and the sheet needs a second page. English stays where a player looks a
+  // thing up in the book (weapons, powers, maneuvers, conditions); skill names do not.
+  const narrow = (kind: TermKind, english: string): string =>
+    showTerm(glossary, mode === 'en' ? 'en' : 'uk', kind, english);
   const d = sheet.details;
   // A hand edit on a number is marked, as on the GM card (F-043): paper must not hide it.
   const edited = (key: string): string =>
     sheet.handEdits.some((h) => h.key === key && h.verdict !== 'customItem') ? '✎' : '';
   const lost = num(state.hitPointsLost);
   const conditions = (Array.isArray(state.conditions) ? state.conditions : []) as string[];
-
   const classLine = sheet.classes
     .map((c) => `${term('class', c.name)} ${c.levels}${c.archetype === undefined ? '' : ` · ${term('archetype', c.archetype)}`}`)
     .join(' / ');
+  const skillsOf = (ability: string): typeof sheet.skills =>
+    sheet.skills.filter((k) => SKILL_ABILITY[k.name] === ability);
+  // As on the sample: the circle says "proficient", the diamond beside it says
+  // "expertise" — two marks, not one symbol that means both.
+  const mark = (proficiency: string): Mark => (proficiency === 'none' ? 'none' : 'proficient');
+
+  const powerPages = d.casting.filter((c) => c.powers.length + c.customPowers.length > 0);
 
   return (
-    <article className="a4">
-      <header className="p-head">
-        <div>
-          <h1>{sheet.name}</h1>
-          <p>
-            {[sheet.species === null ? null : term('species', sheet.species), classLine].filter((x) => x !== null).join(' · ')}
-          </p>
-          <p className="p-sub">
-            {[
-              d.background === null ? null : `Передісторія: ${term('background', d.background)}`,
-              d.alignment === null ? null : `Світогляд: ${d.alignment}`,
-            ].filter((x) => x !== null).join(' · ')}
-          </p>
-        </div>
-        <div className="p-head-right">
-          <Box label="рівень">{d.level}</Box>
-          <Box label="майстерність">{signed(sheet.proficiencyBonus)}</Box>
-          <Box label="натхнення">{state.hasInspiration === true ? '★' : '☐'}</Box>
-        </div>
-      </header>
+    <>
+    <Sheet>
+      <SheetHeader
+        name={`${sheet.name}${edited('name')}`}
+        caption="Імʼя персонажа"
+        fields={[
+          { label: 'Клас і рівень', value: classLine },
+          { label: 'Вид', value: sheet.species === null ? '—' : term('species', sheet.species) },
+          { label: 'Передісторія', value: d.background === null ? '—' : term('background', d.background) },
+          { label: 'Світогляд', value: d.alignment ?? '—' },
+        ]}
+      />
 
-      <section className="p-vitals">
-        <Box label="КБ">{sheet.armorClass}{edited('armorClass')}</Box>
-        <Box label="ініціатива">{signed(sheet.initiative)}</Box>
-        <Box label="швидкість" wide>
-          {d.speed.walk === null ? '—' : feet(d.speed.walk)}
-          {d.speed.other.map((o) => <small key={o.kind}><br />{MOVE[o.kind] ?? o.kind} {feet(o.feet)}</small>)}
-        </Box>
-        <Box label="пасивна увага">{sheet.passivePerception}</Box>
-        <Box label="максимум ХП" wide>
-          {sheet.maxHitPoints}{edited('hitPoints')}
-          <small><br />зараз: ______ тимч.: ____</small>
-        </Box>
-        <Box label="кубики здоровʼя" wide>
-          {sheet.hitDice.map((h) => (
-            <span key={h.size}>{h.count} × {h.size} {boxes(h.count, usedOf(state.hitDiceUsed, h.size))} </span>
-          ))}
-        </Box>
-        <Box label="рятівні від смерті" wide>
-          <small>успіх ○○○ · провал ○○○</small>
-        </Box>
-      </section>
-
-      <section className="p-abilities">
-        {ABILITIES.map(({ key }) => (
-          <div key={key} className="p-ability">
-            <div className="p-label">{term('ability', key)}</div>
-            <div className="p-mod">{signed(sheet.abilityModifiers[key] ?? 0)}{edited(`ability:${key}`)}</div>
-            <div className="p-score">{d.abilityScores[key]}</div>
-            <div className="p-save">
-              {d.proficientSaves.includes(key) ? '●' : '○'} сейв {signed(sheet.savingThrows[key] ?? 0)}
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <div className="p-columns">
-        <section className="p-skills">
-          <h2>Навички</h2>
-          <ul>
-            {sheet.skills.map((k) => (
-              <li key={k.name}>
-                <span className="mark">{k.proficiency === 'Expertise' ? '◆' : k.proficiency === 'Proficient' ? '●' : '○'}</span>
-                <span className="what">{term('skill', k.name)}</span>
-                <span className="ab">{SKILL_ABILITY[k.name] ?? ''}</span>
-                <b>{signed(k.modifier)}</b>
-              </li>
+      <div className="sheet-columns">
+        <section className="sheet-col-abilities">
+          <Group label="Характеристики, сейви й навички">
+            {ABILITIES.map(({ key, short }) => (
+              <Ability
+                key={key}
+                name={narrow('ability', key)}
+                modifier={sheet.abilityModifiers[key] ?? 0}
+                score={`${d.abilityScores[key] ?? 0}${edited(`ability:${key}`)}`}
+              >
+                <SkillRow
+                  mark={d.proficientSaves.includes(key) ? 'proficient' : 'none'}
+                  modifier={sheet.savingThrows[key] ?? 0}
+                  name="Рятівний кидок"
+                />
+                {skillsOf(short).map((k) => (
+                  <SkillRow
+                    key={k.name}
+                    mark={mark(k.proficiency)}
+                    expertise={k.proficiency === 'Expertise'}
+                    modifier={k.modifier}
+                    name={narrow('skill', k.name)}
+                  />
+                ))}
+              </Ability>
             ))}
-          </ul>
-          <p className="p-legend">● володіння · ◆ експертиза</p>
+            <p className="paper-legend">● володіння · ◇ експертиза</p>
+          </Group>
+
         </section>
 
-        <div className="p-right">
+        <section className="sheet-col-main">
+          <div className="sheet-row">
+            <Pill value={signed(sheet.proficiencyBonus)} label="Майстерність" />
+            <Pill value={sheet.passivePerception} label="Пасивна увага" />
+          </div>
+          <ArmorClass value={`${sheet.armorClass}${edited('armorClass')}`}>
+            <div className="paper-legend">броня, щит, захист — на момент друку</div>
+          </ArmorClass>
+
+          <h2>Зброя й атаки</h2>
+          <WeaponTable
+            rows={sheet.attacks.map((a, i) => ({
+              name: term('weapon', a.name),
+              toHit: `${signed(a.toHit)}${edited(`attack:${i}`)}`,
+              damage: `${a.damageDice} ${narrow('damage', a.damageType)}`,
+              range: a.kind === 'melee' ? 'ближ.' : 'дал.',
+              under: a.properties.map((prop) => propertyText(term, prop)).join(', '),
+            }))}
+            blanks={sheet.attacks.length < 4 ? 1 : 0}
+          />
+
+          {(d.feats.length > 0 || d.customFeatures.length > 0) && (
+            <>
+              <h2>Риси й здібності</h2>
+              <div className="sheet-features">
+                {d.feats.map((f) => <FeatureRow key={f} name={term('feat', f)} refresh="риса" />)}
+                {d.customFeatures.map((f) => <FeatureRow key={f} name={f} refresh="здібність" />)}
+              </div>
+            </>
+          )}
+
+          <Panel label="Стан на момент друку">
+            <div className="paper-legend">
+              {[
+                num(state.exhaustion) > 0 ? `виснаження ${num(state.exhaustion)}` : null,
+                conditions.length > 0 ? conditions.map((c) => term('condition', c)).join(', ') : null,
+              ].filter((x) => x !== null).join(' · ') || 'умов немає'}
+            </div>
+          </Panel>
+        </section>
+
+        <section className="sheet-col-vitals">
+          <Pill value={signed(sheet.initiative)} label="Ініціатива" />
+          <Pill value={state.hasInspiration === true ? '★' : '☐'} label="Натхнення" />
+          <Panel label="Швидкість і чуття" plain>
+            <b>{d.speed.walk === null ? '—' : feet(d.speed.walk)}</b>
+            {d.speed.other.map((o) => (
+              <div key={o.kind} className="paper-legend">{MOVE[o.kind] ?? o.kind} {feet(o.feet)}</div>
+            ))}
+            {d.languages.length > 0 && <div className="paper-legend">Мови: {d.languages.join(', ')}</div>}
+          </Panel>
+          <Vital label="Максимум ХП" value={`${sheet.maxHitPoints}${edited('hitPoints')}`} write={false}>
+            <div className="paper-legend">на момент друку: {Math.max(0, sheet.maxHitPoints - lost)}</div>
+          </Vital>
+          <Vital label="Поточні ХП" />
+          <Vital label="Тимчасові ХП" />
+          <Panel label="Кубики здоровʼя" plain>
+            {sheet.hitDice.map((h) => (
+              <div key={h.size} className="paper-skill">
+                <span className="paper-what">{h.count} × {h.size}</span>
+                <Ticks total={h.count} used={usedOf(state.hitDiceUsed, h.size)} />
+              </div>
+            ))}
+          </Panel>
+          <Panel label="Рятівні від смерті" plain>
+            <div className="paper-skill"><span className="paper-what">успіх</span><Ticks total={3} /></div>
+            <div className="paper-skill"><span className="paper-what">провал</span><Ticks total={3} /></div>
+          </Panel>
+
+          {d.casting.map((c) => (
+            <Panel key={`${c.kind}-${c.source}`} label={c.kind === 'force' ? 'Сила' : 'Техніка'}>
+              <div className="paper-skill"><span className="paper-what">Поінти</span><b>{c.points}</b></div>
+              <div className="paper-skill"><span className="paper-what">DC</span><b>{c.saveDC}</b></div>
+              <div className="paper-skill"><span className="paper-what">Атака</span><b>{c.attack}</b></div>
+              <div className="paper-skill"><span className="paper-what">Найвищий рівень</span><b>{levelNumber(c.maxPowerLevel)}</b></div>
+              <div className="paper-legend">{term(sheet.classes.some((k) => k.name === c.source) ? 'class' : 'archetype', c.source)}</div>
+            </Panel>
+          ))}
+
+          {sheet.superiority !== undefined && sheet.superiority !== null && (
+            <Panel label="Суперіориті" plain>
+              <div className="paper-skill">
+                <span className="paper-what">{sheet.superiority.quantity} × {sheet.superiority.size}</span>
+                <Ticks total={sheet.superiority.quantity} used={num(state.superiorityDiceUsed)} />
+              </div>
+              {sheet.maneuvers.map((m) => (
+                <div key={m.name} className="paper-skill">
+                  <span className="paper-what">{term('maneuver', m.name)}</span>
+                  <span className="paper-note">{m.cost === 0 ? '—' : `${m.cost} куб.`}{m.saveDC === null ? '' : ` · DC ${m.saveDC}`}</span>
+                </div>
+              ))}
+            </Panel>
+          )}
+        </section>
+      </div>
+
+      <section className="sheet-bottom">
+        <Panel label="Спорядження">
+          <div className="sheet-gear">
+            {sheet.equipment.map((item) => (
+              <span key={item.name} className="sheet-gear-item">
+                {item.equipped === true ? '✦ ' : ''}{term('item', item.name)}
+                {item.quantity > 1 ? ` × ${item.quantity}` : ''}
+              </span>
+            ))}
+            {sheet.equipment.length === 0 && <span className="paper-legend">у листі порожньо</span>}
+          </div>
+          <p className="paper-legend">✦ — вдягнуте або в руках</p>
+        </Panel>
+        <Panel label="Нотатки">
+          <div className="paper-lines" style={{ height: '13.8mm' }} />
+        </Panel>
+      </section>
+
+      {sheet.warnings.length > 0 && (
+        <section className="sheet-gaps">
+          <b>Чого бракує в листі:</b> {sheet.warnings.join(' · ')}
+        </section>
+      )}
+
+      <Foot sheet={sheet} session={session} printedAt={printedAt} page="Бойова сторінка" />
+    </Sheet>
+
+    {(powerPages.length > 0 || sheet.maneuvers.length > 0) && (
+      <Sheet>
+        <SheetHeader
+          name={sheet.name}
+          caption="Сили, маневри й те, чим вони коштують"
+          fields={[
+            { label: 'Клас і рівень', value: classLine },
+            { label: 'Сторінка', value: 'Сили й маневри' },
+          ]}
+        />
+        {powerPages.map((c) => (
+          <section key={`page-${c.kind}-${c.source}`}>
+            <h2>
+              {c.kind === 'force' ? 'Сила' : 'Техніка'} · {term(sheet.classes.some((k) => k.name === c.source) ? 'class' : 'archetype', c.source)}
+            </h2>
+            <div className="sheet-row">
+              <Pill value={c.points} label="Поінти" />
+              <Pill value={levelNumber(c.maxPowerLevel)} label="Найвищий рівень" />
+            </div>
+            <p className="paper-legend">DC {c.saveDC} · атака {c.attack} · витрачено ______</p>
+            <div className="sheet-powers wide">
+              {[...c.powers.map((power) => term('power', power)),
+                ...c.customPowers.map((power) => `${term('power', power)}*`)].map((name) => (
+                  <p key={name}>{name}</p>
+                ))}
+            </div>
+            {c.customPowers.length > 0 && <p className="paper-legend">* вписано руками, понад книгу</p>}
+          </section>
+        ))}
+
+        {sheet.maneuvers.length > 0 && sheet.superiority !== undefined && sheet.superiority !== null && (
           <section>
-            <h2>Атаки</h2>
-            <table className="p-attacks">
-              <thead>
-                <tr><th>Зброя</th><th>Влучання</th><th>Шкода</th><th>Властивості</th></tr>
-              </thead>
+            <h2>Маневри · суперіориті {sheet.superiority.quantity} × {sheet.superiority.size}</h2>
+            <table className="paper-table maneuvers">
+              <thead><tr><th>Маневр</th><th>Кубики</th><th>DC</th><th>&nbsp;</th></tr></thead>
               <tbody>
-                {sheet.attacks.map((a, i) => (
-                  <tr key={a.name}>
-                    <td>{term('weapon', a.name)}</td>
-                    <td>{signed(a.toHit)}{edited(`attack:${i}`)}</td>
-                    <td>{a.damageDice} {term('damage', a.damageType)}</td>
-                    <td className="props">{a.properties.map((p) => propertyText(term, p)).join(', ')}</td>
+                {sheet.maneuvers.map((m) => (
+                  <tr key={m.name}>
+                    <td>{term('maneuver', m.name)}</td>
+                    <td className="paper-num">{m.cost === 0 ? '—' : m.cost}</td>
+                    <td className="paper-num">{m.saveDC === null ? '—' : m.saveDC}</td>
+                    <td />
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
+        )}
+        <Foot sheet={sheet} session={session} printedAt={printedAt} page="Сили й маневри" />
+      </Sheet>
+    )}
+    </>
+  );
+}
 
-          {d.casting.map((c) => (
-            <section key={`${c.kind}-${c.source}`} className="p-casting">
-              <h2>
-                {c.kind === 'force' ? 'Сила' : 'Техніка'}{' '}
-                <small>· {term(sheet.classes.some((k) => k.name === c.source) ? 'class' : 'archetype', c.source)}</small>
-              </h2>
-              <p>
-                Поінти <b>{c.points}</b> · витрачено ______ · DC <b>{c.saveDC}</b> · атака <b>{c.attack}</b> · найвищий
-                рівень <b>{levelNumber(c.maxPowerLevel)}</b>
-              </p>
-              <p className="p-list">
-                {[...c.powers.map((p) => term('power', p)), ...c.customPowers.map((p) => `${term('power', p)}*`)].join(' · ')}
-              </p>
-              {c.customPowers.length > 0 && <p className="p-legend">* вписано руками, понад книгу</p>}
-            </section>
-          ))}
-
-          {sheet.superiority !== undefined && (
-            <section className="p-casting">
-              <h2>Суперіориті</h2>
-              <p>
-                Кубики <b>{sheet.superiority.quantity} × {sheet.superiority.size}</b>{' '}
-                {boxes(sheet.superiority.quantity, num(state.superiorityDiceUsed))}
-              </p>
-              <ul className="p-maneuvers">
-                {sheet.maneuvers.map((m) => (
-                  <li key={m.name}>
-                    <span className="what">{term('maneuver', m.name)}</span>
-                    <span>{m.cost === 0 ? '—' : `${m.cost} куб.`}</span>
-                    <b>{m.saveDC === null ? '' : `DC ${m.saveDC}`}</b>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section>
-            <h2>Риси, здібності, мови</h2>
-            {d.feats.length > 0 && <p><b>Риси:</b> {d.feats.map((f) => term('feat', f)).join(' · ')}</p>}
-            {d.customFeatures.length > 0 && <p><b>Власні здібності:</b> {d.customFeatures.join(' · ')}</p>}
-            {d.languages.length > 0 && <p><b>Мови:</b> {d.languages.join(', ')}</p>}
-          </section>
-        </div>
-      </div>
-
-      <footer className="p-foot">
-        <p>
-          <b>На момент друку:</b> ХП {Math.max(0, sheet.maxHitPoints - lost)} з {sheet.maxHitPoints}
-          {num(state.temporaryHitPoints) > 0 ? ` (+${num(state.temporaryHitPoints)} тимч.)` : ''}
-          {sheet.forcePoints !== undefined ? ` · Сила ${Math.max(0, sheet.forcePoints.max - num(state.forcePointsUsed))}/${sheet.forcePoints.max}` : ''}
-          {sheet.techPoints !== undefined ? ` · Техніка ${Math.max(0, sheet.techPoints.max - num(state.techPointsUsed))}/${sheet.techPoints.max}` : ''}
-          {num(state.exhaustion) > 0 ? ` · виснаження ${num(state.exhaustion)}` : ''}
-          {conditions.length > 0 ? ` · ${conditions.map((c) => term('condition', c)).join(', ')}` : ''}
-        </p>
-        <p className="p-legend">
-          Надруковано {printedAt.toLocaleDateString('uk-UA')} · сесія {String(session).padStart(2, '0')} · числа
-          рахує рушій Holotable{sheet.handEdits.some((h) => h.verdict !== 'customItem') ? ' · ✎ — ручна правка, див. екран майстра' : ''}
-        </p>
-      </footer>
-    </article>
+/** The same line at the foot of every page of a sheet. */
+function Foot({ sheet, session, printedAt, page }: {
+  sheet: SheetSummary; session: number; printedAt: Date; page: string;
+}): JSX.Element {
+  return (
+    <footer className="sheet-foot">
+      <span>
+        {sheet.name} · {page} · сесія {String(session).padStart(2, '0')}
+      </span>
+      <span>
+        Надруковано {printedAt.toLocaleDateString('uk-UA')} · числа рахує рушій Holotable
+        {sheet.handEdits.some((h) => h.verdict !== 'customItem') ? ' · ✎ — ручна правка, див. екран майстра' : ''}
+      </span>
+    </footer>
   );
 }

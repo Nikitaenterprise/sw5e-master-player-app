@@ -17,6 +17,36 @@ const MARK: Record<Mark, string> = { none: '○', proficient: '●', expertise: 
 
 export const signed = (n: number): string => (n >= 0 ? `+${n}` : String(n));
 
+/**
+ * A drawn frame behind a box: the sample's shapes are not rectangles, and a CSS border
+ * cannot bow, notch or point. The path is drawn in a 100×100 box and stretched to
+ * whatever size the box has; `non-scaling-stroke` keeps the line the same weight
+ * everywhere, so a wide panel and a narrow one look like the same pen drew them.
+ */
+export const FRAME = {
+  /** A panel: straight sides, both edges bowed, as the sample's boxes are. */
+  panel: 'M1 5 Q50 0.5 99 5 V92 Q50 99.5 1 92 Z',
+  /** The same without the bow, for small boxes where a curve would look like a bulge. */
+  plain: 'M1 2 H99 V98 H1 Z',
+  /** An ability: corners cut at the top, bottom bowed under the score. */
+  shield: 'M8 2 H92 L99 9 V86 Q50 98 1 86 V9 Z',
+  /** Armour class: the one five-sided shape on the sheet. */
+  ac: 'M2 2 H98 V60 L50 98 L2 60 Z',
+  /** The name of the character: a plate with both ends pointed inward. */
+  name: 'M5 1 H95 L99 50 L95 99 H5 L1 50 Z',
+  /** A number in its own small plate, beside a banner. */
+  pill: 'M6 2 H94 L99 9 V88 Q50 98 1 88 V9 Z',
+} as const;
+
+export function Frame({ shape }: { shape: keyof typeof FRAME }): JSX.Element {
+  return (
+    <svg className="paper-frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d={FRAME[shape]} />
+    </svg>
+  );
+}
+
+
 /** 1 · A panel with a bowed bottom and its caption below, outside the frame. */
 export function Panel(
   { label, children, plain = false, className = '' }:
@@ -24,7 +54,10 @@ export function Panel(
 ): JSX.Element {
   return (
     <div className={`paper-panel${plain ? ' plain' : ''}${className === '' ? '' : ` ${className}`}`}>
-      <div className="paper-panel-body">{children}</div>
+      <div className="paper-panel-body">
+        <Frame shape={plain ? 'plain' : 'panel'} />
+        <div className="paper-panel-inner">{children}</div>
+      </div>
       {label !== undefined && <div className="paper-caption">{label}</div>}
     </div>
   );
@@ -48,6 +81,7 @@ export function Ability(
   return (
     <div className="paper-ability">
       <div className="paper-shield">
+        <Frame shape="shield" />
         <div className="paper-mod">{signed(modifier)}</div>
         <span className="paper-score">{score}</span>
       </div>
@@ -78,7 +112,7 @@ export function SkillRow(
 export function Pill({ value, label }: { value: ReactNode; label: string }): JSX.Element {
   return (
     <div className="paper-pill">
-      <div className="paper-pill-value">{value}</div>
+      <div className="paper-pill-value"><Frame shape="pill" /><span>{value}</span></div>
       <div className="paper-banner wide">{label}</div>
     </div>
   );
@@ -88,7 +122,7 @@ export function Pill({ value, label }: { value: ReactNode; label: string }): JSX
 export function ArmorClass({ value, children }: { value: ReactNode; children?: ReactNode }): JSX.Element {
   return (
     <div className="paper-ac">
-      <div className="paper-ac-value">{value}</div>
+      <div className="paper-ac-value"><Frame shape="ac" /><span>{value}</span></div>
       <div style={{ flex: 1 }}>
         <div className="paper-banner wide">Клас броні</div>
         {children}
@@ -104,6 +138,7 @@ export function Vital(
 ): JSX.Element {
   return (
     <div className="paper-vital">
+      <Frame shape="plain" />
       <div className="paper-vital-top">
         <span className="paper-vital-label">{label}</span>
         {value !== undefined && <span className="paper-vital-value">{value}</span>}
@@ -138,7 +173,7 @@ export function WeaponTable({ rows, blanks = 0 }: { rows: WeaponRow[]; blanks?: 
   return (
     <table className="paper-table">
       <thead>
-        <tr><th>Зброя</th><th>Влучання</th><th>Шкода</th><th>Дальність</th></tr>
+        <tr><th>Зброя</th><th>Атака</th><th>Шкода</th><th>Вид</th></tr>
       </thead>
       <tbody>
         {rows.map((row) => (
@@ -191,7 +226,7 @@ export function SheetHeader(
   return (
     <header className="paper-head">
       <div>
-        <div className="paper-name"><span>{name}</span></div>
+        <div className="paper-name"><Frame shape="name" /><span>{name}</span></div>
         <div className="paper-caption">{caption}</div>
       </div>
       <div className="paper-fields">

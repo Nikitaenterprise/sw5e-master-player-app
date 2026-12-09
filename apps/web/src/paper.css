@@ -1,23 +1,25 @@
-/* The paper layer (F-126): the twelve elements every printed sheet is built from.
+/* The paper layer (F-126, redrawn in F-128): the elements every printed sheet is
+ * built from, in the shape of the owner's own sample — the sw5e.com print.
  *
- * Paper is not a screen. The screen canon ("Bronze hologram", docs/дизайн/ДИЗАЙН-ІНТЕРФЕЙСУ.md)
- * is dark glass; on a laser printer that is a solid black page. So paper has a canon of
- * its own — docs/дизайн/ПАПІР.md — taken from the owner's own sample, the sw5e.com print:
- * black and one red on white.
+ * Paper is not a screen. The screen canon ("Bronze hologram") is dark glass; on a laser
+ * printer that is a solid black page. So paper has a canon of its own — ПАПІР.md in the
+ * design folder of the docs: black and one red on white.
  *
- * Nothing here may read a screen token (--bg, --gold, --glass…). A test enforces that,
- * because screen styles leaked onto paper twice already (F-030 and F-031).
+ * The shapes are drawn, not bordered. A CSS border cannot bow, notch or point, and the
+ * sample's boxes do all three; so every frame is an SVG path stretched to the box, with
+ * a stroke that does not stretch with it. Nothing here may read a screen token (--bg,
+ * --gold, --glass…): a test enforces that, because screen styles leaked onto paper twice.
  */
 .paper {
   --ink: #000;
-  --ink-soft: #444;
+  --ink-soft: #3c3c3c;
   --rule: #000;
   --red: #E91A24;
   --paper: #fff;
-  --caption: 7.4pt;
+  --caption: 6.8pt;
   color: var(--ink);
   background: var(--paper);
-  font: 9pt/1.25 system-ui, "Segoe UI", sans-serif;
+  font: 8.8pt/1.3 system-ui, "Segoe UI", sans-serif;
   /* Red banners and black fills must reach the page, not be dropped as "backgrounds". */
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -27,192 +29,190 @@
 .paper-sheet {
   width: 210mm;
   min-height: 296mm;
-  padding: 8mm 9mm;
+  padding: 6.5mm 8mm;
   box-sizing: border-box;
   background: var(--paper);
   position: relative;
 }
 
-/* 1 · Panel with a bowed bottom and its caption below, outside the frame. */
-.paper-panel { position: relative; display: flex; flex-direction: column; }
-.paper-panel > .paper-panel-body {
-  border: 1px solid var(--rule);
-  border-radius: 1mm 1mm 50% 50% / 1mm 1mm 5mm 5mm;
-  padding: 1.6mm 2mm 3mm;
-  flex: 1;
-  min-height: 6mm;
+/* The drawn frame itself. */
+.paper-frame { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.paper-frame path {
+  fill: var(--paper);
+  stroke: var(--rule);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
-.paper-panel.plain > .paper-panel-body { border-radius: 1mm; padding-bottom: 1.6mm; }
+
+/* 1 · Panel with a bowed frame and its caption below, outside it. */
+.paper-panel { position: relative; display: flex; flex-direction: column; }
+.paper-panel > .paper-panel-body { position: relative; flex: 1; min-height: 7mm; }
+.paper-panel-inner { position: relative; padding: 1.8mm 2.4mm 3.4mm; }
+.paper-panel.plain .paper-panel-inner { padding: 1.4mm 2mm; }
 .paper-caption {
   text-align: center;
   font-family: "Exo 2", system-ui, sans-serif;
   font-size: var(--caption);
   font-weight: 600;
-  letter-spacing: .09em;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--ink);
-  margin-top: .6mm;
+  margin-top: .5mm;
 }
 
 /* 2 · Dashed group: several panels under one caption. */
 .paper-group { position: relative; }
 .paper-group > .paper-group-body {
   border: 1px dashed var(--rule);
-  border-radius: 2mm;
-  padding: 2mm;
+  border-radius: 1.5mm;
+  padding: 2mm 1.8mm;
 }
 
-/* 3 · Ability shield: big modifier, score in an oval, red name banner beside it. */
-.paper-ability { display: grid; grid-template-columns: 17mm 1fr; gap: 1.5mm; align-items: start; }
-.paper-shield {
-  border: 1.2px solid var(--rule);
-  border-radius: 2mm 2mm 4mm 4mm / 2mm 2mm 6mm 6mm;
-  padding: 1mm 0 2.6mm;
-  text-align: center;
-  position: relative;
-}
+/* 3 · Ability: the modifier large, the score in an oval that crosses the frame. */
+.paper-ability { display: grid; grid-template-columns: 16mm 1fr; gap: 1.6mm; align-items: start; }
+.paper-shield { position: relative; padding: 1mm 0 3.6mm; text-align: center; }
 .paper-shield .paper-mod {
-  font: 700 15pt/1 "JetBrains Mono", ui-monospace, monospace;
-  letter-spacing: -.02em;
+  position: relative;
+  font: 700 15pt/1.05 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: -.03em;
 }
 .paper-shield .paper-score {
+  position: relative;
   display: block;
-  width: 11mm;
-  margin: 1mm auto -4.4mm;
-  border: 1.2px solid var(--rule);
+  width: 10.5mm;
+  margin: .6mm auto -5mm;
+  border: 1.3px solid var(--rule);
   border-radius: 50%;
   background: var(--paper);
-  font: 700 10pt/5mm "JetBrains Mono", ui-monospace, monospace;
+  font: 700 9.5pt/5.2mm "JetBrains Mono", ui-monospace, monospace;
 }
-.paper-ability-rows { padding-top: .8mm; }
+.paper-ability-rows { padding-top: .4mm; }
 
-/* 4 · Red banner: a ribbon with a notched right end. White caps on red. */
+/* 4 · Red banner: white caps on red, the right end notched like a ribbon. */
 .paper-banner {
   background: var(--red);
   color: #fff;
   font-family: "Exo 2", system-ui, sans-serif;
   font-weight: 700;
-  font-size: 8.4pt;
-  letter-spacing: .06em;
+  font-size: 8pt;
+  line-height: 1.25;
+  letter-spacing: .07em;
   text-transform: uppercase;
-  padding: .7mm 6mm .7mm 2mm;
+  padding: .8mm 5.5mm .8mm 2.2mm;
   clip-path: polygon(0 0, 100% 0, calc(100% - 3mm) 50%, 100% 100%, 0 100%);
 }
-.paper-banner.wide { font-size: 9.5pt; padding: 1mm 8mm 1mm 3mm; }
+.paper-banner.wide { font-size: 9.5pt; padding: 1.2mm 7mm 1.2mm 3mm; }
 
-/* 5 · Skill row: proficiency mark, diamond for expertise, modifier on a rule, name. */
-.paper-skill { display: flex; align-items: baseline; gap: 1.2mm; padding: .35mm 0; }
-.paper-skill .paper-marks { font-size: 7pt; letter-spacing: .3mm; width: 7mm; flex: none; }
+/* 5 · Skill row: the marks, the modifier on its rule, the name. */
+.paper-skill { display: flex; align-items: baseline; gap: 1.2mm; padding: .3mm 0; }
+.paper-skill .paper-marks { font-size: 6.6pt; letter-spacing: .25mm; width: 6.4mm; flex: none; }
 .paper-skill .paper-value {
   font: 700 8pt/1 "JetBrains Mono", ui-monospace, monospace;
-  border-bottom: .8px solid var(--rule);
-  min-width: 6.5mm;
+  border-bottom: 1px solid var(--rule);
+  min-width: 6.2mm;
   text-align: center;
   flex: none;
 }
 .paper-skill .paper-what { flex: 1; }
-.paper-skill .paper-note { color: var(--ink-soft); font-size: 7.4pt; }
+.paper-skill .paper-note { color: var(--ink-soft); font-size: 7pt; }
 
-/* 6 · Number pill: a small framed number next to a long banner (proficiency, initiative). */
+/* 6 · Number pill: a small plate and a long banner beside it. */
 .paper-pill { display: flex; align-items: stretch; gap: 1.2mm; }
-.paper-pill .paper-banner { white-space: nowrap; font-size: 8.6pt; }
+.paper-pill .paper-banner { display: flex; align-items: center; flex: 1; white-space: nowrap; }
 .paper-pill .paper-pill-value {
-  border: 1.2px solid var(--rule);
-  border-radius: 1.5mm 1.5mm 3mm 3mm / 1.5mm 1.5mm 4mm 4mm;
-  min-width: 11mm;
-  padding: .8mm 1mm 1.4mm;
+  position: relative;
+  min-width: 11.5mm;
+  padding: 1mm 1.4mm 2mm;
   text-align: center;
-  font: 700 11pt/1.1 "JetBrains Mono", ui-monospace, monospace;
 }
-.paper-pill .paper-banner { display: flex; align-items: center; flex: 1; }
+.paper-pill .paper-pill-value > span {
+  position: relative;
+  font: 700 11.5pt/1.05 "JetBrains Mono", ui-monospace, monospace;
+}
 
-/* 7 · Armor class shield: the one five-sided frame on the sheet. */
-.paper-ac { display: flex; align-items: stretch; gap: 1.2mm; }
+/* 7 · Armour class. */
+.paper-ac { display: flex; align-items: stretch; gap: 1.4mm; }
 .paper-ac .paper-ac-value {
-  width: 14mm;
-  border: 1.4px solid var(--rule);
-  border-radius: 2mm 2mm 7mm 7mm / 2mm 2mm 9mm 9mm;
+  position: relative;
+  width: 16mm;
+  flex: none;
   text-align: center;
-  padding: 1mm 0 2mm;
-  font: 700 15pt/1.1 "JetBrains Mono", ui-monospace, monospace;
+  padding: 1.4mm 0 5mm;
+}
+.paper-ac .paper-ac-value > span {
+  position: relative;
+  font: 700 16pt/1.05 "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* 8 · Vital block: value above, a ruled line to write the current one below. */
-.paper-vital { border: 1px solid var(--rule); border-radius: 1mm; padding: 1.2mm 2mm; }
-.paper-vital .paper-vital-top { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+/* 8 · Vital: the computed number, and a rule to write the one that changes in play. */
+.paper-vital { position: relative; padding: 1.4mm 2.2mm 1.6mm; }
+.paper-vital .paper-vital-top { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
 .paper-vital .paper-vital-label {
   font-family: "Exo 2", system-ui, sans-serif;
   font-size: var(--caption);
   font-weight: 600;
-  letter-spacing: .07em;
+  letter-spacing: .1em;
   text-transform: uppercase;
 }
 .paper-vital .paper-vital-value { font: 700 13pt/1 "JetBrains Mono", ui-monospace, monospace; }
-.paper-vital .paper-vital-line { border-bottom: .8px solid var(--rule); height: 4.5mm; margin-top: .8mm; }
+.paper-vital .paper-vital-line { position: relative; border-bottom: 1px solid var(--rule); height: 4.6mm; margin-top: .6mm; }
+.paper-vital > *:not(.paper-frame) { position: relative; }
 
 /* 9 · Tick boxes: what is spent is crossed, what is left is empty. */
-.paper-ticks { font: 9pt/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .4mm; }
+.paper-ticks { font: 9pt/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .3mm; white-space: nowrap; }
 
 /* 10 · Weapon table: a row per weapon, its properties on a narrow row beneath. */
-.paper-table { width: 100%; border-collapse: collapse; }
+.paper-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .paper-table th {
   font-family: "Exo 2", system-ui, sans-serif;
   font-size: var(--caption);
   font-weight: 600;
-  letter-spacing: .07em;
+  letter-spacing: .08em;
   text-transform: uppercase;
   text-align: left;
-  border-bottom: 1px solid var(--rule);
-  padding: .6mm 1.4mm;
+  border-bottom: 1.3px solid var(--rule);
+  padding: .5mm 1.4mm;
 }
-.paper-table td { padding: .7mm 1.4mm; border-bottom: .8px solid var(--rule); vertical-align: top; }
-.paper-table { table-layout: fixed; }
-/* Named columns, so a long weapon name never squeezes the numbers into a stack. */
-.paper-table th:nth-child(1), .paper-table td:nth-child(1) { width: 46%; }
-.paper-table th:nth-child(2), .paper-table td:nth-child(2) { width: 15%; }
-.paper-table th:nth-child(3), .paper-table td:nth-child(3) { width: 24%; }
-.paper-table th:nth-child(4), .paper-table td:nth-child(4) { width: 15%; }
-.paper-table td { overflow-wrap: break-word; }
-.paper-table td.paper-num { font: 700 8.6pt/1.2 "JetBrains Mono", ui-monospace, monospace; }
+.paper-table th:nth-child(1), .paper-table td:nth-child(1) { width: 44%; }
+.paper-table th:nth-child(2), .paper-table td:nth-child(2) { width: 12%; }
+.paper-table th:nth-child(3), .paper-table td:nth-child(3) { width: 30%; }
+.paper-table th:nth-child(4), .paper-table td:nth-child(4) { width: 14%; font-size: 7.6pt; }
+.paper-table td { padding: .8mm 1.4mm .4mm; vertical-align: top; overflow-wrap: break-word; }
+.paper-table td.paper-num { font: 700 9pt/1.2 "JetBrains Mono", ui-monospace, monospace; }
 .paper-table tr.paper-under td {
   border-bottom: 1px solid var(--rule);
-  font-size: 7.6pt;
+  font-size: 7.2pt;
+  line-height: 1.2;
   color: var(--ink-soft);
-  padding-top: 0;
+  padding: 0 1.4mm .8mm;
 }
+.paper-table tr:not(.paper-under) td { border-bottom: 1px solid var(--rule); }
+.paper-table tr.paper-under + tr td { border-top: 0; }
 
-/* 11 · Feature row: name, how it refreshes, boxes for its uses. */
-.paper-feature { display: flex; align-items: baseline; gap: 1.5mm; padding: .5mm 0; border-bottom: .6px dotted var(--rule); }
+/* 11 · Feature row: name, how it comes back, boxes for its uses. */
+.paper-feature { display: flex; align-items: baseline; gap: 1.5mm; padding: .45mm 0; border-bottom: .7px dotted var(--rule); }
 .paper-feature .paper-what { flex: 1; font-weight: 600; }
-.paper-feature .paper-refresh { font-size: 7.4pt; color: var(--ink-soft); }
+.paper-feature .paper-refresh { font-size: 7pt; color: var(--ink-soft); }
 
-/* 12 · Sheet header: name in a banner frame with pointed ends, fields beside it. */
-.paper-head { display: grid; grid-template-columns: 1fr 86mm; gap: 3mm; align-items: end; margin-bottom: 1.5mm; }
-.paper-name {
-  /* A pointed frame: a black plate with a white one on top, both cut to the same shape.
-     A border would be cut away by the clip, so the frame is drawn, not bordered. */
-  background: var(--rule);
-  padding: .4mm;
-  clip-path: polygon(3mm 0, 100% 0, calc(100% - 3mm) 50%, 100% 100%, 3mm 100%, 0 50%);
-}
+/* 12 · Sheet head: the name on a pointed plate, the fields beside it. */
+.paper-head { display: grid; grid-template-columns: 1fr 96mm; gap: 4mm; align-items: end; margin-bottom: 2mm; }
+.paper-name { position: relative; padding: 2mm 6mm; }
 .paper-name > span {
-  display: block;
-  background: var(--paper);
-  clip-path: polygon(3mm 0, 100% 0, calc(100% - 3mm) 50%, 100% 100%, 3mm 100%, 0 50%);
-  padding: 1.6mm 5mm;
+  position: relative;
   font-family: "Exo 2", system-ui, sans-serif;
   font-weight: 700;
   font-size: 15pt;
   line-height: 1.15;
 }
-.paper-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2mm; }
-.paper-field { border-bottom: .9px solid var(--rule); padding: .4mm 1mm 0; }
-.paper-field b { font-family: "Exo 2", system-ui, sans-serif; font-size: 9.5pt; font-weight: 700; display: block; min-height: 4.6mm; }
+.paper-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3mm; }
+.paper-field { border-bottom: 1px solid var(--rule); padding: .6mm 1mm 0; }
+.paper-field b { font-family: "Exo 2", system-ui, sans-serif; font-size: 9pt; font-weight: 700; display: block; min-height: 5mm; line-height: 1.15; }
 .paper-field span {
   display: block;
   font-size: var(--caption);
   color: var(--ink-soft);
-  letter-spacing: .05em;
+  letter-spacing: .09em;
   text-transform: uppercase;
 }
 
@@ -220,15 +220,62 @@
 .paper-lines { background-image: repeating-linear-gradient(transparent 0 4.6mm, var(--rule) 4.6mm 4.7mm); }
 
 /* Shared helpers. */
-.paper-columns { display: grid; gap: 2.5mm; }
-.paper-legend { font-size: 7.4pt; color: var(--ink-soft); margin: .6mm 0 0; }
+.paper-legend { font-size: 7pt; line-height: 1.25; color: var(--ink-soft); margin: .4mm 0 0; }
 .paper h2 {
   font-family: "Exo 2", system-ui, sans-serif;
-  font-size: 9.5pt;
+  font-size: 9pt;
   font-weight: 700;
-  letter-spacing: .05em;
+  letter-spacing: .09em;
   text-transform: uppercase;
-  margin: 0 0 1mm;
+  margin: .8mm 0 .8mm;
+  padding-bottom: .4mm;
+  border-bottom: 1.3px solid var(--rule);
+}
+
+/* ── The character sheet, page one (F-128) ──────────────────────────────
+   Three columns, as on the sample: abilities on the left, what a turn needs in the
+   middle, what changes during play on the right. */
+.sheet-columns { display: grid; grid-template-columns: 57mm 1fr 47mm; gap: 3.5mm; align-items: start; }
+.sheet-columns > section { display: grid; gap: 2mm; min-width: 0; align-content: start; }
+.sheet-row { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; }
+.sheet-row > * { min-width: 0; }
+/* In a column a banner must be allowed to wrap: a line that cannot break pushes the
+   plate beside it over its neighbour. Found by the snapshot of Анам's top row. */
+.sheet-columns .paper-pill .paper-banner { white-space: normal; font-size: 8pt; line-height: 1.15; }
+.sheet-col-abilities .paper-ability { margin-bottom: 1.4mm; }
+.sheet-col-abilities .paper-skill { font-size: 8pt; }
+.sheet-col-abilities .paper-skill .paper-what { line-height: 1.15; }
+.sheet-col-vitals .paper-skill b { font: 700 9pt/1 "JetBrains Mono", ui-monospace, monospace; }
+.sheet-features { columns: 2; column-gap: 4mm; }
+.sheet-features .paper-feature { break-inside: avoid; }
+.sheet-powers { font-size: 8.4pt; line-height: 1.35; columns: 2; column-gap: 5mm; }
+.sheet-powers.wide { columns: 3; font-size: 9pt; }
+.sheet-powers.wide p { border-bottom: .7px dotted var(--rule); padding-bottom: .5mm; }
+.paper-table.maneuvers th:nth-child(1), .paper-table.maneuvers td:nth-child(1) { width: 50%; }
+.paper-table.maneuvers th:nth-child(2), .paper-table.maneuvers td:nth-child(2) { width: 12%; }
+.paper-table.maneuvers th:nth-child(3), .paper-table.maneuvers td:nth-child(3) { width: 12%; }
+.sheet-powers p { margin: 0 0 .8mm; break-inside: avoid; }
+.sheet-bottom { display: grid; grid-template-columns: 1fr 62mm; gap: 3.5mm; margin-top: 2mm; align-items: start; }
+.sheet-gear { columns: 4; column-gap: 3.5mm; font-size: 7.4pt; line-height: 1.3; }
+.sheet-gear-item { display: block; break-inside: avoid; }
+.sheet-gaps {
+  margin-top: 1.5mm;
+  border: 1px dashed var(--rule);
+  border-radius: 1.5mm;
+  padding: 1.4mm 2mm;
+  font-size: 7.2pt;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+.sheet-gaps b { color: var(--ink); }
+.sheet-foot {
+  margin-top: 1.5mm;
+  padding-top: 1mm;
+  border-top: 1.3px solid var(--rule);
+  font-size: 7pt;
+  color: var(--ink-soft);
+  display: flex;
+  justify-content: space-between;
 }
 
 /* The kit's own showcase (/?as=paper). Screen only — never printed. */
@@ -250,11 +297,9 @@
 .paper-demo > .paper-demo-text b { color: var(--ink); display: block; font-size: 9pt; }
 
 @media print {
-  /* The screens' sky is dark, and its rule sits later in style.css than that file's own
-     print block — so in print it won, and any part of a page the white sheet did not
-     cover came out black. Found by the snapshots of F-127 on the kit's second page. */
+  /* The screens' sky must not reach the paper; the rule that paints it lives in
+     style.css under @media screen for that reason. */
   html, body { background: #fff; }
-  body::before, body::after { display: none; }
   .paper-kit { background: #fff; padding: 0; }
   .paper-kit-bar { display: none; }
   .paper-kit .paper-sheet { box-shadow: none; margin: 0; }

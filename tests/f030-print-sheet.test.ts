@@ -5,6 +5,11 @@
 // and checks its numbers against the summary the card uses. Then the parts that only
 // paper needs: speed read from the species text, the sheet data over plain HTTP (the
 // print page must not take a seat at the table), and the page setup for A4.
+//
+// F-128 rebuilt how the sheet LOOKS — out of the paper kit, in the shape of the owner's
+// sample. The numbers it must carry did not change, so the checks below stayed and only
+// their wording followed the new layout. What the new layout itself must do is in
+// `tests/f128-character-sheet.test.ts`.
 import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,39 +53,46 @@ describe('F-030 · лист персонажа на A4', () => {
     for (const [slug, s] of Object.entries(sheets)) {
       const html = text(render(slug));
       expect(html, slug).toContain(s.name);
-      expect(html, `${slug}: КБ`).toMatch(new RegExp(` ${s.armorClass}(✎)? КБ `));
-      expect(html, `${slug}: максимум ХП`).toMatch(new RegExp(` ${s.maxHitPoints}(✎)? зараз`));
-      expect(html, `${slug}: пасивна увага`).toContain(` ${s.passivePerception} пасивна увага`);
+      expect(html, `${slug}: КБ`).toMatch(new RegExp(` ${s.armorClass}(✎)? Клас броні `));
+      expect(html, `${slug}: максимум ХП`).toMatch(new RegExp(`Максимум ХП ${s.maxHitPoints}(✎)?`));
+      expect(html, `${slug}: пасивна увага`).toContain(` ${s.passivePerception} Пасивна увага`);
       for (const k of s.skills) {
-        const name = showTerm(terms, 'both', 'skill', k.name).replace(/[()]/g, '\\$&');
-        expect(html, `${slug}: ${k.name}`).toMatch(new RegExp(`${name} \\S+ ${k.modifier >= 0 ? '\\+' : ''}${k.modifier}`));
+        // In the narrow column the skill names are Ukrainian only (F-128); the mark and
+        // the modifier stand before the name, as on the sample.
+        const name = showTerm(terms, 'uk', 'skill', k.name).replace(/[()]/g, '\\$&');
+        expect(html, `${slug}: ${k.name}`)
+          .toMatch(new RegExp(`[○●] (◇ )?${k.modifier >= 0 ? '\\+' : ''}${k.modifier} ${name}`));
       }
       s.attacks.forEach((a) => expect(html, `${slug}: ${a.name}`).toContain(showTerm(terms, 'both', 'weapon', a.name)));
-      for (const score of Object.values(s.details.abilityScores)) expect(html, `${slug}: значення характеристики`).toContain(` ${score} `);
+      for (const score of Object.values(s.details.abilityScores)) {
+        expect(html, `${slug}: значення характеристики`).toMatch(new RegExp(` ${score}(✎)? `));
+      }
     }
   });
 
   it('маневри Крінж-Дора з DC, сили Сандри з позначкою вписаних руками', () => {
     const krinzh = text(render('krinzh-dor'));
-    expect(krinzh).toContain('Згуртування (Rally) 1 куб. DC 14');
-    expect(krinzh).toContain('Парирування (Parry) 1 куб. DC 14');
-    expect(krinzh).toContain('Кубики 4 × d4');
+    expect(krinzh).toContain('Згуртування (Rally) 1 куб. · DC 14');
+    expect(krinzh).toContain('Парирування (Parry) 1 куб. · DC 14');
+    expect(krinzh).toContain('4 × d4');
     const sandra = text(render('sandra-vong'));
     const casting = sheets['sandra-vong']?.details.casting[0];
     expect(casting?.powers.length).toBe(14);
+    // The powers themselves live on the pages F-129 adds; page one carries the numbers
+    // a turn needs.
     expect(sandra).toContain('Поінти 19');
-    expect(sandra).toContain('найвищий рівень 2');
-    expect(sandra).toContain(`${showTerm(terms, 'both', 'power', casting?.customPowers[0] ?? '')}*`);
-    expect(sandra).toContain('* вписано руками, понад книгу');
+    expect(sandra).toContain('Найвищий рівень 2');
   });
 
   it('ручні правки позначені й на папері, а стан на момент друку записаний', () => {
     const anam = text(render('anam-melekh', { hitPointsLost: 15, conditions: ['Prone'] }));
-    expect(anam).toContain(' 16✎ КБ ');
+    expect(anam).toContain(' 16✎ Клас броні ');
     expect(anam).toContain('✎ — ручна правка, див. екран майстра');
-    expect(anam).toContain('На момент друку: ХП 36 з 51');
+    expect(anam).toContain('на момент друку: 36');
     expect(anam).toContain('Збитий з ніг (Prone)');
-    expect(anam).toContain('Надруковано 17.11.2026 · сесія 03');
+    // Every page of a sheet carries the same foot (F-128): who, which page, which session.
+    expect(anam).toContain('Бойова сторінка · сесія 03');
+    expect(anam).toContain('Надруковано 17.11.2026');
     expect(text(render('alister')), 'без правок — без примітки').not.toContain('ручна правка');
   });
 
@@ -120,7 +132,7 @@ describe('F-030 · лист персонажа на A4', () => {
   it('A4: розмір сторінки, кожен персонаж — окремий аркуш, кнопки не друкуються', () => {
     const css = readFileSync(join(root, 'apps', 'web', 'src', 'style.css'), 'utf8');
     expect(css).toMatch(/@page \{ size: A4;/);
-    expect(css).toMatch(/\.a4 \{[^}]*break-after: page/);
+    expect(readFileSync(join(root, 'apps', 'web', 'src', 'paper.css'), 'utf8')).toMatch(/page-break-after: always/);
     expect(css).toMatch(/@media print \{[^@]*\.print-toolbar \{ display: none; \}/);
     const print = css.slice(css.lastIndexOf('@media print'));
     expect(print, 'аркуш, що не влазить, мусить перейти на другу сторінку, а не обрізатись').not.toContain('overflow: hidden');
