@@ -25,6 +25,7 @@ import { HandoutDesk, Handouts } from './Handouts.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels } from './Levels.js';
+import { LevelUpPage } from './LevelUp.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
@@ -64,7 +65,9 @@ export function App(): JSX.Element {
   // screen treats it like the glossary.
   const editingItems = view === 'items';
   const editingGlossary = view === 'glossary' || editingItems;
-  const header = editingItems ? 'Хомбрю-предмети' : editingGlossary ? 'Глосарій' : gm ? 'Екран майстра' : name(character);
+  // Raising a level (F-136): one more GM page, for one character.
+  const levelingUp = view === 'level' ? new URLSearchParams(location.search).get('who') : null;
+  const header = levelingUp !== null ? 'Підняти рівень' : editingItems ? 'Хомбрю-предмети' : editingGlossary ? 'Глосарій' : gm ? 'Екран майстра' : name(character);
   const [mode, setMode] = useState<TermMode>(readMode);
   const term: Term = (kind, english) => showTerm(snapshot.glossary, mode, kind, english);
   // The book's conditions, for the GM's picker (F-056). Exhaustion has its own levels.
@@ -112,7 +115,15 @@ export function App(): JSX.Element {
         </nav>
       )}
 
-      {gm && !editingGlossary && !editingItems ? (
+      {levelingUp !== null ? (
+        <LevelUpPage
+          who={levelingUp}
+          name={name(levelingUp)}
+          sheet={snapshot.sheets[levelingUp]}
+          term={term}
+          write={(choice) => controls.current?.writeChoice(levelingUp, choice)}
+        />
+      ) : gm && !editingGlossary && !editingItems ? (
         <GmScreen snapshot={snapshot} controls={controls} conditionChoices={conditionChoices} {...tabFromUrl(GM_TABS.map(([id]) => id))} />
       ) : editingItems ? (
         <ItemsEditor
@@ -3577,6 +3588,14 @@ export function Card({
       </p>
       <ChoiceGaps gaps={sheet.choices ?? []} who={name(slug)} {...(writeChoice === undefined ? {} : { write: writeChoice })} />
       <NextLevels gains={sheet.nextLevels ?? []} term={term} />
+      {writeChoice !== undefined && (sheet.nextLevels ?? []).length > 0 && (
+        <p className="level-up-link">
+          <a className="button-like" href={`/?as=gm&view=level&who=${encodeURIComponent(slug)}`}>
+            Підняти рівень
+            <small>{sheet.choices?.some((g) => g.kind === 'unspent-level') === true ? 'є нерозподілений рівень' : 'вибори рівня й запис у лист'}</small>
+          </a>
+        </p>
+      )}
 
       {changeHp !== undefined && <HitPointControls state={state} max={sheet.maxHitPoints} change={changeHp} />}
 

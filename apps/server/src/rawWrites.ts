@@ -20,7 +20,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Author, RawChange, RawChoice, RawEvent, RawNote } from '@holotable/protocol';
+import { levelUpMissing, type Author, type LevelUpChoice, type LevelUpPlan, type RawChange, type RawChoice, type RawEvent, type RawNote } from '@holotable/protocol';
+import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
+import { computeSheet, levelUpPlan } from '../../../packages/engine/src/index.js';
 import type { Compendium, SpeciesDoc } from '../../../packages/compendium/src/index.js';
 import type { Log } from './log.js';
 
@@ -205,6 +207,7 @@ export function choiceChanges(
   compendium: Compendium,
   choice: RawChoice,
 ): { changes: RawChange[]; text: string } | { refused: string } {
+  if (choice.kind === 'level-up') return levelUpChanges(raw as unknown as RawCharacter, compendium, choice);
   const species = raw['species'] as { name?: string; abilityScoreImprovement?: Record<string, number>; abilityScoreImprovementSelectedOption?: number } | undefined;
   if (species?.name === undefined) return { refused: 'у листі немає виду' };
   const chosen = species.abilityScoreImprovement ?? {};
@@ -234,4 +237,65 @@ export function choiceChanges(
     changes: [{ path: ['species', 'abilityScoreImprovement'], from: chosen, to: map }],
     text: `приріст виду ${species.name}: +1 ${ABILITY_UK[choice.ability] ?? choice.ability}`,
   };
+}
+
+/** What the level-up screen needs for class `index`: the engine's plan, the sheet one level up. */
+export function planFor(raw: RawCharacter, compendium: Compendium, index: number): LevelUpPlan | null {
+  return levelUpPlan(raw, compendium, (r) => computeSheet(r, compendium), index);
+}
+
+/**
+ * One level in a class, every choice of it in one log line (F-136) — so one "undo" takes
+ * the whole level back. Each change is the sw5e.com field it belongs in: the class's
+ * level and hit point rolls, the improvement or feat, the archetype, the powers (in the
+ * class's list or the archetype's, wherever the sheet keeps them), the maneuvers; and one
+ * unspent level fewer, when the sheet had one waiting.
+ */
+export function levelUpChanges(
+  raw: RawCharacter,
+  compendium: Compendium,
+  choice: LevelUpChoice,
+): { changes: RawChange[]; text: string } | { refused: string } {
+  const plan = planFor(raw, compendium, choice.classIndex);
+  const cls = raw.classes[choice.classIndex];
+  if (plan === null || cls === undefined) return { refused: 'далі рівнів у цьому класі немає' };
+  const missing = levelUpMissing(plan, choice);
+  if (missing.length > 0) return { refused: missing.join('; ') };
+  const at = (...rest: (string | number)[]): (string | number)[] => ['classes', choice.classIndex, ...rest];
+  const changes: RawChange[] = [
+    { path: at('levels'), from: cls.levels, to: cls.levels + 1 },
+    { path: at('hitPoints'), from: cls.hitPoints, to: [...(cls.hitPoints ?? []), choice.hitPoints] },
+  ];
+  const said: string[] = [`ХП ${choice.hitPoints}`];
+  if (choice.improvement !== undefined) {
+    const entry = 'feat' in choice.improvement
+      ? { type: 'Feat' as const, name: choice.improvement.feat }
+      : {
+        type: 'Ability Score Improvement' as const,
+        abilitiesIncreased: Object.entries(choice.improvement.abilities).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value })),
+      };
+    changes.push({ path: at('abilityScoreImprovements'), from: cls.abilityScoreImprovements, to: [...(cls.abilityScoreImprovements ?? []), entry] });
+    said.push('feat' in choice.improvement
+      ? `риса ${choice.improvement.feat}`
+      : Object.entries(choice.improvement.abilities).filter(([, v]) => v > 0).map(([k, v]) => `+${v} ${ABILITY_UK[k] ?? k}`).join(', '));
+  }
+  if (choice.archetype !== undefined) {
+    changes.push({ path: at('archetype'), from: cls.archetype, to: { name: choice.archetype } });
+    said.push(choice.archetype);
+  }
+  if (plan.powers !== null && (choice.powers ?? []).length > 0) {
+    const field = plan.powers.kind === 'force' ? 'forcePowers' : 'techPowers';
+    const owner = plan.powers.where === 'class' ? cls : cls.archetype;
+    const path = plan.powers.where === 'class' ? at(field) : at('archetype', field);
+    const before = owner?.[field];
+    changes.push({ path, from: before, to: [...(before ?? []), ...(choice.powers ?? [])] });
+    said.push(`сили: ${(choice.powers ?? []).join(', ')}`);
+  }
+  if (plan.maneuvers !== null && (choice.maneuvers ?? []).length > 0) {
+    changes.push({ path: at('maneuvers'), from: cls.maneuvers, to: [...(cls.maneuvers ?? []), ...(choice.maneuvers ?? [])] });
+    said.push(`маневри: ${(choice.maneuvers ?? []).join(', ')}`);
+  }
+  const unspent = raw.currentStats.unspentLevels ?? 0;
+  if (unspent > 0) changes.push({ path: ['currentStats', 'unspentLevels'], from: unspent, to: unspent - 1 });
+  return { changes, text: `рівень ${cls.name} ${cls.levels} → ${cls.levels + 1}: ${said.join(' · ')}` };
 }

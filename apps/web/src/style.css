@@ -1445,3 +1445,21 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .ship-action { border-left: 2px solid var(--tile-line); padding: 4px 0 4px 10px; margin: 6px 0; }
 .ship-action summary { cursor: pointer; }
 .ship-action-text { white-space: pre-line; font-size: .88rem; color: var(--muted); }
+
+/* Raising a level (F-136): one column of choices, confirm at the bottom. */
+.level-up { max-width: 52rem; }
+.level-form section { margin: 0 0 1rem; }
+.level-form h3 small { color: var(--muted); font-weight: 400; }
+.level-form ul { margin: .2rem 0; padding-left: 1.1rem; display: block; }
+.level-form li { display: list-item; background: none; border: 0; padding: 0; }
+.level-abilities { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .3rem .8rem; margin-top: .4rem; }
+.level-ability { display: grid; grid-template-columns: 1fr auto auto auto; gap: .4rem; align-items: center; }
+.level-ability button { min-width: 2.2rem; }
+.level-filter { width: 100%; margin: 0 0 .6rem; box-sizing: border-box; padding: .45rem .6rem; background: var(--tile); color: var(--text); border: 1px solid var(--tile-line); font: inherit; }
+.level-form .add input { flex: none; width: 7rem; }
+.level-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .15rem .8rem; max-height: 22rem; overflow-y: auto; padding: .3rem; background: var(--tile); }
+.level-options label { display: flex; gap: .4rem; align-items: baseline; font-size: .85rem; }
+.level-options small { color: var(--muted); }
+.level-missing { color: var(--waiting); font-size: .85rem; }
+.level-confirm button { font-size: 1rem; }
+.level-up-link { margin: 0 0 .55rem; }

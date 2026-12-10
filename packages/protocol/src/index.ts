@@ -3633,7 +3633,41 @@ export function isRawEvent(line: LogLine): line is RawEvent {
 /** A choice the GM makes for a character. Each kind writes the sw5e.com field it belongs in. */
 export type RawChoice =
   /** The species' "+1 of your choice" (Mon Calamari: Intelligence or Wisdom). */
-  | { kind: 'species-ability'; ability: string };
+  | { kind: 'species-ability'; ability: string }
+  /** One more level in a class, with every choice that level takes (F-136). */
+  | LevelUpChoice;
+
+/** The choices one level-up takes, as the GM's screen sends them (F-136). */
+export interface LevelUpChoice {
+  kind: 'level-up';
+  classIndex: number;
+  /** What the hit die showed — rolled by a person (ADR 0007) — or the book's average. */
+  hitPoints: number;
+  improvement?: { abilities: Record<string, number> } | { feat: string };
+  archetype?: string;
+  powers?: string[];
+  maneuvers?: string[];
+}
+
+/** What a level-up asks for, as the server works it out for the GM's screen (F-136). */
+export interface LevelUpPlan {
+  gain: LevelGain;
+  className: string;
+  classIndex: number;
+  abilityScores: Record<string, number>;
+  improvement: boolean;
+  feats: { name: string; prerequisite?: string }[];
+  archetypes: string[] | null;
+  powers: {
+    kind: 'force' | 'tech';
+    source: string;
+    where: 'class' | 'archetype';
+    count: number;
+    maxLevel: number;
+    options: { name: string; level: number; alignment: string }[];
+  } | null;
+  maneuvers: { count: number; options: { name: string; type: string }[] } | null;
+}
 
 /** GM → server: write this choice into the character's file. */
 export interface RawChoiceMessage {
@@ -3677,6 +3711,39 @@ export function parseRawChoice(data: unknown): RawChoiceMessage | string {
     if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
     return { type: 'raw-choice', character: o['character'], choice: { kind: 'species-ability', ability: choice['ability'] } };
   }
+  if (choice['kind'] === 'level-up') {
+    const names = (v: unknown): string[] | null =>
+      v === undefined ? [] : Array.isArray(v) && v.length <= 20 && v.every((n) => typeof n === 'string' && n.length > 0 && n.length <= 80) ? v as string[] : null;
+    const index = choice['classIndex'];
+    const hp = choice['hitPoints'];
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index > 20) return 'не названо клас';
+    if (typeof hp !== 'number' || !Number.isInteger(hp) || hp < 1 || hp > 20) return 'ХП: ціле число з кубика';
+    const powers = names(choice['powers']);
+    const maneuvers = names(choice['maneuvers']);
+    if (powers === null || maneuvers === null) return 'список сил чи маневрів не прочитати';
+    const out: LevelUpChoice = { kind: 'level-up', classIndex: index, hitPoints: hp };
+    if (powers.length > 0) out.powers = powers;
+    if (maneuvers.length > 0) out.maneuvers = maneuvers;
+    const archetype = choice['archetype'];
+    if (archetype !== undefined) {
+      if (typeof archetype !== 'string' || archetype === '' || archetype.length > 80) return 'архетип не прочитати';
+      out.archetype = archetype;
+    }
+    const imp = choice['improvement'] as Record<string, unknown> | undefined;
+    if (imp !== undefined) {
+      if (typeof imp !== 'object' || imp === null) return 'приріст не прочитати';
+      if (typeof imp['feat'] === 'string' && imp['feat'] !== '' && imp['feat'].length <= 80) out.improvement = { feat: imp['feat'] };
+      else if (typeof imp['abilities'] === 'object' && imp['abilities'] !== null) {
+        const abilities: Record<string, number> = {};
+        for (const [k, v] of Object.entries(imp['abilities'] as Record<string, unknown>)) {
+          if (!ABILITY_KEYS.includes(k) || typeof v !== 'number' || !Number.isInteger(v)) return 'приріст не прочитати';
+          abilities[k] = v;
+        }
+        out.improvement = { abilities };
+      } else return 'приріст не прочитати';
+    }
+    return { type: 'raw-choice', character: o['character'], choice: out };
+  }
   return 'такого вибору застосунок ще не вміє записувати';
 }
 
@@ -3686,4 +3753,65 @@ export function parseRawUndo(data: unknown): RawUndoMessage | string {
   if (o['type'] !== 'raw-undo') return 'не відкат';
   if (typeof o['event'] !== 'string' || o['event'] === '' || o['event'].length > 80) return 'не названо, що відкотити';
   return { type: 'raw-undo', event: o['event'] };
+}
+
+// The level-up's check (F-136) lives here, not in the engine: the GM's screen greys the
+// confirm button with it, and the server refuses with it — one list of words for both.
+const LEVEL_UK: Record<string, string> = {
+  Strength: 'Сила', Dexterity: 'Спритність', Constitution: 'Статура',
+  Intelligence: 'Інтелект', Wisdom: 'Мудрість', Charisma: 'Харизма',
+};
+
+/**
+ * What is still not chosen, in the words the confirm button says — or wrong in what was.
+ * Empty: the level-up can be written. The GM's screen and the server ask the same.
+ */
+export function levelUpMissing(plan: LevelUpPlan, choice: LevelUpChoice): string[] {
+  const out: string[] = [];
+  const faces = plan.gain.hitDie?.faces ?? 0;
+  if (!Number.isInteger(choice.hitPoints) || choice.hitPoints < 1 || choice.hitPoints > faces) {
+    out.push(`ХП: впиши, що випало на d${faces} (від 1 до ${faces}), або візьми середнє`);
+  }
+  if (plan.improvement) {
+    const imp = choice.improvement;
+    if (imp === undefined) out.push('приріст: дві характеристики по +1, одна +2 — або риса');
+    else if ('feat' in imp) {
+      if (!plan.feats.some((f) => f.name === imp.feat)) out.push(`риси «${imp.feat}» немає серед доступних`);
+    } else {
+      const entries = Object.entries(imp.abilities).filter(([, v]) => v !== 0);
+      const sum = entries.reduce((s, [, v]) => s + v, 0);
+      if (sum !== 2 || entries.some(([k, v]) => !(k in LEVEL_UK) || v < 1 || v > 2)) {
+        out.push('приріст: рівно +2 разом — дві характеристики по +1 або одна +2');
+      }
+      for (const [k, v] of entries) {
+        if ((plan.abilityScores[k] ?? 0) + v > 20) out.push(`${LEVEL_UK[k] ?? k} не може стати більшою за 20`);
+      }
+    }
+  } else if (choice.improvement !== undefined) {
+    out.push('цей рівень приросту не дає');
+  }
+  if (plan.archetypes !== null) {
+    if (choice.archetype === undefined) out.push('архетип: вибери один');
+    else if (!plan.archetypes.includes(choice.archetype)) out.push(`архетипу «${choice.archetype}» у класу немає`);
+  } else if (choice.archetype !== undefined) {
+    out.push('архетип на цьому рівні не вибирається');
+  }
+  const pick = (
+    what: string,
+    need: { count: number; options: { name: string }[] } | null,
+    got: string[] | undefined,
+  ): void => {
+    const list = got ?? [];
+    if (need === null) {
+      if (list.length > 0) out.push(`${what}: цей рівень нових не дає`);
+      return;
+    }
+    if (new Set(list).size !== list.length) out.push(`${what}: одне й те саме двічі`);
+    const unknown = list.filter((n) => !need.options.some((o) => o.name === n));
+    if (unknown.length > 0) out.push(`${what}: «${unknown.join('», «')}» — не з доступних`);
+    if (list.length !== need.count) out.push(`${what}: вибери ${need.count}, вибрано ${list.length}`);
+  };
+  pick('сили', plan.powers, choice.powers);
+  pick('маневри', plan.maneuvers, choice.maneuvers);
+  return out;
 }

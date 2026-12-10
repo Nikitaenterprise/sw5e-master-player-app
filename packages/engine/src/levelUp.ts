@@ -215,3 +215,120 @@ export function choiceGaps(raw: RawCharacter, compendium: Compendium, pending: P
 
   return gaps;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The level-up itself (F-136): what has to be chosen, and whether it all is.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** The choices one level-up takes, as the GM's screen sends them. */
+export interface LevelUpChoice {
+  kind: 'level-up';
+  classIndex: number;
+  /** What the hit die showed — rolled by a person (ADR 0007) — or the book's average. */
+  hitPoints: number;
+  /** Ability Score Improvement: +1 to two abilities or +2 to one — or a feat instead. */
+  improvement?: { abilities: Record<string, number> } | { feat: string };
+  archetype?: string;
+  powers?: string[];
+  maneuvers?: string[];
+}
+
+/** Everything a level-up asks for, worked out from the book and the sheet one level up. */
+export interface LevelUpPlan {
+  gain: LevelGain;
+  className: string;
+  classIndex: number;
+  /** The ability scores now, for the increase (an ability cannot go past 20). */
+  abilityScores: Record<string, number>;
+  improvement: boolean;
+  feats: { name: string; prerequisite?: string }[];
+  /** The archetypes to pick from, when this level is where the archetype is chosen. */
+  archetypes: string[] | null;
+  powers: {
+    kind: 'force' | 'tech';
+    source: string;
+    /** Where the sheet keeps them: the class's list or the archetype's. */
+    where: 'class' | 'archetype';
+    count: number;
+    maxLevel: number;
+    options: { name: string; level: number; alignment: string }[];
+  } | null;
+  maneuvers: { count: number; options: { name: string; type: string }[] } | null;
+}
+
+const ordinal = (value: string): number => Number(/^(\d+)/.exec(value)?.[1] ?? 0);
+
+/** What leveling the class `index` takes, or null when there is no next level. */
+export function levelUpPlan(
+  raw: RawCharacter,
+  compendium: Compendium,
+  compute: (raw: RawCharacter) => { casting: { kind: 'force' | 'tech'; source: string; powersKnown: number; maxPowerLevel: string; powersOnSheet: string[]; customPowers: string[] }[]; superiority: { source: string; maneuversKnown: number; maneuversOnSheet: { name: string }[]; unknownManeuvers: string[] }[]; abilities: Record<string, { score: number }> },
+  index = 0,
+): LevelUpPlan | null {
+  const gain = nextLevel(raw, compendium, index);
+  const current = raw.classes[index];
+  if (gain === null || current === undefined) return null;
+  const up: RawCharacter = {
+    ...raw,
+    classes: raw.classes.map((c, i) => (i === index ? { ...c, levels: c.levels + 1 } : c)),
+  };
+  const now = compute(raw);
+  const next = compute(up);
+
+  let powers: LevelUpPlan['powers'] = null;
+  for (const after of next.casting) {
+    const before = now.casting.find((c) => c.kind === after.kind && c.source === after.source);
+    const count = after.powersKnown - (before?.powersKnown ?? 0);
+    if (count <= 0) continue;
+    const have = new Set([...(before?.powersOnSheet ?? []), ...(before?.customPowers ?? [])]);
+    const maxLevel = ordinal(after.maxPowerLevel);
+    powers = {
+      kind: after.kind,
+      source: after.source,
+      where: after.source === current.name ? 'class' : 'archetype',
+      count,
+      maxLevel,
+      options: compendium.all('power')
+        .filter((p) => p['powerType'] === after.kind && typeof p['level'] === 'number' && (p['level'] as number) <= maxLevel && !have.has(p.name))
+        .map((p) => ({ name: p.name, level: p['level'] as number, alignment: String(p['forceAlignment'] ?? 'none') }))
+        .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)),
+    };
+    break;
+  }
+
+  let maneuvers: LevelUpPlan['maneuvers'] = null;
+  for (const after of next.superiority) {
+    const before = now.superiority.find((s) => s.source === after.source);
+    const count = after.maneuversKnown - (before?.maneuversKnown ?? 0);
+    if (count <= 0) continue;
+    const have = new Set([...(before?.maneuversOnSheet ?? []).map((m) => m.name), ...(before?.unknownManeuvers ?? [])]);
+    maneuvers = {
+      count,
+      options: compendium.all('maneuver')
+        .filter((m) => !have.has(m.name))
+        .map((m) => ({ name: m.name, type: String(m['maneuverType'] ?? '') }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+    break;
+  }
+
+  const taken = new Set(raw.classes.flatMap((c) => (c.abilityScoreImprovements ?? []).flatMap((a) => (a.name === undefined ? [] : [a.name]))));
+  if (raw.background.feat?.name !== undefined) taken.add(raw.background.feat.name);
+  return {
+    gain,
+    className: current.name,
+    classIndex: index,
+    abilityScores: Object.fromEntries(Object.entries(now.abilities).map(([k, v]) => [k, v.score])),
+    improvement: gain.improvement,
+    feats: gain.improvement
+      ? compendium.all('feat').filter((f) => !taken.has(f.name))
+        .map((f) => ({ name: f.name, ...(typeof f['prerequisite'] === 'string' ? { prerequisite: f['prerequisite'] } : {}) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+      : [],
+    archetypes: gain.archetype
+      ? compendium.all('archetype').filter((a) => a['className'] === current.name).map((a) => a.name).sort()
+      : null,
+    powers,
+    maneuvers,
+  };
+}

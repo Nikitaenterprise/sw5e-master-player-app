@@ -111,7 +111,7 @@ import { CrewStations } from './crew.js';
 import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.js';
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
-import { choiceChanges, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
+import { choiceChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
@@ -526,6 +526,30 @@ export async function start(
     // The reference (F-049): plain HTTP too, for phones as much as for the GM.
     const url = new URL(req.url ?? '/', 'http://local');
     // The test-session scenario for the demo page (F-087). Outside the demo there is none.
+    // What a level-up asks for (F-136): the engine's plan for one character's class. Book
+    // data and the character's own choices, read-only; the write goes over the socket.
+    if (url.pathname === '/api/level') {
+      const who = url.searchParams.get('who') ?? '';
+      const index = Number(url.searchParams.get('class') ?? '0');
+      const answer = (code: number, body: unknown): void => {
+        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
+        response.end(JSON.stringify(body));
+      };
+      if (sheets[who] === undefined || !Number.isInteger(index) || index < 0) {
+        answer(404, { error: 'такого персонажа немає' });
+        return;
+      }
+      let raw: RawCharacter;
+      try {
+        raw = JSON.parse(readFileSync(join(charactersDir, `${who}.json`), 'utf8')) as RawCharacter;
+      } catch {
+        answer(500, { error: 'файл персонажа не читається' });
+        return;
+      }
+      const plan = planFor(raw, compendium, index);
+      answer(plan === null ? 404 : 200, plan === null ? { error: 'далі рівнів у цьому класі немає' } : { plan, unspent: raw.currentStats.unspentLevels ?? 0 });
+      return;
+    }
     if (url.pathname === '/api/scenario') {
       const scenario = scenarioData.scenario;
       response.writeHead(scenario === null ? 404 : 200, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });

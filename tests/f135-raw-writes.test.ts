@@ -209,7 +209,7 @@ describe('F-135 запис вибору в сирий файл: безпечно
   it('вибір, якого застосунок не вміє записати, відмовляється словами', () => {
     expect(parseRawChoice({ type: 'raw-choice', character: 'nigra-4', choice: { kind: 'species-ability', ability: 'Luck' } }))
       .toBe('такої характеристики немає');
-    expect(parseRawChoice({ type: 'raw-choice', character: 'nigra-4', choice: { kind: 'level-up' } }))
+    expect(parseRawChoice({ type: 'raw-choice', character: 'nigra-4', choice: { kind: 'rename' } }))
       .toBe('такого вибору застосунок ще не вміє записувати');
     const { exports } = copy();
     expect(choiceChanges(readJson(join(exports, 'nigra-4.json')), compendium, { kind: 'species-ability', ability: 'Strength' }))
