@@ -9,8 +9,8 @@
 // sheets, so each one carries the state at the moment of printing.
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import {
-  showTerm, usedOf, type CharacterProfile, type CharacterState, type PrintData, type PrintEntry,
-  type SheetDescriptions,
+  showTerm, usedOf, type CharacterProfile, type CharacterState, type CompanionPrint, type PrintData,
+  type PrintEntry, type SheetDescriptions,
   type SheetSummary, type TermKind, type TermMode,
 } from '@holotable/protocol';
 import { readMode } from './terms.js';
@@ -69,11 +69,34 @@ function readFull(search: string): boolean {
   }
 }
 
+/**
+ * Which sheets an address asks for: `?character=<slug>` one character, `?companion=<slug>`
+ * one companion (F-130), nothing — everyone, the companions after the party. A slug the
+ * server does not know prints nothing rather than everything.
+ */
+export function printTargets(
+  search: string,
+  data: Pick<PrintData, 'sheets' | 'companions'>,
+): { characters: string[]; companions: string[] } {
+  const params = new URLSearchParams(search);
+  const character = params.get('character');
+  const companion = params.get('companion');
+  const companions = data.companions ?? {};
+  const byName = (names: Record<string, { name: string } | undefined>) => (a: string, b: string): number =>
+    (names[a]?.name ?? a).localeCompare(names[b]?.name ?? b, 'uk');
+  if (companion !== null) {
+    return { characters: [], companions: companions[companion] === undefined ? [] : [companion] };
+  }
+  const characters = Object.keys(data.sheets)
+    .filter((slug) => character === null || slug === character)
+    .sort(byName(data.sheets));
+  return { characters, companions: character === null ? Object.keys(companions).sort(byName(companions)) : [] };
+}
+
 export function PrintPage(): JSX.Element {
   const [data, setData] = useState<PrintData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [full, setFull] = useState<boolean>(() => readFull(location.search));
-  const only = new URLSearchParams(location.search).get('character');
 
   useEffect(() => {
     fetch('/sheets.json')
@@ -85,9 +108,9 @@ export function PrintPage(): JSX.Element {
   if (error !== null) return <p className="print-message">Не вдалося взяти листи в сервера: {error}</p>;
   if (data === null) return <p className="print-message">Беру листи в сервера…</p>;
 
-  const slugs = Object.keys(data.sheets)
-    .filter((s) => only === null || s === only)
-    .sort((a, b) => (data.sheets[a]?.name ?? a).localeCompare(data.sheets[b]?.name ?? b, 'uk'));
+  const targets = printTargets(location.search, data);
+  const slugs = targets.characters;
+  const count = slugs.length + targets.companions.length;
 
   return (
     <div className="print-root">
@@ -105,7 +128,7 @@ export function PrintPage(): JSX.Element {
           Повністю: сили, маневри й здібності текстом
         </label>
         <span>
-          {slugs.length === 1 ? 'Один лист' : `${slugs.length} листів`} A4. У вікні друку: «Зберегти як PDF» або принтер;
+          {count === 1 ? 'Один лист' : `${count} листів`} A4. У вікні друку: «Зберегти як PDF» або принтер;
           поля — «Немає» або «Типові».{full ? '' : ' Зараз — лише бойова сторінка.'}
         </span>
       </div>
@@ -123,7 +146,186 @@ export function PrintPage(): JSX.Element {
           profile={data.profiles?.[slug]}
         />
       ))}
+      {targets.companions.map((slug) => (
+        <CompanionSheet
+          key={slug}
+          companion={data.companions?.[slug] as CompanionPrint}
+          state={data.companionStates?.[slug] ?? {}}
+          glossary={data.glossary}
+          mode={readMode()}
+          session={data.session}
+          printedAt={new Date()}
+        />
+      ))}
     </div>
+  );
+}
+
+/** The book's sizes and creature types, for the companion's header (F-130). */
+const SIZE: Record<string, string> = {
+  Tiny: 'Крихітний', Small: 'Малий', Medium: 'Середній', Large: 'Великий', Huge: 'Величезний', Gargantuan: 'Гігантський',
+};
+const CREATURE: Record<string, string> = { Droid: 'Дроїд', Beast: 'Звір' };
+
+/** Ukrainian, English or both, as the glossary shows a term — for words it does not hold. */
+const both = (mode: TermMode, uk: string | undefined, en: string): string =>
+  uk === undefined || mode === 'en' ? en : mode === 'uk' ? uk : `${uk} (${en})`;
+
+/**
+ * A companion on A4 (F-130): Nigra's droid gets a sheet in the same shape as the people's,
+ * from the same paper kit. The numbers are the companion engine's — the very ones of the
+ * panel on Nigra's card — computed on the server, never stored (ADR 0003).
+ *
+ * What the owner's own sheet sets against the book (level 1 instead of the owner's level,
+ * maximum HP 6 instead of 5) is printed as written and marked ✎, as a hand edit is on a
+ * character. The engine's warnings stay on the GM's screen (F-142): paper is for the table.
+ */
+export function CompanionSheet({
+  companion,
+  state,
+  glossary,
+  mode,
+  session,
+  printedAt,
+}: {
+  companion: CompanionPrint;
+  state: CharacterState;
+  glossary: Record<string, string>;
+  mode: TermMode;
+  session: number;
+  printedAt: Date;
+}): JSX.Element {
+  const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
+  const narrow = (kind: TermKind, english: string): string =>
+    showTerm(glossary, mode === 'en' ? 'en' : 'uk', kind, english);
+  const c = companion;
+  const lost = num(state.hitPointsLost);
+  const conditions = (Array.isArray(state.conditions) ? state.conditions : []) as string[];
+  const order = Object.keys(SKILL_ABILITY);
+  const skillsOf = (ability: string): CompanionPrint['skills'] =>
+    c.skills.filter((k) => k.ability === ability).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+  const dice = /^(\d+)(d\d+)$/.exec(c.hitDice);
+  const mark = (yes: boolean): string => (yes ? '✎' : '');
+  const anyFromSheet = c.fromSheet.level || c.fromSheet.maxHitPoints;
+  const defences: [string, string[]][] = [
+    ['Опір', c.resistances], ['Імунітет', c.immunities], ['Вразливість', c.vulnerabilities],
+  ];
+
+  return (
+    <Sheet>
+      <SheetHeader
+        name={c.name}
+        caption="Імʼя компаньйона"
+        fields={[
+          { label: 'Вид компаньйона', value: c.label },
+          { label: 'Рівень', value: `${c.level}${mark(c.fromSheet.level)}` },
+          { label: 'Господар', value: c.ownerName },
+          { label: 'Розмір і тип', value: `${both(mode, SIZE[c.size], c.size)} · ${both(mode, CREATURE[c.creatureType], c.creatureType)}` },
+        ]}
+      />
+
+      <div className="sheet-columns">
+        <section className="sheet-col-abilities">
+          <Group label="Характеристики, сейви й навички">
+            {ABILITIES.map(({ key }) => (
+              <Ability
+                key={key}
+                name={narrow('ability', key)}
+                modifier={c.abilityModifiers[key] ?? 0}
+                score={c.abilityScores[key] ?? 0}
+              >
+                <SkillRow mark="none" modifier={c.abilityModifiers[key] ?? 0} name="Рятівний кидок" />
+                {skillsOf(key).map((k) => (
+                  <SkillRow key={k.name} mark={k.proficient ? 'proficient' : 'none'} modifier={k.modifier} name={narrow('skill', k.name)} />
+                ))}
+              </Ability>
+            ))}
+            <p className="paper-legend">● володіння</p>
+          </Group>
+        </section>
+
+        <section className="sheet-col-main">
+          <div className="sheet-row">
+            <Pill value={signed(c.proficiencyBonus)} label="Майстерність" />
+            <Pill value={c.passivePerception} label="Пасивна увага" />
+          </div>
+          <ArmorClass value={c.armorClass}>
+            <div className="paper-legend">вбудований захист дроїда</div>
+          </ArmorClass>
+
+          <h2>Зброя й атаки</h2>
+          <WeaponTable
+            rows={c.attacks.map((a) => ({
+              name: term('weapon', a.name),
+              toHit: signed(a.toHit),
+              damage: `${a.damage} ${narrow('damage', a.damageType)}`,
+              under: 'вбудована',
+            }))}
+            blanks={1}
+          />
+
+          {(c.traits.length > 0 || c.feats.length > 0) && (
+            <>
+              <h2>Риси й здібності</h2>
+              <div className="sheet-features">
+                {c.traits.map((t) => <FeatureRow key={t} name={t} refresh="модуль" />)}
+                {c.feats.map((f) => <FeatureRow key={f} name={term('feat', f)} refresh="риса" />)}
+              </div>
+            </>
+          )}
+
+          {defences.some(([, list]) => list.length > 0) && (
+            <>
+              <h2>Опір і вразливість</h2>
+              {defences.filter(([, list]) => list.length > 0).map(([label, list]) => (
+                <p className="sheet-trait" key={label}><span>{label}</span>{list.map((d) => term('damage', d)).join(', ')}</p>
+              ))}
+            </>
+          )}
+        </section>
+
+        <section className="sheet-col-vitals">
+          <Pill value={signed(c.initiative)} label="Ініціатива" />
+          <Panel label="Швидкість і чуття" plain>
+            <b>{feet(c.speed)}</b>
+            {c.languages.length > 0 && <div className="paper-legend">Мови: {c.languages.join(', ')}</div>}
+            {c.tool !== null && <div className="paper-legend">Вбудоване приладдя: {term('item', c.tool)}</div>}
+          </Panel>
+          <Vital label="Максимум ХП" value={`${c.maxHitPoints}${mark(c.fromSheet.maxHitPoints)}`} write={false}>
+            <div className="paper-legend">
+              на момент друку: {Math.max(0, c.maxHitPoints - lost)}
+              {conditions.length > 0 ? ` · ${conditions.map((x) => term('condition', x)).join(', ')}` : ''}
+            </div>
+          </Vital>
+          <Vital label="Поточні ХП" />
+          <Vital label="Тимчасові ХП" />
+          <Panel label="Кубики здоровʼя" plain>
+            <div className="paper-skill">
+              <span className="paper-what">{dice === null ? c.hitDice : `${dice[1]} × ${dice[2]}`}</span>
+              {dice !== null && <Ticks total={Number(dice[1])} used={usedOf(state.hitDiceUsed, dice[2] as string)} />}
+            </div>
+          </Panel>
+        </section>
+      </div>
+
+      <section className="sheet-bottom">
+        <div>
+          <h2>Як компаньйон бʼється</h2>
+          {c.rules.map((rule) => <p key={rule} className="sheet-prose" lang="en">{rule}</p>)}
+        </div>
+        <Panel label="Нотатки">
+          <div className="paper-lines" style={{ height: '27.6mm' }} />
+        </Panel>
+      </section>
+
+      <footer className="sheet-foot">
+        <span>{c.name} · Компаньйон</span>
+        <span>
+          сесія {String(session).padStart(2, '0')} · {printedAt.toLocaleDateString('uk-UA')}
+          {anyFromSheet ? ' · ✎ з листа, не за книгою' : ''}
+        </span>
+      </footer>
+    </Sheet>
   );
 }
 

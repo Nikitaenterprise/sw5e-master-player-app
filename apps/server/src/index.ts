@@ -487,6 +487,7 @@ export async function start(
         descriptions: buildDescriptions(sheets, compendium, summaries.summaries),
         // The droid gets a sheet of its own on paper (F-130).
         companions: companionsForPrint(sheets, companionsDir, companionRuleText),
+        companionStates: state.companions(),
         // Who the character is, for the biography pages (F-144).
         profiles: profilesForPrint(charactersDir),
       };

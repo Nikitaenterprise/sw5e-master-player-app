@@ -903,6 +903,8 @@ export interface PrintData {
   descriptions?: Record<string, SheetDescriptions>;
   /** Companions, with everything their own sheet needs (F-130). */
   companions?: Record<string, CompanionPrint>;
+  /** The companions' state at the moment of printing, apart from the party's (F-130). */
+  companionStates?: Record<string, CharacterState>;
   /** Who the character is, for the pages the sample has and the card does not (F-144). */
   profiles?: Record<string, CharacterProfile>;
 }
@@ -963,8 +965,13 @@ export interface CompanionPrint {
   feats: string[];
   tool: string | null;
   companionClass: string | null;
-  /** What the engine could not work out — printed, not hidden. */
+  /** What the engine could not work out. Shown on the GM's screen, not on paper (F-142). */
   warnings: string[];
+  /**
+   * Numbers the owner's own sheet sets against the book (`levelOverride`,
+   * `hitPointsMaximumOverride`). Paper marks them ✎, as it marks a hand edit on a character.
+   */
+  fromSheet: { level: boolean; maxHitPoints: boolean };
   /** The two sentences of the book on fighting with a companion. */
   rules: string[];
 }

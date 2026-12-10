@@ -362,6 +362,8 @@ export function computeCompanions(
     const owner = sheets[raw.owner];
     if (owner === undefined) continue;
     const sheet = computeCompanion(raw, owner.details.level, owner.name);
+    // What the book alone would give, to tell which numbers the owner's sheet overrides.
+    const byBook = computeCompanion({ ...raw, levelOverride: null, hitPointsMaximumOverride: null }, owner.details.level, owner.name);
     const slug = basename(file, '.json');
     out[slug] = {
       slug,
@@ -405,6 +407,8 @@ export function companionsForPrint(
     const owner = sheets[raw.owner];
     if (owner === undefined) continue;
     const sheet = computeCompanion(raw, owner.details.level, owner.name);
+    // What the book alone would give, to tell which numbers the owner's sheet overrides.
+    const byBook = computeCompanion({ ...raw, levelOverride: null, hitPointsMaximumOverride: null }, owner.details.level, owner.name);
     const slug = basename(file, '.json');
     out[slug] = {
       slug,
@@ -436,6 +440,10 @@ export function companionsForPrint(
       tool: sheet.tool,
       companionClass: sheet.companionClass,
       warnings: sheet.warnings,
+      fromSheet: {
+        level: sheet.level !== byBook.level,
+        maxHitPoints: sheet.hitPoints.maximum !== byBook.hitPoints.maximum,
+      },
       rules,
     };
   }
