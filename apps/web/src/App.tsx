@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, StateValue, WhoCounts } from '@holotable/protocol';
+import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -193,6 +193,26 @@ function withAdded(items: HomebrewItem[], state: CharacterState): HomebrewItem[]
 }
 
 /**
+ * What is worn and held, slot by slot (F-148). Only slots that hold something are
+ * shown: an empty list means nothing on this sheet says where it goes. Two things in
+ * one slot are marked rather than sorted out — the table decides which hand it is in.
+ */
+function Worn({ slots }: { slots: SlotRow[] }): JSX.Element | null {
+  if (slots.length === 0) return null;
+  return (
+    <ul className="worn">
+      {slots.map((row) => (
+        <li key={row.slot} className={row.conflict ? 'worn-clash' : ''}>
+          <span className="worn-slot">{row.uk}</span>
+          <span className="worn-items">{row.items.join(', ')}</span>
+          {row.conflict && <small> — зайнято двома, вирішіть за столом</small>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * The GM's inventory desk (F-104): every character's things, one more, one less, and a
  * new thing by name. What is added or taken away is a line in the log; the sheet from
  * sw5e.com is not touched (ADR 0001, 0002).
@@ -255,6 +275,7 @@ function InventoryOf({
   return (
     <div className="ds-panel">
       <h3 className="ds-label">{who}</h3>
+      <Worn slots={sheet?.slots ?? []} />
       <ul className="inventory">
         {rows.map((r) => (
           <li key={r.key}>
@@ -888,6 +909,7 @@ export function PhoneScreen({
         {view === 'items' && (
           <>
             <h2>Речі</h2>
+            <Worn slots={sheet?.slots ?? []} />
             {withAdded(snapshot.homebrew[character] ?? [], state).length > 0 && (
               <Effects
                 list={effects}

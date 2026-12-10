@@ -417,10 +417,15 @@ export async function start(
   // homebrew items are known, and again whenever they change.
   let parts: Record<string, ReturnType<typeof partsOf>> = {};
   const sheetEffectsOf = (slug: string): HolotableEffect[] => [...effectsOf(slug), ...(weather?.effects() ?? []), ...(parts[slug]?.effects ?? [])];
-  const sheets = computeSummaries(ROOT, charactersDir, sheetEffectsOf);
+  // Which slot an item takes (F-148). Like the weather above, it is only known once the
+  // homebrew file is read, so until then nothing declares a slot and armour alone fills
+  // the body; the sheets are computed again the moment the file is in.
+  let slotCatalogue: Map<string, string> = new Map();
+  const slotOf = (itemName: string): string | undefined => slotCatalogue.get(itemKey(itemName));
+  const sheets = computeSummaries(ROOT, charactersDir, sheetEffectsOf, slotOf);
   /** One character's card: the engine's numbers, and the parts in its weapons (F-088). */
   function sheetOf(slug: string): SheetSummary {
-    const summary = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
+    const summary = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug), slotOf);
     const own = parts[slug]?.parts ?? [];
     return own.length === 0 ? summary : { ...summary, weaponParts: own };
   }
@@ -571,6 +576,11 @@ export async function start(
       next[slug] = partsOf(loaded.raw, compendium, defs);
     }
     parts = next;
+    slotCatalogue = new Map(
+      [...homebrew.items.values()]
+        .filter((item) => item.slot !== undefined)
+        .map((item) => [itemKey(item.name), item.slot as string]),
+    );
     for (const slug of Object.keys(sheets)) sheets[slug] = sheetOf(slug);
   };
   refreshParts();

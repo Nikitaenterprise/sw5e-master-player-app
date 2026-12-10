@@ -499,6 +499,36 @@ export function effectText(
  * A homebrew item a character carries that gives effects (F-066): from the owner's file
  * state/homebrew/items.json, matched by name with the sheet's equipment.
  */
+/**
+ * Where a thing is worn or held (F-148). sw5e.com knows only "equipped": worn or not,
+ * so two blasters, a visor and a comlink are all the same word to it. The slots below
+ * are ours; an item says which one it takes, and the sheet shows what is taken.
+ *
+ * Both forearms and both hands are listed apart on purpose: a comlink on one and a
+ * shield generator on the other is the ordinary case at this table.
+ */
+export const SLOTS: { key: string; uk: string }[] = [
+  { key: 'right-hand', uk: 'права рука' },
+  { key: 'left-hand', uk: 'ліва рука' },
+  { key: 'body', uk: 'тіло (броня чи одяг)' },
+  { key: 'head', uk: 'голова (візор, шолом)' },
+  { key: 'right-arm', uk: 'праве передпліччя' },
+  { key: 'left-arm', uk: 'ліве передпліччя' },
+  { key: 'belt', uk: 'пояс' },
+  { key: 'back', uk: 'спина' },
+];
+
+export const slotName = (key: string): string => SLOTS.find((slot) => slot.key === key)?.uk ?? key;
+
+/** One slot of one character: what stands in it, and whether two things want it at once. */
+export interface SlotRow {
+  slot: string;
+  uk: string;
+  items: string[];
+  /** Two items in one slot: the app says so instead of choosing for the player. */
+  conflict: boolean;
+}
+
 export interface HomebrewItem {
   name: string;
   quantity: number;
@@ -507,6 +537,8 @@ export interface HomebrewItem {
   /** Used up when used — a stimulant; or not — a bracelet (F-067). */
   consumable: boolean;
   effects: Omit<HolotableEffect, 'id' | 'source' | 'endsAtRound' | 'endsOnTurnOf'>[];
+  /** Which slot this one takes when worn or held (F-148). Absent: it takes none. */
+  slot?: string;
 }
 
 /** One homebrew item as the owner's file holds it, under its name (F-066, F-068). */
@@ -514,6 +546,8 @@ export interface HomebrewDef {
   note: string;
   consumable: boolean;
   effects: HomebrewItem['effects'];
+  /** Which slot this one takes when worn or held (F-148). */
+  slot?: string;
 }
 
 /**
@@ -529,7 +563,13 @@ export function checkHomebrewItem(name: string, raw: unknown): HomebrewDef | str
   const asEffects = Array.isArray(effects) ? effects.map((e, i) => ({ ...(e as object), id: `check-${i}`, source: name })) : effects;
   const problem = checkEffects(asEffects);
   if (problem !== null) return problem;
-  if ((effects as unknown[]).length === 0) return 'у предмета немає жодного ефекту';
+  const slot = o['slot'];
+  if (slot !== undefined && (typeof slot !== 'string' || !SLOTS.some((one) => one.key === slot))) {
+    return `«slot» — один зі слотів: ${SLOTS.map((one) => one.key).join(', ')}`;
+  }
+  // An item may earn its place by the slot it takes alone: a visor that only sits on
+  // the head still has to be somewhere.
+  if ((effects as unknown[]).length === 0 && slot === undefined) return 'у предмета немає ні ефекту, ні слота';
   if (o['consumable'] !== undefined && typeof o['consumable'] !== 'boolean') return '«consumable» — true або false';
   if (o['note'] !== undefined && (typeof o['note'] !== 'string' || o['note'].length > 400)) return 'примітка — текст до 400 знаків';
   return {
@@ -542,6 +582,7 @@ export function checkHomebrewItem(name: string, raw: unknown): HomebrewDef | str
       ...(mode === undefined ? {} : { mode }),
       ...(until === 'rounds' && rounds !== undefined ? { rounds } : {}),
     })),
+    ...(typeof slot === 'string' ? { slot } : {}),
   };
 }
 
@@ -910,6 +951,8 @@ export interface SheetSummary {
   restTraits?: { name: string; text: string }[];
   /** The sheet's equipment, book items and the player's own, as sw5e.com wrote it (F-104). */
   equipment: { name: string; quantity: number; equipped?: boolean }[];
+  /** What is worn and held, slot by slot (F-148). Computed, never stored (ADR 0003). */
+  slots: SlotRow[];
   /** What the character can do on a turn, by the kind of action it takes (F-107). */
   turnActions: TurnAction[];
   /**

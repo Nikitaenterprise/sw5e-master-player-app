@@ -11,6 +11,7 @@ import {
   effectTargetText,
   effectText,
   EFFECT_TARGETS,
+  SLOTS,
   UNTIL_TEXT,
   type HolotableEffect,
   type HomebrewDef,
@@ -107,6 +108,20 @@ export function ItemForm({
       <label className="item-consumable">
         <input type="checkbox" checked={draft.consumable} onChange={(e) => setDraft({ ...draft, consumable: e.target.checked })} />
         витрачається (мінус один за раз)
+      </label>
+      <label className="item-slot">
+        Слот
+        <select
+          value={draft.slot ?? ''}
+          onChange={(e) => {
+            const slot = e.target.value;
+            const { slot: _dropped, ...rest } = draft;
+            setDraft(slot === '' ? rest : { ...rest, slot });
+          }}
+        >
+          <option value="">не вдягається нікуди</option>
+          {SLOTS.map((slot) => <option key={slot.key} value={slot.key}>{slot.uk}</option>)}
+        </select>
       </label>
       {draft.effects.map((e, i) => (
         <EffectRow

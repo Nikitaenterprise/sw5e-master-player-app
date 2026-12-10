@@ -14,7 +14,7 @@ export type ItemEffect = HomebrewItem['effects'][number];
 
 export interface Homebrew {
   /** By the item's name, trimmed and lower-cased (docs/ПАСТКИ-ДАНИХ.md, trap 12). */
-  items: Map<string, { name: string; note: string; consumable: boolean; effects: ItemEffect[] }>;
+  items: Map<string, { name: string; note: string; consumable: boolean; effects: ItemEffect[]; slot?: string }>;
   problems: string[];
 }
 
@@ -61,6 +61,7 @@ export function itemsOf(raw: RawCharacter, homebrew: Homebrew): HomebrewItem[] {
       note: known.note,
       consumable: known.consumable,
       effects: known.effects,
+      ...(known.slot === undefined ? {} : { slot: known.slot }),
     });
   }
   return out;
@@ -69,7 +70,9 @@ export function itemsOf(raw: RawCharacter, homebrew: Homebrew): HomebrewItem[] {
 /** The file's items by their names as written, for the editor (F-068). */
 export function homebrewDefs(homebrew: Homebrew): Record<string, HomebrewDef> {
   const out: Record<string, HomebrewDef> = {};
-  for (const { name, note, consumable, effects } of homebrew.items.values()) out[name] = { note, consumable, effects };
+  for (const { name, note, consumable, effects, slot } of homebrew.items.values()) {
+    out[name] = { note, consumable, effects, ...(slot === undefined ? {} : { slot }) };
+  }
   return out;
 }
 
@@ -104,7 +107,12 @@ export function saveHomebrewItem(stateDir: string, name: string, def: HomebrewDe
   const items = { ...((data['items'] ?? {}) as Record<string, unknown>) };
   // The same item may be spelled differently in the file: replace it, not add a twin.
   for (const existing of Object.keys(items)) if (key(existing) === key(name)) delete items[existing];
-  if (def !== null) items[name] = def.consumable ? { note: def.note, effects: def.effects } : { note: def.note, consumable: false, effects: def.effects };
+  if (def !== null) {
+    const slot = def.slot === undefined ? {} : { slot: def.slot };
+    items[name] = def.consumable
+      ? { note: def.note, effects: def.effects, ...slot }
+      : { note: def.note, consumable: false, effects: def.effects, ...slot };
+  }
   const sorted = Object.fromEntries(Object.entries(items).sort(([a], [b]) => a.localeCompare(b, 'uk')));
   mkdirSync(dirname(file), { recursive: true });
   const temporary = `${file}.tmp`;

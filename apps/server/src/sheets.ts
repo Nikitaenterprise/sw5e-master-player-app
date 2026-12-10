@@ -10,7 +10,7 @@
 // without touching a single file in state/.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { effectsAfter, usedOf, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type SheetSummary, type TurnAction } from '@holotable/protocol';
+import { effectsAfter, usedOf, SLOTS, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type SheetSummary, type SlotRow, type TurnAction } from '@holotable/protocol';
 import { loadCompendium as loadFresh, type Compendium } from '@holotable/compendium';
 
 // One compendium per root: a card is now recomputed whenever effects change (F-065),
@@ -41,22 +41,29 @@ export function computeSummaries(
   root: string,
   charactersDir: string,
   effectsOf: (slug: string) => HolotableEffect[] = () => [],
+  slotOf: (itemName: string) => string | undefined = () => undefined,
 ): Record<string, SheetSummary> {
   // Looked up by names screens send: no prototype, so "__proto__" finds nothing (F-070).
   const summaries: Record<string, SheetSummary> = Object.create(null) as Record<string, SheetSummary>;
   if (!existsSync(charactersDir)) return summaries;
   for (const file of readdirSync(charactersDir).filter((f) => f.endsWith('.json'))) {
     const slug = basename(file, '.json');
-    summaries[slug] = computeSummary(root, charactersDir, slug, effectsOf(slug));
+    summaries[slug] = computeSummary(root, charactersDir, slug, effectsOf(slug), slotOf);
   }
   return summaries;
 }
 
 /** One character's card, computed again — when the effects on them change (F-065). */
-export function computeSummary(root: string, charactersDir: string, slug: string, effects: HolotableEffect[] = []): SheetSummary {
+export function computeSummary(
+  root: string,
+  charactersDir: string,
+  slug: string,
+  effects: HolotableEffect[] = [],
+  slotOf: (itemName: string) => string | undefined = () => undefined,
+): SheetSummary {
   const compendium = loadCompendium({ root });
   const raw = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
-  return summarize(slug, computeSheet(raw, compendium, effects), raw, compendium);
+  return summarize(slug, computeSheet(raw, compendium, effects), raw, compendium, slotOf);
 }
 
 const PERIOD_GROUP: Record<string, TurnAction['group']> = { action: 'action', bonusAction: 'bonus', reaction: 'reaction' };
@@ -136,11 +143,56 @@ function equipmentOf(raw: RawCharacter): { name: string; quantity: number; equip
   ];
 }
 
+/**
+ * What is worn and held, slot by slot (F-148). Only equipped things take a slot, and
+ * only the slot the item itself declares — the app does not decide for the player which
+ * hand a blaster is in. The one thing it reads by itself is armour: the book already
+ * calls it armour, and armour goes on the body.
+ *
+ * Two things in one slot are shown as a conflict, not silently sorted out: the table
+ * decides what is really in that hand, and then says so in the item.
+ */
+export function slotsOf(
+  raw: RawCharacter,
+  compendium: Compendium,
+  slotOf: (itemName: string) => string | undefined,
+): SlotRow[] {
+  const taken = new Map<string, string[]>();
+  const put = (slot: string, name: string): void => {
+    taken.set(slot, [...(taken.get(slot) ?? []), name.trim()]);
+  };
+  const isArmor = (name: string): boolean => {
+    const doc = compendium.get('equipment', name) ?? compendium.get('enhanced-item', name);
+    return doc !== undefined && String(doc['category']) === 'armor';
+  };
+  for (const item of raw.equipment ?? []) {
+    if (item.equipped !== true) continue;
+    const declared = slotOf(item.name);
+    if (declared !== undefined) put(declared, item.name);
+    else if (isArmor(item.name)) put('body', item.name);
+  }
+  for (const item of raw.customEquipment ?? []) {
+    if (item.equipped !== true) continue;
+    const declared = slotOf(item.name);
+    if (declared !== undefined) put(declared, item.name);
+    else if (String(item.equipmentCategory ?? '') === 'Armor') put('body', item.name);
+  }
+  return SLOTS
+    .filter((slot) => (taken.get(slot.key) ?? []).length > 0)
+    .map((slot) => ({
+      slot: slot.key,
+      uk: slot.uk,
+      items: taken.get(slot.key) as string[],
+      conflict: (taken.get(slot.key) as string[]).length > 1,
+    }));
+}
+
 function summarize(
   slug: string,
   sheet: ReturnType<typeof computeSheet>,
   raw: RawCharacter,
   compendium: Compendium,
+  slotOf: (itemName: string) => string | undefined = () => undefined,
 ): SheetSummary {
   const features = featureEffects(sheet, compendium);
   const abilityModifiers: Record<string, number> = {};
@@ -251,6 +303,7 @@ function summarize(
     ...(features.length === 0 ? {} : { featureEffects: features }),
     ...(restTraits(raw).length === 0 ? {} : { restTraits: restTraits(raw) }),
     equipment: equipmentOf(raw),
+    slots: slotsOf(raw, compendium, slotOf),
     turnActions: turnActionsOf(sheet, why, compendium),
     handEdits: computeHandEdits(raw, sheet).map((e) => ({ key: e.key, text: e.text, verdict: e.verdict })),
     warnings: sheet.warnings,
