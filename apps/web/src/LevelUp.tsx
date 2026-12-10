@@ -9,7 +9,7 @@
 // The hit die is rolled by a person and typed in (ADR 0007); "take the average" is a
 // button of its own, the book's other way.
 import { useEffect, useState, type JSX } from 'react';
-import { levelUpMissing, type LevelUpChoice, type LevelUpPlan, type RawChoice, type SheetSummary, type TermKind } from '@holotable/protocol';
+import { levelUpMissing, type LevelCallEntry, type LevelUpChoice, type LevelUpPlan, type RawChoice, type SheetSummary, type TermKind } from '@holotable/protocol';
 
 const ABILITIES: [string, string][] = [
   ['Strength', 'Сила'], ['Dexterity', 'Спритність'], ['Constitution', 'Статура'],
@@ -78,6 +78,7 @@ export function LevelUpForm({
   term,
   confirm,
   initial = {},
+  confirmLabel,
 }: {
   plan: LevelUpPlan;
   name: string;
@@ -85,6 +86,8 @@ export function LevelUpForm({
   confirm: (choice: LevelUpChoice) => void;
   /** For a test: the form as if these were already chosen. */
   initial?: Partial<LevelUpChoice>;
+  /** What the button says; the GM writes, a phone sends to the GM (F-137). */
+  confirmLabel?: string;
 }): JSX.Element {
   const gain = plan.gain;
   const faces = gain.hitDie?.faces ?? 0;
@@ -235,9 +238,134 @@ export function LevelUpForm({
           </ul>
         )}
         <button type="button" disabled={missing.length > 0} onClick={() => confirm(choice)}>
-          Підтвердити: {name} → {gain.level} рівень
+          {confirmLabel ?? `Підтвердити: ${name} → ${gain.level} рівень`}
         </button>
       </section>
     </div>
+  );
+}
+
+/**
+ * The level on a phone (F-137): the GM called it, so the same form opens here. Sending is
+ * not writing — the GM confirms; until then the player may change the choice and send it
+ * again.
+ */
+export function PhoneLevelUp({
+  who,
+  name,
+  entry,
+  term,
+  send,
+}: {
+  who: string;
+  name: string;
+  entry: LevelCallEntry;
+  term: (kind: TermKind, english: string) => string;
+  send: (choice: LevelUpChoice) => void;
+}): JSX.Element {
+  const [plan, setPlan] = useState<LevelUpPlan | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [open, setOpen] = useState(entry.status === 'thinking');
+  useEffect(() => {
+    if (entry.status === 'done') return;
+    fetch(`/api/level?who=${encodeURIComponent(who)}&class=0`)
+      .then(async (r) => {
+        const body = await r.json() as { plan?: LevelUpPlan; error?: string };
+        if (body.plan === undefined) setProblem(body.error ?? 'сервер не дав плану рівня');
+        else setPlan(body.plan);
+      })
+      .catch((e: unknown) => setProblem(String((e as Error).message ?? e)));
+  }, [who, entry.status]);
+
+  return (
+    <section className="level-phone ds-glass">
+      <h2>⬆ Новий рівень!</h2>
+      {entry.status === 'done' ? (
+        <p>Майстер підтвердив — у тебе новий рівень. Числа на листі вже нові.</p>
+      ) : (
+        <>
+          {entry.status === 'chosen' ? (
+            <p className="saved">Надіслано майстрові: {entry.text}. Чекай, поки він підтвердить; передумав — зміни й надішли знову.</p>
+          ) : (
+            <p>Майстер оголосив рівень. Вибери все, що він дає, і надішли майстрові — у лист запише він.</p>
+          )}
+          {problem !== null && <p className="refusal">{problem}</p>}
+          {!open && <button type="button" onClick={() => setOpen(true)}>змінити вибір</button>}
+          {open && plan !== null && (
+            <LevelUpForm
+              plan={plan}
+              name={name}
+              term={term}
+              confirmLabel="Надіслати майстрові"
+              confirm={(choice) => {
+                send(choice);
+                setOpen(false);
+              }}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The GM's side of a level at the table (F-137): call it — for all or for some — then
+ * watch who has chosen what, and confirm. Confirming writes everyone who has chosen; who
+ * is still thinking stays called.
+ */
+export function LevelCallDesk({
+  party,
+  call,
+  name,
+  start,
+  confirm,
+  cancel,
+}: {
+  party: string[];
+  call: { at: number; entries: LevelCallEntry[] } | null;
+  name: (slug: string) => string;
+  start: (characters: string[]) => void;
+  confirm: () => void;
+  cancel: () => void;
+}): JSX.Element {
+  const [picked, setPicked] = useState<string[]>([]);
+  if (call === null) {
+    return (
+      <section className="level-desk">
+        <h3>Новий рівень за столом</h3>
+        <div className="buttons">
+          <button type="button" onClick={() => start(party)}>Оголосити рівень усім</button>
+          {party.map((slug) => (
+            <label key={slug} className="level-pick">
+              <input type="checkbox" checked={picked.includes(slug)} onChange={() => setPicked(picked.includes(slug) ? picked.filter((s) => s !== slug) : [...picked, slug])} />
+              {name(slug)}
+            </label>
+          ))}
+          <button type="button" disabled={picked.length === 0} onClick={() => start(picked)}>
+            Оголосити вибраним ({picked.length})
+          </button>
+        </div>
+      </section>
+    );
+  }
+  const chosen = call.entries.filter((e) => e.status === 'chosen').length;
+  const STATUS = { thinking: 'ще думає', chosen: 'вибрав', done: 'записано в лист' } as const;
+  return (
+    <section className="level-desk on">
+      <h3>Рівень оголошено</h3>
+      <ul>
+        {call.entries.map((e) => (
+          <li key={e.character} className={e.status}>
+            <b>{name(e.character)}</b> — {STATUS[e.status]}
+            {e.text !== undefined && <small> · {e.text}</small>}
+          </li>
+        ))}
+      </ul>
+      <div className="buttons">
+        <button type="button" disabled={chosen === 0} onClick={confirm}>Підтвердити вибраних ({chosen})</button>
+        <button type="button" onClick={() => { if (window.confirm('Скасувати оголошений рівень? У листи нічого не запишеться.')) cancel(); }}>Скасувати</button>
+      </div>
+    </section>
   );
 }

@@ -93,6 +93,10 @@ import {
   parseEnemyShipsAdd,
   parseRawChoice,
   parseRawUndo,
+  parseLevelCall,
+  parseLevelDraft,
+  type LevelCallMessage,
+  type LevelUpChoice,
   type RawEvent,
   type CatalogKind,
   type CatalogRow,
@@ -111,7 +115,8 @@ import { CrewStations } from './crew.js';
 import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.js';
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
-import { choiceChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
+import { choiceChanges, levelUpChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
+import { LevelCall } from './levelCall.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
@@ -229,6 +234,8 @@ export async function start(
   // write the log holds but a power cut kept out of the file goes in now.
   const rawLines = log.readAll().raws;
   for (const said of reconcileRaw(charactersDir, rawLines)) console.log(`  ${said}`);
+  // A level called at the table (F-137), picked up from the log after a restart.
+  const levelCall = new LevelCall(log, log.readAll().levels);
   const state = new State(log, charactersDir, companionsDir);
   // Handouts (F-071): from every session played, so last session's letter is still there.
   const handouts: HandoutLine[] = log.readAll().handouts;
@@ -261,6 +268,31 @@ export async function start(
    * A character's own file changed (F-135): its card, its rests and the feed are worked
    * out again, and every screen hears about it — no restart.
    */
+  /** The character's own sheet as sw5e.com wrote it — read fresh, never cached for writes. */
+  const rawOf = (slug: string): RawCharacter | null => {
+    try {
+      return JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
+    } catch {
+      return null;
+    }
+  };
+  /** What a player's draft chose, as the GM reads it — or why it cannot be written. */
+  const describeDraft = (slug: string, choice: LevelUpChoice): string => {
+    const raw = rawOf(slug);
+    if (raw === null) return 'файл персонажа не читається';
+    const built = levelUpChanges(raw, compendium, choice);
+    return 'refused' in built ? `не запишеться: ${built.refused}` : built.text;
+  };
+  /** The called level as one screen may see it: the GM — everyone; a phone — itself only. */
+  const levelCallFor = (c: { role: string; character?: string }): LevelCallMessage => {
+    if (!levelCall.open) return { type: 'level-call', call: null };
+    const entries = levelCall.entries(rawLines, describeDraft);
+    const mine = c.role === 'gm' ? entries : entries.filter((e) => e.character === c.character);
+    return { type: 'level-call', call: mine.length === 0 ? null : { at: levelCall.at, entries: mine } };
+  };
+  const broadcastLevelCall = (): void => {
+    for (const c of connected.values()) send(c.socket, levelCallFor(c));
+  };
   const characterFileChanged = (slug: string): void => {
     sheets[slug] = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
     const plans = computeRestPlans(ROOT, charactersDir)[slug];
@@ -270,6 +302,7 @@ export async function start(
     raws[slug] = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
     matchHomebrew();
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
+    broadcastLevelCall();
   };
   const broadcastSceneNotes = (): void => {
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'scene-notes', notes: sceneNotes() });
@@ -684,6 +717,7 @@ export async function start(
         send(socket, { type: 'weather', weather: weatherFor(hello.role) });
         if (hello.role === 'gm') send(socket, { type: 'scene-notes', notes: sceneNotes() });
         if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
+        send(socket, levelCallFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
         send(socket, { type: 'briefs', briefs, exhaustion });
@@ -1399,6 +1433,75 @@ export async function start(
           modifiers: [...npc.modifiers, { id: randomUUID().slice(0, 12), source: row.name.slice(0, 60), target: 'all', by: use.character, item: row.name }],
         });
         if (typeof put !== 'string') broadcastNpcs();
+        return;
+      }
+
+      if (kind === 'level-call' || kind === 'level-confirm' || kind === 'level-cancel') {
+        if (who.role !== 'gm') {
+          send(socket, { type: 'refused', reason: 'рівень оголошує й підтверджує майстер' });
+          return;
+        }
+        if (kind === 'level-call') {
+          const asked = parseLevelCall(data);
+          if (typeof asked === 'string') {
+            send(socket, { type: 'refused', reason: asked });
+            return;
+          }
+          const unknown = asked.characters.filter((c) => sheets[c] === undefined);
+          if (unknown.length > 0) {
+            send(socket, { type: 'refused', reason: `таких персонажів немає: ${unknown.join(', ')}` });
+            return;
+          }
+          const refused = levelCall.start(authorOf(), asked.characters);
+          if (refused !== null) send(socket, { type: 'refused', reason: refused });
+        } else if (kind === 'level-cancel') {
+          levelCall.end(authorOf(), 'cancelled');
+        } else {
+          const problems: string[] = [];
+          for (const entry of levelCall.entries(rawLines, describeDraft)) {
+            const choice = levelCall.draftOf(entry.character);
+            if (entry.status !== 'chosen' || choice === undefined) continue;
+            const raw = rawOf(entry.character);
+            const planned = raw === null ? { refused: 'файл персонажа не читається' } : choiceChanges(raw as unknown as Record<string, unknown>, compendium, choice);
+            const written = 'refused' in planned
+              ? planned
+              : writeRaw(charactersDir, log, entry.character, planned.changes, planned.text, authorOf());
+            if ('refused' in written) {
+              problems.push(`${sheets[entry.character]?.name ?? entry.character}: ${written.refused}`);
+              continue;
+            }
+            rawLines.push(written);
+            characterFileChanged(entry.character);
+          }
+          if (levelCall.entries(rawLines, describeDraft).every((e) => e.status === 'done')) levelCall.end(authorOf(), 'confirmed');
+          if (problems.length > 0) send(socket, { type: 'refused', reason: problems.join('; ') });
+        }
+        broadcastLevelCall();
+        return;
+      }
+
+      if (kind === 'level-draft') {
+        if (who.role !== 'player' || who.character === undefined) {
+          send(socket, { type: 'refused', reason: 'вибір рівня надсилає гравець зі свого телефона' });
+          return;
+        }
+        const asked = parseLevelDraft(data);
+        if (typeof asked === 'string') {
+          send(socket, { type: 'refused', reason: asked });
+          return;
+        }
+        const raw = rawOf(who.character);
+        const built = raw === null ? { refused: 'файл персонажа не читається' } : levelUpChanges(raw, compendium, asked.choice);
+        if ('refused' in built) {
+          send(socket, { type: 'refused', reason: built.refused });
+          return;
+        }
+        const refused = levelCall.draft(authorOf(), who.character, asked.choice);
+        if (refused !== null) {
+          send(socket, { type: 'refused', reason: refused });
+          return;
+        }
+        broadcastLevelCall();
         return;
       }
 

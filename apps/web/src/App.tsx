@@ -25,7 +25,7 @@ import { HandoutDesk, Handouts } from './Handouts.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels } from './Levels.js';
-import { LevelUpPage } from './LevelUp.js';
+import { LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
@@ -328,6 +328,14 @@ export function GmScreen({
         {view === 'party' && (
           <>
             <h2>Партія — {party.length}</h2>
+            <LevelCallDesk
+              party={party}
+              call={snapshot.levelCall}
+              name={name}
+              start={(list) => controls.current?.callLevel(list)}
+              confirm={() => controls.current?.confirmLevel()}
+              cancel={() => controls.current?.cancelLevel()}
+            />
             {snapshot.homebrewProblems.map((p) => (
               <p key={p} className="refusal">{p}</p>
             ))}
@@ -719,6 +727,19 @@ export function PhoneScreen({
         openCombat={() => setView('combat')}
         openHandouts={openHandouts}
       />
+      {(() => {
+        // A level called at the table (F-137): the phone gets its own entry only.
+        const entry = snapshot.levelCall?.entries.find((e) => e.character === character);
+        return entry === undefined ? null : (
+          <PhoneLevelUp
+            who={character}
+            name={name(character)}
+            entry={entry}
+            term={(kind, english) => showTerm(snapshot.glossary, readMode(), kind, english)}
+            send={(choice) => controls.current?.sendLevelDraft(choice)}
+          />
+        );
+      })()}
 
       <div className="phone-body">
         {view === 'combat' && combat !== null && (

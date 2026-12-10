@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
+import { rebase, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -77,6 +77,8 @@ export interface Snapshot {
   sceneNotes: SceneNote[];
   /** Choices written into the characters' files, oldest first (F-135). The GM's alone. */
   rawNotes: RawNote[];
+  /** A level called at the table (F-137): the GM sees everyone, a phone sees itself. */
+  levelCall: LevelCallMessage['call'];
   /** The scene's weather: what is on, what can be turned on (F-086). */
   weather: WeatherNow | null;
   /** This player's own station card, when the GM has seated them (F-061). */
@@ -119,6 +121,7 @@ export const EMPTY: Snapshot = {
   npcs: [],
   sceneNotes: [],
   rawNotes: [],
+  levelCall: null,
   weather: null,
   roleCard: null,
   roleShip: null,
@@ -274,6 +277,11 @@ export interface Controls {
   writeChoice: (character: string, choice: RawChoice) => void;
   /** Take a written choice back. */
   undoRaw: (event: string) => void;
+  /** Level at the table (F-137): the GM calls and confirms, a phone sends its choice. */
+  callLevel: (characters: string[]) => void;
+  sendLevelDraft: (choice: LevelUpChoice) => void;
+  confirmLevel: () => void;
+  cancelLevel: () => void;
   /** Write one item into the homebrew file, or delete it with null. GM only (F-068). */
   setHomebrewItem: (name: string, def: HomebrewDef | null) => void;
   /**
@@ -391,6 +399,9 @@ export function connect(
           break;
         case 'raw-notes':
           update({ rawNotes: m.notes });
+          break;
+        case 'level-call':
+          update({ levelCall: m.call });
           break;
         case 'scene-notes':
           update({ sceneNotes: m.notes });
@@ -597,6 +608,26 @@ export function connect(
     writeChoice: (character, choice) => {
       if (socket?.readyState !== 1) return;
       const message: ToServer = { type: 'raw-choice', character, choice };
+      socket.send(JSON.stringify(message));
+    },
+    callLevel: (characters) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'level-call', characters };
+      socket.send(JSON.stringify(message));
+    },
+    sendLevelDraft: (choice) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'level-draft', choice };
+      socket.send(JSON.stringify(message));
+    },
+    confirmLevel: () => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'level-confirm' };
+      socket.send(JSON.stringify(message));
+    },
+    cancelLevel: () => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'level-cancel' };
       socket.send(JSON.stringify(message));
     },
     undoRaw: (event) => {

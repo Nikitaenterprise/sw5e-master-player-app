@@ -1463,3 +1463,17 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .level-missing { color: var(--waiting); font-size: .85rem; }
 .level-confirm button { font-size: 1rem; }
 .level-up-link { margin: 0 0 .55rem; }
+
+/* A level at the table (F-137): the GM's desk on the party tab, the phone's panel. */
+.level-desk { margin: 0 0 1rem; padding: .6rem .8rem; background: var(--tile); border-left: 2px solid var(--tile-line); }
+.level-desk.on { border-left-color: var(--gold); }
+.level-desk h3 { margin: 0 0 .4rem; }
+.level-desk ul { margin: 0 0 .5rem; padding: 0; list-style: none; display: block; }
+.level-desk li { display: block; background: none; border: 0; padding: .1rem 0; font-size: .85rem; }
+.level-desk li.thinking { color: var(--muted); }
+.level-desk li.done { color: var(--ok); }
+.level-desk small { color: var(--muted); }
+.level-pick { display: inline-flex; gap: .3rem; align-items: center; font-size: .85rem; }
+.level-phone { margin: .6rem; padding: .7rem .8rem; border: 1px solid var(--gold); }
+.level-phone h2 { margin: 0 0 .4rem; color: var(--gold); }
+.level-phone .level-options { max-height: 16rem; grid-template-columns: 1fr; }

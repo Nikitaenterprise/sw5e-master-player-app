@@ -56,6 +56,10 @@ export type ToServer =
   | Hello
   | RawChoiceMessage
   | RawUndoMessage
+  | LevelCallStart
+  | LevelDraft
+  | LevelConfirm
+  | LevelCancel
   | Intent
   | Rest
   | CloseSession
@@ -164,7 +168,8 @@ export type FromServer =
   | ShipsMessage
   | RoleCardMessage
   | RestedMessage
-  | RawNotesMessage;
+  | RawNotesMessage
+  | LevelCallMessage;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Events (ADR 0002). The event log is the single source of truth. Lines are only appended.
@@ -2111,7 +2116,7 @@ export interface CombatEvent {
 }
 
 /** A line of the log: character state, the fight, a handout, an NPC, the scene. */
-export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent;
+export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent | LevelLine;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The ship at the table (F-060). A ship is a living thing like a character: its state
@@ -3814,4 +3819,61 @@ export function levelUpMissing(plan: LevelUpPlan, choice: LevelUpChoice): string
   pick('сили', plan.powers, choice.powers);
   pick('маневри', plan.maneuvers, choice.maneuvers);
   return out;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Leveling up at the table (F-137): the GM calls a level, each phone chooses, the GM
+// confirms. The call and the drafts are log lines, so a restart in the middle loses
+// nothing (ADR 0002); the level itself is written by F-135, one line per character.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A line of the log about a level called at the table. */
+export type LevelLine =
+  | { id: string; at: number; author: Author; type: 'level.call'; characters: string[] }
+  | { id: string; at: number; author: Author; type: 'level.draft'; character: string; choice: LevelUpChoice }
+  | { id: string; at: number; author: Author; type: 'level.end'; reason: 'confirmed' | 'cancelled' };
+
+export function isLevelLine(line: LogLine): line is LevelLine {
+  return line.type === 'level.call' || line.type === 'level.draft' || line.type === 'level.end';
+}
+
+/** GM → server: everyone named gets the level-up screen on their phone. */
+export interface LevelCallStart { type: 'level-call'; characters: string[] }
+/** Player → server: what I chose; sent again replaces it, until the GM confirms. */
+export interface LevelDraft { type: 'level-draft'; choice: LevelUpChoice }
+/** GM → server: write the level for everyone who has chosen. */
+export interface LevelConfirm { type: 'level-confirm' }
+/** GM → server: call it off; nothing is written. */
+export interface LevelCancel { type: 'level-cancel' }
+
+/** Where one character stands in a called level. */
+export interface LevelCallEntry {
+  character: string;
+  /** thinking — not sent yet; chosen — sent and complete; done — written into the sheet. */
+  status: 'thinking' | 'chosen' | 'done';
+  /** What was chosen, as the GM reads it. */
+  text?: string;
+}
+
+/** Server → screens: the level called right now, or null. A phone gets its own entry only. */
+export interface LevelCallMessage {
+  type: 'level-call';
+  call: { at: number; entries: LevelCallEntry[] } | null;
+}
+
+export function parseLevelCall(data: unknown): LevelCallStart | string {
+  if (typeof data !== 'object' || data === null) return 'не оголошення рівня';
+  const o = data as Record<string, unknown>;
+  const list = o['characters'];
+  if (!Array.isArray(list) || list.length === 0 || list.length > 12) return 'назви, кому рівень';
+  if (!list.every((c) => typeof c === 'string' && c !== '' && c.length <= 80)) return 'назви, кому рівень';
+  return { type: 'level-call', characters: [...new Set(list as string[])] };
+}
+
+export function parseLevelDraft(data: unknown): LevelDraft | string {
+  if (typeof data !== 'object' || data === null) return 'не вибір рівня';
+  const choice = parseRawChoice({ type: 'raw-choice', character: 'self', choice: (data as Record<string, unknown>)['choice'] });
+  if (typeof choice === 'string') return choice;
+  if (choice.choice.kind !== 'level-up') return 'не вибір рівня';
+  return { type: 'level-draft', choice: choice.choice };
 }
