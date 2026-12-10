@@ -63,6 +63,8 @@ export interface GenerateEncounter {
   theme?: string;
   /** What winning means, beyond killing everyone (F-080). Absent means 'destroy'. */
   goal?: string;
+  /** Press the party's weak spot on purpose instead of avoiding it (F-081). */
+  challenge?: boolean;
 }
 
 /**
@@ -78,6 +80,10 @@ export interface EncounterProposal {
   goal: string;
   /** What winning means at the table, in the GM's language. */
   goalNote: string;
+  /** What this party cannot do right now, in the GM's language (F-081). */
+  gaps: { key: string; uk: string }[];
+  /** Whether the GM asked to press those holes instead of avoiding them. */
+  challenge: boolean;
   budget: {
     rounds: number;
     enemyHitPoints: number;

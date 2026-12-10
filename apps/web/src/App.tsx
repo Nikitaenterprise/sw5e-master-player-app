@@ -2614,7 +2614,7 @@ export function CombatBoard({
   setEnemyEffects?: (enemy: string, list: HolotableEffect[]) => void;
   conditionChoices?: string[];
   /** Ask for enemies that fit a fight of this difficulty (F-079). */
-  generate?: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string }) => void;
+  generate?: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string; challenge?: boolean }) => void;
   /** What the server proposed last time, with the budget it came from. */
   proposal?: EncounterProposal | null;
 }): JSX.Element {
@@ -2756,7 +2756,7 @@ const GOAL_WORDS: { key: string; word: string }[] = [
 function Generator(
   { generate, proposal, add }:
   {
-    generate: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string }) => void;
+    generate: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string; challenge?: boolean }) => void;
     proposal: EncounterProposal | null;
     add: (monster: string, count: number, hp?: number) => void;
   },
@@ -2765,6 +2765,7 @@ function Generator(
   const [sent, setSent] = useState(false);
   const [theme, setTheme] = useState('any');
   const [goal, setGoal] = useState('destroy');
+  const [challenge, setChallenge] = useState(false);
   const encounter = proposal?.encounter ?? null;
   return (
     <div className="combat-generate">
@@ -2799,13 +2800,26 @@ function Generator(
           ))}
         </div>
       </div>
+      <label className="generate-challenge">
+        <input
+          type="checkbox"
+          checked={challenge}
+          onChange={(event) => { setChallenge(event.target.checked); }}
+        />
+        Дати виклик слабкому місцю партії
+      </label>
+      {proposal !== null && proposal.gaps.length > 0 && (
+        <ul className="generate-gaps">
+          {proposal.gaps.map((gap) => <li key={gap.key}>{gap.uk}</li>)}
+        </ul>
+      )}
       <div className="buttons">
         {DIFFICULTY_WORDS.map((level) => (
           <button
             key={level.key}
             type="button"
             className={proposal?.difficulty === level.key ? 'chosen' : ''}
-            onClick={() => { setSent(false); generate(level.key, { theme, goal }); }}
+            onClick={() => { setSent(false); generate(level.key, { theme, goal, challenge }); }}
           >
             {level.word}
             <small>{level.hint}</small>
@@ -2844,7 +2858,7 @@ function Generator(
               <div className="buttons">
                 <button
                   type="button"
-                  onClick={() => { setSent(false); generate(proposal.difficulty, { theme, goal }); }}
+                  onClick={() => { setSent(false); generate(proposal.difficulty, { theme, goal, challenge }); }}
                 >
                   Ще раз
                 </button>

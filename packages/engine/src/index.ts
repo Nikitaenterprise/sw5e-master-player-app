@@ -526,10 +526,12 @@ export {
   averageDamage, hitChance, fighterProfile, partyProfile, encounterBudget,
   DIFFICULTIES, DIFFICULTY_UK, DIFFICULTY_SHAPE, ASSUMED_ENEMY_ARMOR_CLASS,
   GOALS, GOAL_UK, GOAL_WIN, GOAL_SHAPE, applyGoal,
+  partyGaps, healingKit, GAP_UK,
   type Difficulty, type FighterProfile, type PartyProfile, type EncounterBudget, type Goal,
+  type PartyGaps, type PartyKit,
 } from './encounter.js';
 export {
   monsterProfile, pickEnemies, statedDamage, statedAttackBonus, MAX_OF_ONE_KIND,
-  THEMES, themesOf, CROWD_SIZE,
+  THEMES, themesOf, CROWD_SIZE, imposedConditions, HARD_CONDITIONS,
   type EnemyProfile, type EnemyGroup, type GeneratedEncounter, type Theme, type PickOptions,
 } from './generator.js';

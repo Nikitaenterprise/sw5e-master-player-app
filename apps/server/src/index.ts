@@ -131,8 +131,8 @@ import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHit
 import { buildDescriptions } from './descriptions.js';
 import {
   partyProfile, encounterBudget, pickEnemies, monsterProfile, DIFFICULTIES,
-  THEMES, GOALS, GOAL_SHAPE, GOAL_WIN, applyGoal,
-  type Difficulty, type EnemyProfile, type Goal,
+  THEMES, GOALS, GOAL_SHAPE, GOAL_WIN, applyGoal, partyGaps, healingKit, GAP_UK,
+  type Difficulty, type EnemyProfile, type Goal, type PartyKit,
 } from '../../../packages/engine/src/index.js';
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
@@ -435,6 +435,12 @@ export async function start(
   // The bestiary read through the generator's eyes (F-079). Kept per party armour
   // class, because that is the only part of the party the numbers depend on.
   const enemyProfileCache = new Map<number, EnemyProfile[]>();
+  // What the party's powers can do besides damage (F-081), read from the archive once.
+  let healingCache: PartyKit | null = null;
+  const kit = (): PartyKit => {
+    healingCache ??= healingKit(compendium.all('power') as { name: string; description?: unknown }[]);
+    return healingCache;
+  };
   const enemyProfiles = (partyArmorClass: number): EnemyProfile[] => {
     const cached = enemyProfileCache.get(partyArmorClass);
     if (cached !== undefined) return cached;
@@ -1395,11 +1401,15 @@ export async function start(
         const theme = THEMES.some((one) => one.key === askedTheme) ? askedTheme : 'any';
         const askedGoal = String((data as { goal?: unknown }).goal ?? 'destroy');
         const goal = (GOALS as readonly string[]).includes(askedGoal) ? askedGoal as Goal : 'destroy';
-        const party = partyProfile(Object.values(sheets), (slug) => state.one(slug) ?? {});
+        const challenge = (data as { challenge?: unknown }).challenge === true;
+        const party = partyProfile(Object.values(sheets), (slug) => state.one(slug) ?? {}, kit());
+        const gaps = partyGaps(party);
         const budget = applyGoal(encounterBudget(party, difficulty), goal);
         const encounter = pickEnemies(budget, party, enemyProfiles(party.armorClassAverage), seed, {
           theme,
           crowd: GOAL_SHAPE[goal].crowd,
+          gaps,
+          challenge,
         });
         send(socket, {
           type: 'encounter-proposal',
@@ -1408,6 +1418,10 @@ export async function start(
           theme,
           goal,
           goalNote: GOAL_WIN[goal],
+          challenge,
+          gaps: (Object.keys(GAP_UK) as (keyof typeof GAP_UK)[])
+            .filter((hole) => gaps[hole])
+            .map((hole) => ({ key: hole, uk: GAP_UK[hole] })),
           budget: {
             rounds: budget.rounds,
             enemyHitPoints: budget.enemyHitPoints,

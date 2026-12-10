@@ -84,6 +84,10 @@ export interface FighterProfile {
   damagePerRound: number;
   hasRanged: boolean;
   hasMelee: boolean;
+  /** Knows a power the book says gives hit points back (F-081). */
+  heals: boolean;
+  /** Knows a power the book says ends a condition, a disease or exhaustion (F-081). */
+  cures: boolean;
   /** What is left to spend: the fuel the party brings into the fight. */
   left: { forcePoints: number; techPoints: number; hitDice: number; superiorityDice: number };
   conditions: string[];
@@ -110,8 +114,48 @@ export interface PartyProfile {
 
 const num = (value: unknown): number => (typeof value === 'number' ? value : 0);
 
+/**
+ * What the party can do besides hit things (F-081). The sets hold power names, read
+ * out of the archive rather than listed by hand: see healingKit.
+ */
+export interface PartyKit {
+  heals: Set<string>;
+  cures: Set<string>;
+}
+
+/** Every power on a sheet, book ones and the owner's own. */
+const powersOf = (sheet: SheetSummary): string[] =>
+  sheet.details.casting.flatMap((casting) => [...casting.powers, ...casting.customPowers]);
+
+/** The book says someone gets hit points back. */
+const HEALS = /regains? [^.]{0,30}hit points/i;
+
+/**
+ * The book says a condition, a disease or exhaustion ends. Narrow on purpose: a power
+ * that inflicts a condition also names it, so only the wording of undoing one counts.
+ */
+const CURES = /(end (either )?one (disease|condition))|(neutralize the (poison|disease))|(exhaustion level by one)/i;
+
+/**
+ * Which powers heal and which cure, read from the archive's own text. Pass the power
+ * documents; the engine never guesses from a name.
+ */
+export function healingKit(powers: { name: string; description?: unknown }[]): PartyKit {
+  const kit: PartyKit = { heals: new Set(), cures: new Set() };
+  for (const power of powers) {
+    const text = typeof power.description === 'string' ? power.description : '';
+    if (HEALS.test(text)) kit.heals.add(power.name);
+    if (CURES.test(text)) kit.cures.add(power.name);
+  }
+  return kit;
+}
+
 /** One character, as the budget sees them: what they deal, what they can take, what's left. */
-export function fighterProfile(sheet: SheetSummary, state: CharacterState): FighterProfile {
+export function fighterProfile(
+  sheet: SheetSummary,
+  state: CharacterState,
+  kit: PartyKit = { heals: new Set(), cures: new Set() },
+): FighterProfile {
   const lost = num(state.hitPointsLost);
   const temporary = num(state.temporaryHitPoints);
   const hitPointsNow = Math.max(0, sheet.maxHitPoints - lost) + temporary;
@@ -141,6 +185,8 @@ export function fighterProfile(sheet: SheetSummary, state: CharacterState): Figh
     damagePerRound: best === undefined ? 0 : Math.round(best.value * 100) / 100,
     hasRanged: attacks.some((attack) => attack.kind === 'ranged'),
     hasMelee: attacks.some((attack) => attack.kind === 'melee'),
+    heals: powersOf(sheet).some((power) => kit.heals.has(power)),
+    cures: powersOf(sheet).some((power) => kit.cures.has(power)),
     left: {
       forcePoints: Math.max(0, (sheet.forcePoints?.max ?? 0) - num(state.forcePointsUsed)),
       techPoints: Math.max(0, (sheet.techPoints?.max ?? 0) - num(state.techPointsUsed)),
@@ -154,6 +200,37 @@ export function fighterProfile(sheet: SheetSummary, state: CharacterState): Figh
 }
 
 /**
+ * What the party cannot do (F-081). A fight it loses for lack of a tool is not a hard
+ * fight, it is a wasted evening — so the generator reads the holes before it picks.
+ * Only those still standing count: the healer lying face down is not healing anyone.
+ */
+export interface PartyGaps {
+  /** Nobody can hit anything that stays out of reach. */
+  ranged: boolean;
+  /** Nobody can give hit points back. */
+  healing: boolean;
+  /** Nobody can end a condition. */
+  cures: boolean;
+}
+
+export const GAP_UK: Record<keyof PartyGaps, string> = {
+  ranged: 'нікому стріляти — той, хто тримається віддалік, недосяжний',
+  healing: 'нікому лікувати — кожне влучання лишається до кінця бою',
+  cures: 'нічим зняти умову — приголомшення чи параліч тримається до кінця',
+};
+
+/** The holes this party brings to the fight right now. */
+export function partyGaps(party: PartyProfile): PartyGaps {
+  const standing = party.fighters.filter((fighter) => !fighter.down);
+  const anyone = standing.length === 0 ? party.fighters : standing;
+  return {
+    ranged: !anyone.some((fighter) => fighter.hasRanged),
+    healing: !anyone.some((fighter) => fighter.heals),
+    cures: !anyone.some((fighter) => fighter.cures),
+  };
+}
+
+/**
  * The party as the budget sees it. Only those still standing count towards what the
  * party deals; everyone counts towards what it has left to lose, because a downed
  * friend is exactly what the rest will spend the fight saving.
@@ -161,8 +238,9 @@ export function fighterProfile(sheet: SheetSummary, state: CharacterState): Figh
 export function partyProfile(
   sheets: SheetSummary[],
   stateOf: (slug: string) => CharacterState = () => ({}),
+  kit: PartyKit = { heals: new Set(), cures: new Set() },
 ): PartyProfile {
-  const fighters = sheets.map((sheet) => fighterProfile(sheet, stateOf(sheet.slug)));
+  const fighters = sheets.map((sheet) => fighterProfile(sheet, stateOf(sheet.slug), kit));
   const standing = fighters.filter((fighter) => !fighter.down);
   const hitPointsNow = fighters.reduce((sum, fighter) => sum + fighter.hitPointsNow, 0);
   const hitPointsMax = fighters.reduce((sum, fighter) => sum + fighter.maxHitPoints, 0);

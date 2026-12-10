@@ -1510,6 +1510,13 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 }
 .combat-generate .chip.chosen { color: var(--gold); border-color: var(--gold); }
 .proposal-goal { margin: .2rem 0 .4rem; color: var(--gold); font-size: .88rem; }
+.generate-challenge {
+  display: flex; align-items: center; gap: .4rem; margin: .1rem 0 .5rem;
+  font-size: .82rem; color: var(--muted);
+}
+.generate-gaps {
+  margin: 0 0 .5rem; padding-left: 1rem; font-size: .8rem; color: var(--waiting);
+}
 .proposal { margin-top: .6rem; border: 1px solid var(--border); border-left: 3px solid var(--gold); padding: .6rem .7rem; }
 .proposal-list { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .35rem; }
 .proposal-list li { display: flex; flex-direction: column; }
