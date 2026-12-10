@@ -59,6 +59,10 @@ export interface GenerateEncounter {
   difficulty: string;
   /** Another idea from the same budget. Absent means "pick one". */
   seed?: number;
+  /** A theme key: who shows up (F-080). Absent or unknown means the whole bestiary. */
+  theme?: string;
+  /** What winning means, beyond killing everyone (F-080). Absent means 'destroy'. */
+  goal?: string;
 }
 
 /**
@@ -69,6 +73,11 @@ export interface EncounterProposal {
   type: 'encounter-proposal';
   difficulty: string;
   seed: number;
+  /** The theme and goal this proposal was built for (F-080). */
+  theme: string;
+  goal: string;
+  /** What winning means at the table, in the GM's language. */
+  goalNote: string;
   budget: {
     rounds: number;
     enemyHitPoints: number;

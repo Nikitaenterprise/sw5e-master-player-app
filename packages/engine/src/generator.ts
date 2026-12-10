@@ -15,6 +15,48 @@ import { hitChance, type EncounterBudget, type PartyProfile } from './encounter.
 /** The most of one kind the table can keep track of; beyond this a fight stops being fun. */
 export const MAX_OF_ONE_KIND = 8;
 
+/**
+ * Who shows up (F-080). The archive has no environment field, so a theme is read from
+ * what it does have: the creature type and the name the book gives it. Two themes share
+ * the humanoid type, so the garrison takes the words the Imperial side uses and the band
+ * takes every other humanoid — together they cover the type, and nobody falls through.
+ */
+export interface Theme {
+  key: string;
+  uk: string;
+  /** Matched against the creature type as a substring: "swarm of tiny beasts" is a beast. */
+  types: string[];
+  /** When set, the name must match one of these. */
+  words?: RegExp[];
+  /** When set, a name matching one of these belongs to another theme. */
+  not?: RegExp[];
+}
+
+const GARRISON_WORDS = [
+  /trooper/i, /navy/i, /officer/i, /imperial/i, /\bisb\b/i, /inquisitor/i,
+  /senate/i, /admiral/i, /emperor/i, /purge/i, /death/i,
+];
+
+export const THEMES: Theme[] = [
+  { key: 'garrison', uk: 'Гарнізон і флот', types: ['humanoid', 'human'], words: GARRISON_WORDS },
+  { key: 'band', uk: 'Банда й найманці', types: ['humanoid', 'human'], not: GARRISON_WORDS },
+  { key: 'beasts', uk: 'Звірі', types: ['beast', 'plant', 'tree'] },
+  { key: 'droids', uk: 'Дроїди й машини', types: ['droid', 'construct'] },
+  { key: 'dark', uk: 'Темна сторона', types: ['undead', 'aberration', 'elemental'] },
+];
+
+const matchesTheme = (theme: Theme, types: string[], name: string): boolean => {
+  if (!types.some((type) => theme.types.some((wanted) => type.includes(wanted)))) return false;
+  if (theme.words !== undefined && !theme.words.some((word) => word.test(name))) return false;
+  if (theme.not !== undefined && theme.not.some((word) => word.test(name))) return false;
+  return true;
+};
+
+/** Every theme this creature can stand in. A creature with none is still a creature. */
+export function themesOf(types: string[], name: string): string[] {
+  return THEMES.filter((theme) => matchesTheme(theme, types, name)).map((theme) => theme.key);
+}
+
 export interface EnemyProfile {
   key: string;
   name: string;
@@ -25,6 +67,8 @@ export interface EnemyProfile {
   challenge: string;
   /** Damage that lands on this party in a round, by the book's own averages. */
   damagePerRound: number;
+  /** Which themes this one can show up in (F-080). */
+  themes: string[];
 }
 
 /** "Hit: 24 (4d8 + 6) kinetic damage" → 24; the book already did the averaging. */
@@ -65,6 +109,7 @@ export function monsterProfile(doc: CompendiumDoc, partyArmorClass: number): Ene
     armorClass: Number.isFinite(armorClass) ? armorClass : 10,
     challenge: String(doc['challengeRating'] ?? '?'),
     damagePerRound: Math.round(best * 10) / 10,
+    themes: themesOf((doc['types'] as string[] | undefined) ?? [], doc.name),
   };
 }
 
@@ -109,6 +154,9 @@ function totalsOf(groups: EnemyGroup[]): { hitPoints: number; damagePerRound: nu
   };
 }
 
+/** The fewest bodies a "nobody gets through" fight needs to be about bodies at all. */
+export const CROWD_SIZE = 4;
+
 /** How far a proposal is from the budget; smaller is better, 0 is exactly on it. */
 function distance(groups: EnemyGroup[], budget: EncounterBudget): number {
   const totals = totalsOf(groups);
@@ -135,14 +183,28 @@ const groupOf = (profile: EnemyProfile, count: number): EnemyGroup => ({
  * The proposal: one kind of creature, and a second kind when one alone cannot come
  * close. Seeded, so the "again" button gives a different idea, not the same one.
  */
+export interface PickOptions {
+  /** A theme key from THEMES; anything else, or nothing, means the whole bestiary. */
+  theme?: string;
+  /** Bodies rather than champions: what the door goal needs (GOAL_SHAPE.crowd). */
+  crowd?: boolean;
+}
+
 export function pickEnemies(
   budget: EncounterBudget,
   party: PartyProfile,
   profiles: EnemyProfile[],
   seed = 1,
+  options: PickOptions = {},
 ): GeneratedEncounter | null {
-  const usable = profiles.filter((profile) => profile.hitPoints > 0 && profile.damagePerRound > 0);
+  const fighting = profiles.filter((profile) => profile.hitPoints > 0 && profile.damagePerRound > 0);
+  const known = THEMES.some((theme) => theme.key === options.theme);
+  const themed = known ? fighting.filter((profile) => profile.themes.includes(options.theme as string)) : fighting;
+  // A theme too thin to fill the budget is still a theme: the GM asked for pirates, and
+  // a short list of pirates beats a long list of whatever else the archive holds.
+  const usable = themed.length === 0 ? fighting : themed;
   if (usable.length === 0 || budget.enemyHitPoints <= 0) return null;
+  const crowd = options.crowd === true;
   const random = shuffler(seed);
 
   const singles: { groups: EnemyGroup[]; score: number }[] = [];
@@ -156,9 +218,15 @@ export function pickEnemies(
   }
   singles.sort((a, b) => a.score - b.score);
 
+  // Holding a door against one big creature is a duel, not a line. When the goal asks
+  // for bodies, thin proposals drop out entirely — unless the bestiary has nothing else
+  // to offer, and then a duel it is.
+  const bodied = singles.filter((option) => sum(option.groups.map((group) => group.count)) >= CROWD_SIZE);
+  const ranked = crowd && bodied.length > 0 ? bodied : singles;
+
   // Among the ten closest, pick one at random: a generator that always answers the same
   // creature is a list, not a generator.
-  const shortlist = singles.slice(0, 10);
+  const shortlist = ranked.slice(0, 10);
   const chosen = shortlist[Math.floor(random() * shortlist.length)] ?? shortlist[0];
   if (chosen === undefined) return null;
   let groups = chosen.groups;
@@ -208,6 +276,11 @@ export function pickEnemies(
         + `${String(budget.enemyDamagePerRound)} шкоди за раунд.`,
       `Вийшло: ${String(final.hitPoints)} ХП і ${String(final.damagePerRound)} шкоди за раунд.`,
       `Шкода рахована по КБ партії ${String(party.armorClassAverage)}; числа ворогів — з бестіарію, не вигадані.`,
+      ...(known && themed.length === 0
+        ? [`Тема «${String(options.theme)}» у бестіарії порожня — взято з усіх.`]
+        : known
+          ? [`Тема: ${THEMES.find((theme) => theme.key === options.theme)?.uk ?? ''} (придатних ${String(usable.length)}).`]
+          : []),
     ],
   };
 }

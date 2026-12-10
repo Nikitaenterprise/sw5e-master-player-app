@@ -131,7 +131,8 @@ import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHit
 import { buildDescriptions } from './descriptions.js';
 import {
   partyProfile, encounterBudget, pickEnemies, monsterProfile, DIFFICULTIES,
-  type Difficulty, type EnemyProfile,
+  THEMES, GOALS, GOAL_SHAPE, GOAL_WIN, applyGoal,
+  type Difficulty, type EnemyProfile, type Goal,
 } from '../../../packages/engine/src/index.js';
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
@@ -1390,13 +1391,23 @@ export async function start(
         const seed = typeof rawSeed === 'number' && Number.isFinite(rawSeed)
           ? Math.abs(Math.trunc(rawSeed)) % 1000000
           : Math.abs(Date.now()) % 1000000;
+        const askedTheme = String((data as { theme?: unknown }).theme ?? 'any');
+        const theme = THEMES.some((one) => one.key === askedTheme) ? askedTheme : 'any';
+        const askedGoal = String((data as { goal?: unknown }).goal ?? 'destroy');
+        const goal = (GOALS as readonly string[]).includes(askedGoal) ? askedGoal as Goal : 'destroy';
         const party = partyProfile(Object.values(sheets), (slug) => state.one(slug) ?? {});
-        const budget = encounterBudget(party, difficulty);
-        const encounter = pickEnemies(budget, party, enemyProfiles(party.armorClassAverage), seed);
+        const budget = applyGoal(encounterBudget(party, difficulty), goal);
+        const encounter = pickEnemies(budget, party, enemyProfiles(party.armorClassAverage), seed, {
+          theme,
+          crowd: GOAL_SHAPE[goal].crowd,
+        });
         send(socket, {
           type: 'encounter-proposal',
           difficulty,
           seed,
+          theme,
+          goal,
+          goalNote: GOAL_WIN[goal],
           budget: {
             rounds: budget.rounds,
             enemyHitPoints: budget.enemyHitPoints,

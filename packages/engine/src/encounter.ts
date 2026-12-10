@@ -263,3 +263,53 @@ export function encounterBudget(party: PartyProfile, difficulty: Difficulty): En
     notes,
   };
 }
+
+/**
+ * What winning means, beyond killing everyone (F-080). The starship chapter's advice on
+ * encounter goals works on the ground too: a fight the party must survive is not the
+ * same fight as one it must win.
+ */
+export type Goal = 'destroy' | 'escape' | 'hold' | 'door';
+
+export const GOALS: Goal[] = ['destroy', 'escape', 'hold', 'door'];
+
+export const GOAL_UK: Record<Goal, string> = {
+  destroy: 'Вибити всіх',
+  escape: 'Відірватись',
+  hold: 'Протриматись',
+  door: 'Не пустити',
+};
+
+/** What the GM says at the table when the fight starts. */
+export const GOAL_WIN: Record<Goal, string> = {
+  destroy: 'Бій закінчується, коли падає останній ворог.',
+  escape: 'Перемога — вийти з поля, а не добити: рахуй шлях у раундах, не трупи.',
+  hold: 'Перемога — протриматись домовлені раунди: вороги мусять пережити кілька заходів.',
+  door: 'Перемога — жоден не проходить далі: рахуй тих, хто проскочив, а не тих, хто впав.',
+};
+
+/**
+ * How the goal spends the same budget. Nothing here is a house rule about damage: the
+ * numbers stay the book's, only the share of the budget moves between staying power and
+ * threat. A party that does not have to finish anyone off pays less for enemy hit points
+ * and more for the pressure; a party that must stand for several rounds needs enemies
+ * that live that long. `crowd` asks for bodies rather than champions.
+ */
+export const GOAL_SHAPE: Record<Goal, { hitPoints: number; damage: number; crowd: boolean }> = {
+  destroy: { hitPoints: 1, damage: 1, crowd: false },
+  escape: { hitPoints: 0.6, damage: 1.2, crowd: false },
+  hold: { hitPoints: 1.5, damage: 0.9, crowd: false },
+  door: { hitPoints: 1.3, damage: 0.8, crowd: true },
+};
+
+/** The same budget, spent the way the goal needs it. */
+export function applyGoal(budget: EncounterBudget, goal: Goal): EncounterBudget {
+  const shape = GOAL_SHAPE[goal];
+  if (goal === 'destroy') return budget;
+  return {
+    ...budget,
+    enemyHitPoints: Math.round(budget.enemyHitPoints * shape.hitPoints),
+    enemyDamagePerRound: Math.round(budget.enemyDamagePerRound * shape.damage),
+    notes: [...budget.notes, `Мета «${GOAL_UK[goal]}»: ${GOAL_WIN[goal]}`],
+  };
+}

@@ -525,9 +525,11 @@ export { enemyShip } from './enemyShip.js';
 export {
   averageDamage, hitChance, fighterProfile, partyProfile, encounterBudget,
   DIFFICULTIES, DIFFICULTY_UK, DIFFICULTY_SHAPE, ASSUMED_ENEMY_ARMOR_CLASS,
-  type Difficulty, type FighterProfile, type PartyProfile, type EncounterBudget,
+  GOALS, GOAL_UK, GOAL_WIN, GOAL_SHAPE, applyGoal,
+  type Difficulty, type FighterProfile, type PartyProfile, type EncounterBudget, type Goal,
 } from './encounter.js';
 export {
   monsterProfile, pickEnemies, statedDamage, statedAttackBonus, MAX_OF_ONE_KIND,
-  type EnemyProfile, type EnemyGroup, type GeneratedEncounter,
+  THEMES, themesOf, CROWD_SIZE,
+  type EnemyProfile, type EnemyGroup, type GeneratedEncounter, type Theme, type PickOptions,
 } from './generator.js';

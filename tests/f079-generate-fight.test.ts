@@ -185,6 +185,9 @@ describe('F-079 кнопка «Згенерувати бій»', () => {
       type: 'encounter-proposal',
       difficulty: 'normal',
       seed: 1,
+      theme: 'any',
+      goal: 'destroy',
+      goalNote: 'Бій закінчується, коли падає останній ворог.',
       budget: { rounds: 3, enemyHitPoints: 72, enemyDamagePerRound: 16, hitPointsAtStake: 48, notes: ['бюджет'] },
       party: {
         standing: 5, hitPointsNow: 161, hitPointsMax: 161, damagePerRound: 24,

@@ -414,7 +414,7 @@ export function GmScreen({
             setEnemyConditions={(enemy, list) => controls.current?.setEnemyConditions(enemy, list)}
             setEnemyEffects={(enemy, list) => controls.current?.setEnemyEffects(enemy, list)}
             conditionChoices={conditionChoices}
-            generate={(difficulty, seed) => controls.current?.generateEncounter(difficulty, seed)}
+            generate={(difficulty, options) => controls.current?.generateEncounter(difficulty, options)}
             proposal={snapshot.encounter}
           />
         )}
@@ -2614,7 +2614,7 @@ export function CombatBoard({
   setEnemyEffects?: (enemy: string, list: HolotableEffect[]) => void;
   conditionChoices?: string[];
   /** Ask for enemies that fit a fight of this difficulty (F-079). */
-  generate?: (difficulty: string, seed?: number) => void;
+  generate?: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string }) => void;
   /** What the server proposed last time, with the budget it came from. */
   proposal?: EncounterProposal | null;
 }): JSX.Element {
@@ -2729,28 +2729,83 @@ const DIFFICULTY_WORDS: { key: string; word: string; hint: string }[] = [
   { key: 'deadly', word: 'Можуть загинути', hint: 'пʼять раундів, три чверті здоровʼя' },
 ];
 
+/** Who shows up (F-080). The keys are the engine's THEMES; 'any' is the whole bestiary. */
+const THEME_WORDS: { key: string; word: string }[] = [
+  { key: 'any', word: 'Будь-хто' },
+  { key: 'garrison', word: 'Гарнізон і флот' },
+  { key: 'band', word: 'Банда й найманці' },
+  { key: 'beasts', word: 'Звірі' },
+  { key: 'droids', word: 'Дроїди й машини' },
+  { key: 'dark', word: 'Темна сторона' },
+];
+
+/** What winning means, beyond killing everyone (F-080). The keys are the engine's GOALS. */
+const GOAL_WORDS: { key: string; word: string }[] = [
+  { key: 'destroy', word: 'Вибити всіх' },
+  { key: 'escape', word: 'Відірватись' },
+  { key: 'hold', word: 'Протриматись' },
+  { key: 'door', word: 'Не пустити' },
+];
+
 /**
- * The fight generator (F-079). The GM says how hard, the server says who — out of the
- * bestiary, against the budget this party can take right now (F-078) — and says why.
+ * The fight generator (F-079, F-080). The GM says who shows up, what winning means and
+ * how hard; the server says which creatures — out of the bestiary, against the budget
+ * this party can take right now (F-078) — and says why.
  * Nothing is in the fight until the GM queues it: until then it is only a suggestion.
  */
 function Generator(
   { generate, proposal, add }:
-  { generate: (difficulty: string, seed?: number) => void; proposal: EncounterProposal | null; add: (monster: string, count: number, hp?: number) => void },
+  {
+    generate: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string }) => void;
+    proposal: EncounterProposal | null;
+    add: (monster: string, count: number, hp?: number) => void;
+  },
 ): JSX.Element {
   const term = useTerm();
   const [sent, setSent] = useState(false);
+  const [theme, setTheme] = useState('any');
+  const [goal, setGoal] = useState('destroy');
   const encounter = proposal?.encounter ?? null;
   return (
     <div className="combat-generate">
       <h3>Згенерувати бій</h3>
+      <div className="generate-pick">
+        <span className="generate-label">Хто</span>
+        <div className="chips">
+          {THEME_WORDS.map((one) => (
+            <button
+              key={one.key}
+              type="button"
+              className={`chip${theme === one.key ? ' chosen' : ''}`}
+              onClick={() => { setTheme(one.key); }}
+            >
+              {one.word}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="generate-pick">
+        <span className="generate-label">Перемога</span>
+        <div className="chips">
+          {GOAL_WORDS.map((one) => (
+            <button
+              key={one.key}
+              type="button"
+              className={`chip${goal === one.key ? ' chosen' : ''}`}
+              onClick={() => { setGoal(one.key); }}
+            >
+              {one.word}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="buttons">
         {DIFFICULTY_WORDS.map((level) => (
           <button
             key={level.key}
             type="button"
             className={proposal?.difficulty === level.key ? 'chosen' : ''}
-            onClick={() => { setSent(false); generate(level.key); }}
+            onClick={() => { setSent(false); generate(level.key, { theme, goal }); }}
           >
             {level.word}
             <small>{level.hint}</small>
@@ -2775,6 +2830,7 @@ function Generator(
                 ))}
               </ul>
               <p className="proposal-why">{encounter.why}</p>
+              {proposal.goal !== 'destroy' && <p className="proposal-goal">{proposal.goalNote}</p>}
               <details>
                 <summary>Звідки це число</summary>
                 <ul className="proposal-notes">
@@ -2786,7 +2842,12 @@ function Generator(
                 </ul>
               </details>
               <div className="buttons">
-                <button type="button" onClick={() => { setSent(false); generate(proposal.difficulty); }}>Ще раз</button>
+                <button
+                  type="button"
+                  onClick={() => { setSent(false); generate(proposal.difficulty, { theme, goal }); }}
+                >
+                  Ще раз
+                </button>
                 <button
                   type="button"
                   className="next-turn"

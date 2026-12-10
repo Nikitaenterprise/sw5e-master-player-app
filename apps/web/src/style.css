@@ -1499,6 +1499,17 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .combat-generate { margin-top: 1rem; }
 .combat-generate .buttons button small { display: block; font-weight: 400; color: var(--muted); font-size: .72rem; }
 .combat-generate .buttons button.chosen { border-color: var(--gold); color: var(--gold); }
+.generate-pick { margin-bottom: .5rem; }
+.generate-label {
+  display: block; margin-bottom: .25rem; font-size: .68rem; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--muted);
+}
+.combat-generate .chips { gap: .3rem; }
+.combat-generate .chips .chip {
+  flex: 0 1 auto; white-space: nowrap; font-size: .8rem; padding: .2rem .55rem; min-height: 1.8rem;
+}
+.combat-generate .chip.chosen { color: var(--gold); border-color: var(--gold); }
+.proposal-goal { margin: .2rem 0 .4rem; color: var(--gold); font-size: .88rem; }
 .proposal { margin-top: .6rem; border: 1px solid var(--border); border-left: 3px solid var(--gold); padding: .6rem .7rem; }
 .proposal-list { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .35rem; }
 .proposal-list li { display: flex; flex-direction: column; }
