@@ -176,6 +176,23 @@ footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border
   background: color-mix(in srgb, var(--waiting) 15%, transparent); padding: .05rem .3rem; cursor: help; flex: none;
 }
 
+/* Levels (F-134): choices owed as chips that open; what the next level gives, folded. */
+.choice-gaps { display: flex; flex-wrap: wrap; gap: .3rem; margin: -.25rem 0 .55rem; }
+.choice-gap { font-size: .72rem; }
+.choice-gap summary {
+  cursor: pointer; list-style: none; color: var(--gold); padding: .1rem .4rem;
+  background: color-mix(in srgb, var(--gold) 14%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.choice-gap summary::-webkit-details-marker { display: none; }
+.choice-gap[open] { flex-basis: 100%; }
+.choice-gap p, .choice-gap .hint { margin: .3rem 0 0; font-size: inherit; }
+.next-level { font-size: .75rem; margin: 0 0 .55rem; }
+.next-level summary { cursor: pointer; color: var(--muted); }
+.next-level-class p { margin: .3rem 0 .1rem; }
+.next-level-class ul { margin: 0; padding-left: 1.1rem; display: block; }
+.next-level-class li { display: list-item; background: none; border: 0; padding: 0; }
+.next-level small { color: var(--muted); }
+
 /* Four numbers the GM asks for most often. */
 .big { display: flex; gap: .85rem; flex-wrap: wrap; margin-bottom: .55rem; }
 .big > span { display: flex; flex-direction: column; line-height: 1.1; }

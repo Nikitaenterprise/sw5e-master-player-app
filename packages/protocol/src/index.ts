@@ -842,6 +842,33 @@ export interface SheetSummary {
    * marker, because a number nobody can explain is the thing that costs a session.
    */
   warnings: string[];
+  /** Choices the sheet never recorded (F-134): an unspent level, an increase "of your choice". */
+  choices?: ChoiceGap[];
+  /** What one more level of each class gives, by the book (F-134). */
+  nextLevels?: LevelGain[];
+}
+
+/** A choice the sheet never recorded (F-134), in the words the GM reads. */
+export interface ChoiceGap {
+  kind: 'unspent-level' | 'ability-choice' | 'improvement' | 'hit-points' | 'archetype';
+  text: string;
+  /** What exactly has to be chosen. */
+  choose: string;
+  options?: string[];
+}
+
+/** What one more level of a class gives, by the book (F-134). */
+export interface LevelGain {
+  className: string;
+  level: number;
+  totalLevel: number;
+  proficiencyBonus: { from: number; to: number };
+  /** `again` — a feature already had, getting stronger at this level. */
+  features: { name: string; from: string; again?: boolean }[];
+  improvement: boolean;
+  archetype: boolean;
+  changes: { label: string; from: string; to: string }[];
+  hitDie: { faces: number; average: number } | null;
 }
 
 /**

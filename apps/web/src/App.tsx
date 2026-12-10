@@ -24,6 +24,7 @@ import { ItemsEditor } from './ItemsEditor.js';
 import { HandoutDesk, Handouts } from './Handouts.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
+import { ChoiceGaps, NextLevels } from './Levels.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
@@ -3546,6 +3547,8 @@ export function Card({
                 .join(' / '),
             ].join(' · ')}
       </p>
+      <ChoiceGaps gaps={sheet.choices ?? []} />
+      <NextLevels gains={sheet.nextLevels ?? []} term={term} />
 
       {changeHp !== undefined && <HitPointControls state={state} max={sheet.maxHitPoints} change={changeHp} />}
 
