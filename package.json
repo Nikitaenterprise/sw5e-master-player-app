@@ -17,7 +17,8 @@
     "test": "vitest run --passWithNoTests",
     "build": "vite build --config apps/web/vite.config.ts",
     "start": "npm run build && tsx apps/server/src/run.ts",
-    "demo": "npm run start"
+    "demo": "npm run start",
+    "hot": "npm run build && tsx tools/hot.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

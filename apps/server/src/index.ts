@@ -256,6 +256,8 @@ export async function start(
   ]) console.log(`  ${said}`);
   // A level called at the table (F-137), picked up from the log after a restart.
   const levelCall = new LevelCall(log, log.readAll().levels);
+  // What broke in the last hot update (F-141), for the GM's red line; null — nothing.
+  let hotProblem: string | null = null;
   // Questions sent to one phone about a past level's choice (F-138).
   const questions = new Questions(log, log.readAll().questions);
   const state = new State(log, charactersDir, companionsDir);
@@ -636,6 +638,28 @@ export async function start(
     // The test-session scenario for the demo page (F-087). Outside the demo there is none.
     // What a level-up asks for (F-136): the engine's plan for one character's class. Book
     // data and the character's own choices, read-only; the write goes over the socket.
+    // Hot update (F-141): only the supervisor of ЗАПУСТИТИ-З-ОНОВЛЕННЯМ.bat talks here —
+    // from this very computer, with the key it handed this process at start. Anyone else,
+    // and any run without that mode, gets nothing.
+    if (url.pathname === '/api/hot') {
+      const token = process.env['HOLOTABLE_HOT_TOKEN'] ?? '';
+      const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '');
+      if (token === '' || !local || req.method !== 'POST' || req.headers['x-holotable-hot'] !== token) {
+        response.writeHead(404).end();
+        return;
+      }
+      let body = '';
+      req.on('data', (chunk: Buffer) => { if (body.length < 4000) body += String(chunk); });
+      req.on('end', () => {
+        let said: { reload?: unknown; problem?: unknown } = {};
+        try { said = JSON.parse(body) as typeof said; } catch { /* nothing to say */ }
+        hotProblem = typeof said.problem === 'string' ? said.problem.slice(0, 400) : null;
+        const reload = said.reload === true;
+        for (const c of connected.values()) send(c.socket, { type: 'hot', reload, problem: c.role === 'gm' ? hotProblem : null });
+        response.writeHead(204).end();
+      });
+      return;
+    }
     // The ship's next tier and a crew member's next rank (F-140): plans, read-only.
     if (url.pathname === '/api/ship-tier' || url.pathname === '/api/deployment-rank') {
       const who = url.searchParams.get('who') ?? '';
@@ -849,6 +873,7 @@ export async function start(
         if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines, rawName) });
         send(socket, levelCallFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, questionsFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
+        if (hello.role === 'gm' && hotProblem !== null) send(socket, { type: 'hot', reload: false, problem: hotProblem });
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
         send(socket, { type: 'briefs', briefs, exhaustion });

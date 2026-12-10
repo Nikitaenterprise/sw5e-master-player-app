@@ -81,6 +81,8 @@ export interface Snapshot {
   levelCall: LevelCallMessage['call'];
   /** Questions about past levels' choices (F-138): the GM's all, a phone its own. */
   questions: Question[];
+  /** What broke in the last hot update (F-141) — the GM's red line; null — nothing. */
+  hotProblem: string | null;
   /** The scene's weather: what is on, what can be turned on (F-086). */
   weather: WeatherNow | null;
   /** This player's own station card, when the GM has seated them (F-061). */
@@ -125,6 +127,7 @@ export const EMPTY: Snapshot = {
   rawNotes: [],
   levelCall: null,
   questions: [],
+  hotProblem: null,
   weather: null,
   roleCard: null,
   roleShip: null,
@@ -411,6 +414,12 @@ export function connect(
           break;
         case 'questions':
           update({ questions: m.questions });
+          break;
+        case 'hot':
+          update({ hotProblem: m.problem });
+          // A new build is in: the page reloads itself. The character is in the address
+          // and the device's memory, and the state comes from the server again.
+          if (m.reload) setTimeout(() => location.reload(), 300);
           break;
         case 'scene-notes':
           update({ sceneNotes: m.notes });

@@ -172,7 +172,8 @@ export type FromServer =
   | RestedMessage
   | RawNotesMessage
   | LevelCallMessage
-  | QuestionsMessage;
+  | QuestionsMessage
+  | HotMessage;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Events (ADR 0002). The event log is the single source of truth. Lines are only appended.
@@ -4108,4 +4109,14 @@ export function deploymentRankMissing(plan: DeploymentRankPlan, choice: Deployme
   pick('прийоми', plan.techniques.count, plan.techniques.options, choice.techniques);
   pick('авантюри', plan.ventures.count, plan.ventures.options.map((v) => v.name), choice.ventures);
   return out;
+}
+
+/**
+ * Server → screens, in the hot-update mode (F-141): reload the page — a new build is in;
+ * and, for the GM only, what broke in the last update. The game goes on either way.
+ */
+export interface HotMessage {
+  type: 'hot';
+  reload: boolean;
+  problem: string | null;
 }

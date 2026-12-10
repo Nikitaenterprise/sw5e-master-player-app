@@ -100,6 +100,9 @@ export function App(): JSX.Element {
       {snapshot.demo && <DemoBanner />}
 
       {snapshot.refusal !== null && <p className="refusal">{snapshot.refusal}</p>}
+      {gm && snapshot.hotProblem !== null && (
+        <p className="refusal hot-problem">Оновлення не вдалось — гра йде на попередній збірці. {snapshot.hotProblem}</p>
+      )}
 
       {gm && (editingGlossary || editingItems) && (
         <nav className="views">
