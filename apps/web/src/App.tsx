@@ -26,6 +26,7 @@ import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
 import { CompanionLevelPage, LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
+import { RankPage, ShipLevelLinks, TierPage } from './ShipLevels.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
@@ -67,7 +68,9 @@ export function App(): JSX.Element {
   const editingGlossary = view === 'glossary' || editingItems;
   // Raising a level (F-136): one more GM page, for one character.
   const levelingUp = view === 'level' ? new URLSearchParams(location.search).get('who') : null;
-  const header = levelingUp !== null ? 'Підняти рівень' : editingItems ? 'Хомбрю-предмети' : editingGlossary ? 'Глосарій' : gm ? 'Екран майстра' : name(character);
+  // The ship's tier and a crew member's rank (F-140): two more GM pages.
+  const raising = view === 'tier' || view === 'rank' ? new URLSearchParams(location.search).get('who') : null;
+  const header = raising !== null ? (view === 'tier' ? 'Підняти тір' : 'Підняти ранг') : levelingUp !== null ? 'Підняти рівень' : editingItems ? 'Хомбрю-предмети' : editingGlossary ? 'Глосарій' : gm ? 'Екран майстра' : name(character);
   const [mode, setMode] = useState<TermMode>(readMode);
   const term: Term = (kind, english) => showTerm(snapshot.glossary, mode, kind, english);
   // The book's conditions, for the GM's picker (F-056). Exhaustion has its own levels.
@@ -115,7 +118,11 @@ export function App(): JSX.Element {
         </nav>
       )}
 
-      {levelingUp !== null && new URLSearchParams(location.search).get('companion') === '1' ? (
+      {raising !== null && view === 'tier' ? (
+        <TierPage who={raising} tier={snapshot.ships[raising]?.summary.tier} write={(choice) => controls.current?.writeChoice(raising, choice)} />
+      ) : raising !== null ? (
+        <RankPage who={raising} name={name(raising)} write={(choice) => controls.current?.writeChoice(raising, choice)} />
+      ) : levelingUp !== null && new URLSearchParams(location.search).get('companion') === '1' ? (
         <CompanionLevelPage
           who={levelingUp}
           write={(choice) => controls.current?.writeChoice(levelingUp, choice)}
@@ -478,6 +485,7 @@ export function GmScreen({
                   exhaustionLevels={snapshot.exhaustionLevels}
                   systemDamageLevels={snapshot.systemDamageLevels}
                 />
+                <ShipLevelLinks slug={slug} summary={ship.summary} name={name} />
                 </div>
               ))}
               <nav className="views">

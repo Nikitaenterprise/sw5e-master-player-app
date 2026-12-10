@@ -1484,3 +1484,7 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .phone-question p { margin: .3rem 0; }
 .choice-ask { font-size: .72rem; padding: .15rem .5rem; }
 .level-companion { padding: .5rem .7rem; border-left: 2px solid var(--gold); background: var(--tile); }
+
+/* The ship's tier and the crew's ranks (F-140). */
+.ship-levels { margin: .8rem 0; }
+.ship-levels h3 { margin: 0 0 .4rem; }

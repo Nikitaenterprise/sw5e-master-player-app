@@ -186,7 +186,7 @@ describe('F-072 · таймер погоди', () => {
 
   it('живий сервер: кидок майстра міняє числа партії, гравець кидати не може', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f072-live-'));
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: events });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events });
     const port = server.port;
     const open = async (hello: object, wait: FromServer['type']) => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}`);
@@ -223,7 +223,7 @@ describe('F-072 · таймер погоди', () => {
 
   it('живий сервер: черга стає сама, коли починається той раунд', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f072-round-'));
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: events });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events });
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const got: FromServer[] = [];
     socket.on('message', (b) => got.push(JSON.parse(b.toString('utf8')) as FromServer));

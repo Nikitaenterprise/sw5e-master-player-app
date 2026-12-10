@@ -141,7 +141,7 @@ describe('F-130 лист компаньйона (дроїда) на A4', () => {
 
   it('сервер віддає і дроїда, і його стан на момент друку', async () => {
     const eventsDir = mkdtempSync(join(tmpdir(), 'holotable-f130-'));
-    server = await start(0, { eventsDir, charactersDir: CHARACTERS, repoDir: eventsDir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir, charactersDir: CHARACTERS, repoDir: eventsDir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const data = (await (await fetch(`http://127.0.0.1:${server.port}/sheets.json`)).json()) as PrintData;
     expect(data.companions?.['nigra-4-droid']?.name).toBe('BOBR-1488');
     expect(data.companionStates?.['nigra-4-droid'], 'стан дроїда — окремо від партії').toBeDefined();

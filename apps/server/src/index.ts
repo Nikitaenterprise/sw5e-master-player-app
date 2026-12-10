@@ -122,6 +122,9 @@ import { choiceChanges, companionLevelChanges, companionPlanFor, levelUpChanges,
 import { LevelCall } from './levelCall.js';
 import type { RawCompanion } from '../../../packages/engine/src/index.js';
 import { Questions } from './questions.js';
+import { rankChanges, rankPlan, tierChanges, tierPlan } from './shipLevels.js';
+import type { RawShip } from '../../../packages/schema/src/rawShip.js';
+import type { RawDeploymentSheet } from '../../../packages/schema/src/rawDeployment.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
@@ -215,7 +218,11 @@ export function demoOptions(root: string): Options {
   if (!existsSync(source)) return { demo: true, eventsDir };
   const characters = join(dirname(eventsDir), 'characters');
   cpSync(source, characters, { recursive: true });
-  return { demo: true, eventsDir, charactersDir: join(characters, 'source-exports') };
+  // The ship's tier is written into its sheet since F-140: the demo gets its own ship too.
+  const shipsSource = join(root, 'state', 'ships');
+  const ships = join(dirname(eventsDir), 'ships');
+  if (existsSync(shipsSource)) cpSync(shipsSource, ships, { recursive: true });
+  return { demo: true, eventsDir, charactersDir: join(characters, 'source-exports'), ...(existsSync(shipsSource) ? { shipsDir: ships } : {}) };
 }
 
 /** Said to the GM when the demo's session is closed: nothing went to git, on purpose. */
@@ -238,7 +245,15 @@ export async function start(
   // Choices written into the characters' files (F-135). Before anything reads a file: a
   // write the log holds but a power cut kept out of the file goes in now.
   const rawLines = log.readAll().raws;
-  for (const said of [...reconcileRaw(charactersDir, rawLines), ...reconcileRaw(companionsDir, rawLines)]) console.log(`  ${said}`);
+  // Ships and deployment sheets too (F-140); each folder replays only its own lines.
+  const shipsDir = options.shipsDir ?? join(options.stateDir ?? join(ROOT, 'state'), 'ships');
+  const deploymentsDir = join(dirname(charactersDir), 'deployments');
+  for (const said of [
+    ...reconcileRaw(charactersDir, rawLines, 'character'),
+    ...reconcileRaw(companionsDir, rawLines, 'companion'),
+    ...reconcileRaw(shipsDir, rawLines, 'ship'),
+    ...reconcileRaw(deploymentsDir, rawLines, 'deployment'),
+  ]) console.log(`  ${said}`);
   // A level called at the table (F-137), picked up from the log after a restart.
   const levelCall = new LevelCall(log, log.readAll().levels);
   // Questions sent to one phone about a past level's choice (F-138).
@@ -316,7 +331,7 @@ export async function start(
     // The raw sheet the homebrew items are matched against is the file's, so it is read again.
     raws[slug] = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
     matchHomebrew();
-    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
+    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, rawName) });
     broadcastLevelCall();
     broadcastQuestions();
     refreshCompanions();
@@ -325,6 +340,39 @@ export async function start(
    * A companion's numbers follow its owner's level and its own file (F-139): worked out
    * again, in the same object every screen holds, and sent to everyone.
    */
+  /** Whose file a written line is about, as the feed names it: a droid or a ship by name. */
+  const rawName = (slug: string): string | undefined => companions[slug]?.name ?? loadedShips.summaries[slug]?.name;
+  const sendRawNotes = (): void => {
+    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, rawName) });
+  };
+  /** A ship's sheet changed (F-140): read again into the same objects, and sent out. */
+  const reloadShips = (): void => {
+    const fresh = loadShips(shipsDir, compendium);
+    for (const slug of Object.keys(loadedShips.summaries)) if (fresh.summaries[slug] === undefined) delete loadedShips.summaries[slug];
+    Object.assign(loadedShips.summaries, fresh.summaries);
+    loadedShips.problems.splice(0, loadedShips.problems.length, ...fresh.problems);
+    broadcastAll(shipsMessage());
+    broadcastRoleCards();
+  };
+  /** A deployment sheet changed (F-140): the ranks on the cards and on paper follow. */
+  const reloadDeployments = (): void => {
+    const fresh = loadDeployments(deploymentsDir, Object.keys(sheets));
+    for (const slug of Object.keys(loadedDeployments.byCharacter)) if (fresh.byCharacter[slug] === undefined) delete loadedDeployments.byCharacter[slug];
+    Object.assign(loadedDeployments.byCharacter, fresh.byCharacter);
+    loadedDeployments.problems.splice(0, loadedDeployments.problems.length, ...fresh.problems);
+    broadcastRoleCards();
+  };
+  /** After any write (F-135…F-140): what depends on that file is worked out again. */
+  const fileWritten = (line: RawEvent): void => {
+    const kind = line.file ?? 'character';
+    if (kind === 'character') characterFileChanged(line.character);
+    else {
+      if (kind === 'companion') refreshCompanions();
+      if (kind === 'ship') reloadShips();
+      if (kind === 'deployment') reloadDeployments();
+      sendRawNotes();
+    }
+  };
   const refreshCompanions = (): void => {
     const fresh = computeCompanions(sheets, companionsDir);
     for (const slug of Object.keys(companions)) if (fresh[slug] === undefined) delete companions[slug];
@@ -368,14 +416,14 @@ export async function start(
   // The editor's list of terms: computed once, like the sheets (F-033).
   const compendium = loadCompendium({ root: ROOT });
   // Ships (F-060): numbers from the engine, state from the log — visible to every screen.
-  const loadedShips = loadShips(options.shipsDir ?? join(stateDir, 'ships'), compendium);
+  const loadedShips = loadShips(shipsDir, compendium);
   for (const problem of loadedShips.problems) console.log(`  Увага: ${problem}`);
   const ships = new ShipStates(log, loadedShips.baseline);
   // What each level of system damage does — the ship's exhaustion table (F-063).
   const systemDamageLevels = systemDamageTable(compendium);
   // Crew deployment sheets (F-076, read here for F-031): who is at which station, with
   // what they took there. The owner's files; a broken one is named, not fatal.
-  const loadedDeployments = loadDeployments(join(dirname(charactersDir), 'deployments'), Object.keys(sheets));
+  const loadedDeployments = loadDeployments(deploymentsDir, Object.keys(sheets));
   for (const problem of loadedDeployments.problems) console.log(`  Увага: ${problem}`);
   // Who sits at which station (F-061): the sheet says where they started, the log says
   // where the GM has moved them since. Every screen reads the stations from here, so a
@@ -588,6 +636,35 @@ export async function start(
     // The test-session scenario for the demo page (F-087). Outside the demo there is none.
     // What a level-up asks for (F-136): the engine's plan for one character's class. Book
     // data and the character's own choices, read-only; the write goes over the socket.
+    // The ship's next tier and a crew member's next rank (F-140): plans, read-only.
+    if (url.pathname === '/api/ship-tier' || url.pathname === '/api/deployment-rank') {
+      const who = url.searchParams.get('who') ?? '';
+      const answer = (code: number, body: unknown): void => {
+        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
+        response.end(JSON.stringify(body));
+      };
+      const ship = url.pathname === '/api/ship-tier';
+      if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(who) || (ship ? loadedShips.summaries[who] === undefined : sheets[who] === undefined)) {
+        answer(404, { error: ship ? 'такого корабля немає' : 'такого персонажа немає' });
+        return;
+      }
+      let raw: unknown;
+      try {
+        raw = JSON.parse(readFileSync(join(ship ? shipsDir : deploymentsDir, `${who}.json`), 'utf8'));
+      } catch {
+        answer(404, { error: ship ? 'листа корабля немає' : 'листа посад немає' });
+        return;
+      }
+      if (ship) {
+        const plan = tierPlan(raw as RawShip, compendium);
+        answer(plan === null ? 404 : 200, plan === null ? { error: 'вищого тіра в книзі немає' } : { plan, name: (raw as RawShip).name });
+      } else {
+        const sheet = raw as RawDeploymentSheet;
+        const plans = sheet.deployments.flatMap((d) => rankPlan(sheet, d.name, compendium) ?? []);
+        answer(200, { plans, name: sheets[who]?.name ?? who });
+      }
+      return;
+    }
     // A companion's next level (F-139): the plan for the GM's screen, read-only.
     if (url.pathname === '/api/companion-level') {
       const who = url.searchParams.get('who') ?? '';
@@ -769,7 +846,7 @@ export async function start(
         send(socket, { type: 'npcs', npcs: npcs.view(hello.role === 'gm' ? 'gm' : 'player') });
         send(socket, { type: 'weather', weather: weatherFor(hello.role) });
         if (hello.role === 'gm') send(socket, { type: 'scene-notes', notes: sceneNotes() });
-        if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
+        if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines, rawName) });
         send(socket, levelCallFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, questionsFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, { type: 'sheets', sheets });
@@ -1645,14 +1722,37 @@ export async function start(
             const planned = companionLevelChanges(rawCompanion, owner.details.level, owner.name, compendium, asked.choice);
             const done = 'refused' in planned
               ? planned
-              : writeRaw(companionsDir, log, asked.character, planned.changes, planned.text, authorOf());
+              : writeRaw(companionsDir, log, asked.character, planned.changes, planned.text, authorOf(), undefined, 'companion');
             if ('refused' in done) {
               send(socket, { type: 'refused', reason: done.refused });
               return;
             }
             rawLines.push(done);
-            refreshCompanions();
-            for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
+            fileWritten(done);
+            return;
+          }
+          if (asked.choice.kind === 'ship-tier' || asked.choice.kind === 'deployment-rank') {
+            const kind = asked.choice.kind === 'ship-tier' ? 'ship' as const : 'deployment' as const;
+            const folder = kind === 'ship' ? shipsDir : deploymentsDir;
+            let rawFile: unknown;
+            try {
+              rawFile = JSON.parse(readFileSync(join(folder, `${asked.character}.json`), 'utf8'));
+            } catch {
+              send(socket, { type: 'refused', reason: kind === 'ship' ? 'листа такого корабля немає' : 'листа посад цього персонажа немає' });
+              return;
+            }
+            const planned = asked.choice.kind === 'ship-tier'
+              ? tierChanges(rawFile as RawShip, compendium, asked.choice)
+              : rankChanges(rawFile as RawDeploymentSheet, compendium, asked.choice);
+            const done = 'refused' in planned
+              ? planned
+              : writeRaw(folder, log, asked.character, planned.changes, planned.text, authorOf(), undefined, kind);
+            if ('refused' in done) {
+              send(socket, { type: 'refused', reason: done.refused });
+              return;
+            }
+            rawLines.push(done);
+            fileWritten(done);
             return;
           }
           if (sheets[asked.character] === undefined) {
@@ -1678,22 +1778,17 @@ export async function start(
             send(socket, { type: 'refused', reason: asked });
             return;
           }
-          // A companion's line lives in the companions' folder (F-139).
+          // Each line says which folder its file is in (F-139, F-140).
           const line = rawLines.find((r) => r.id === asked.event);
-          const ofCompanion = line !== undefined && companions[line.character] !== undefined;
-          written = undoRaw(ofCompanion ? companionsDir : charactersDir, log, rawLines, asked.event, authorOf());
+          const folder = { character: charactersDir, companion: companionsDir, ship: shipsDir, deployment: deploymentsDir }[line?.file ?? 'character'];
+          written = undoRaw(folder, log, rawLines, asked.event, authorOf());
         }
         if ('refused' in written) {
           send(socket, { type: 'refused', reason: written.refused });
           return;
         }
         rawLines.push(written);
-        if (companions[written.character] !== undefined) {
-          refreshCompanions();
-          for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
-        } else {
-          characterFileChanged(written.character);
-        }
+        fileWritten(written);
         return;
       }
 

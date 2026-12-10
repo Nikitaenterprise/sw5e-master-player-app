@@ -112,7 +112,7 @@ describe('F-139 рівень компаньйона (дроїда)', () => {
 
   it('сервер: майстер підтверджує — дроїд 2 рівня на всіх екранах, відкат повертає, світло зникло — файл дописано', async () => {
     const { exports, companions, events, dir } = copy();
-    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state') };
+    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') };
     server = await start(0, options);
     const port = server.port;
     const api = await (await fetch(`http://127.0.0.1:${port}/api/companion-level?who=nigra-4-droid`)).json() as { plan: CompanionLevelPlan; name: string };

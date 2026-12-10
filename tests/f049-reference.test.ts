@@ -106,7 +106,7 @@ describe('F-049 · довідник', () => {
 
   it('по HTTP: пошук і сторінка, незнайоме — 404 з поясненням, і за стіл ніхто не сів', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'holotable-f049-'));
-    server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const base = `http://127.0.0.1:${server.port}`;
     const hits = (await (await fetch(`${base}/api/search?q=${encodeURIComponent('Витонченість')}`)).json()) as RefHit[];
     expect(hits[0]?.key).toBe('finesse');

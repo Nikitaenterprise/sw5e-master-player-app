@@ -140,7 +140,7 @@ describe('F-032 · шість карток станцій', () => {
   it('живий сервер віддає картки й дії разом із листом корабля', async () => {
     const server = await start(0, {
       charactersDir: join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'),
-      stateDir: join(root, 'state'),
+      stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'),
       eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f032-log-')),
     });
     try {

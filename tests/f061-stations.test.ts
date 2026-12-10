@@ -127,7 +127,7 @@ describe('F-061 · хто на якій станції', () => {
 
   it('живий сервер: майстер садить — картка приїжджає на той телефон, і лише на той', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f061-events-'));
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: events });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events });
     const master = await screen(server.port, { type: 'hello', role: 'gm' }, 'ships');
     const alister = await screen(server.port, { type: 'hello', role: 'player', character: 'alister' }, 'role-card');
     const sandra = await screen(server.port, { type: 'hello', role: 'player', character: 'sandra-vong' }, 'role-card');
@@ -172,7 +172,7 @@ describe('F-061 · хто на якій станції', () => {
   it('картки для паперу теж беруть станції з журналу, а не з листа корабля', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f061-print-'));
     writeFileSync(join(events, 'session-01.jsonl'), '', 'utf8');
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: events });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events });
     const master = await screen(server.port, { type: 'hello', role: 'gm' }, 'ships');
     master.send({ type: 'crew-set', ship: 'mandrivna-zorya', deployment: 'Technician', character: 'sandra-vong' });
     await until(() => (master.last('ships')?.ships['mandrivna-zorya']?.summary.crew ?? [])

@@ -19,7 +19,7 @@ import { MyStation } from '../apps/web/src/RoleCards.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const ship = loadShips(join(root, 'state', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
+const ship = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const noop = (): undefined => undefined;
 const crew = ship.crew.map((c) => c.character);

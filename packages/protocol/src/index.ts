@@ -3635,7 +3635,15 @@ export interface RawEvent {
   fileAfter: string;
   /** Id of the line this one takes back. */
   undoes?: string;
+  /**
+   * Which folder the file is in (F-140): a deployment sheet and a character share a slug.
+   * Absent — a character's sheet, as every line before F-140 was.
+   */
+  file?: RawFileKind;
 }
+
+/** The folders the app writes choices into (F-135, F-139, F-140). */
+export type RawFileKind = 'character' | 'companion' | 'ship' | 'deployment';
 
 export function isRawEvent(line: LogLine): line is RawEvent {
   return line.type === 'character.raw';
@@ -3650,7 +3658,46 @@ export type RawChoice =
   /** A feat's "+1 of your choice" (F-138), kept in our own namespace of the sheet. */
   | { kind: 'feat-ability'; feat: string; ability: string }
   /** A companion's next level (F-139). */
-  | CompanionLevelChoice;
+  | CompanionLevelChoice
+  /** The ship one tier up (F-140); `character` names the ship's slug. */
+  | ShipTierChoice
+  /** One rank more at a deployment (F-140); `character` names the crew member. */
+  | DeploymentRankChoice;
+
+/** The ship one tier up: the book's ability score increase comes with every tier. */
+export interface ShipTierChoice {
+  kind: 'ship-tier';
+  improvement?: { abilities: Record<string, number> };
+}
+
+/** One rank more at a deployment, with the techniques and ventures it grants. */
+export interface DeploymentRankChoice {
+  kind: 'deployment-rank';
+  deployment: string;
+  techniques: string[];
+  ventures: string[];
+}
+
+/** What the next tier gives, by the book, and the numbers it moves — the engine's (F-140). */
+export interface ShipTierPlan {
+  tier: number;
+  features: string[];
+  improvement: boolean;
+  abilityScores: Record<string, number>;
+  /** Numbers that change: hull, shields, AC, dice, slots — the engine before and after. */
+  changes: { label: string; from: string; to: string }[];
+  unsupported: string[];
+}
+
+/** What the next rank at a deployment asks for (F-140). */
+export interface DeploymentRankPlan {
+  deployment: string;
+  rank: number;
+  /** The rank's own features, by name. */
+  features: string[];
+  techniques: { count: number; options: string[] };
+  ventures: { count: number; options: { name: string; prerequisite?: string }[] };
+}
 
 /** A companion's next level (F-139): written into its own file, our format. */
 export interface CompanionLevelChoice {
@@ -3780,6 +3827,27 @@ export function parseRawChoice(data: unknown): RawChoiceMessage | string {
       out.improvement = { abilities };
     }
     return { type: 'raw-choice', character: o['character'], choice: out };
+  }
+  if (choice['kind'] === 'ship-tier') {
+    const imp = choice['improvement'] as Record<string, unknown> | undefined;
+    if (imp === undefined) return { type: 'raw-choice', character: o['character'], choice: { kind: 'ship-tier' } };
+    const raw = typeof imp === 'object' && imp !== null ? imp['abilities'] : undefined;
+    if (typeof raw !== 'object' || raw === null) return 'приріст не прочитати';
+    const abilities: Record<string, number> = {};
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (!ABILITY_KEYS.includes(k) || typeof v !== 'number' || !Number.isInteger(v)) return 'приріст не прочитати';
+      abilities[k] = v;
+    }
+    return { type: 'raw-choice', character: o['character'], choice: { kind: 'ship-tier', improvement: { abilities } } };
+  }
+  if (choice['kind'] === 'deployment-rank') {
+    const names = (v: unknown): string[] | null =>
+      Array.isArray(v) && v.length <= 5 && v.every((n) => typeof n === 'string' && n !== '' && n.length <= 80) ? v as string[] : null;
+    const techniques = names(choice['techniques']);
+    const ventures = names(choice['ventures']);
+    if (typeof choice['deployment'] !== 'string' || choice['deployment'] === '' || choice['deployment'].length > 40) return 'не названо посаду';
+    if (techniques === null || ventures === null) return 'прийоми чи авантюри не прочитати';
+    return { type: 'raw-choice', character: o['character'], choice: { kind: 'deployment-rank', deployment: choice['deployment'], techniques, ventures } };
   }
   if (choice['kind'] === 'feat-ability') {
     if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
@@ -4011,5 +4079,33 @@ export function companionLevelMissing(plan: CompanionLevelPlan, choice: Companio
   } else if (choice.improvement !== undefined) out.push('цей рівень приросту не дає');
   if (plan.companionClass && (choice.companionClass ?? '').trim() === '') out.push('клас компаньйона: впиши назву з книги');
   if (plan.trait && (choice.trait ?? '').trim() === '') out.push('нова риса: впиши назву з книги');
+  return out;
+}
+
+/** What a tier-up still lacks (F-140) — the button and the server say the same. */
+export function shipTierMissing(plan: ShipTierPlan, choice: ShipTierChoice): string[] {
+  const out: string[] = plan.unsupported.map((u) => `${u}: застосунок ще не вміє — впиши в лист корабля руками`);
+  if (plan.improvement) {
+    const entries = Object.entries(choice.improvement?.abilities ?? {}).filter(([, v]) => v !== 0);
+    const sum = entries.reduce((total, [, v]) => total + v, 0);
+    if (sum !== 2 || entries.some(([k, v]) => !ABILITY_KEYS.includes(k) || v < 1 || v > 2)) {
+      out.push('приріст: рівно +2 разом — дві характеристики корабля по +1 або одна +2');
+    }
+    for (const [k, v] of entries) if ((plan.abilityScores[k] ?? 0) + v > 20) out.push(`${k}: не більше 20`);
+  } else if (choice.improvement !== undefined) out.push('цей тір приросту не дає');
+  return out;
+}
+
+/** What a rank-up still lacks (F-140). */
+export function deploymentRankMissing(plan: DeploymentRankPlan, choice: DeploymentRankChoice): string[] {
+  const out: string[] = [];
+  const pick = (what: string, need: number, options: string[], got: string[]): void => {
+    if (new Set(got).size !== got.length) out.push(`${what}: одне й те саме двічі`);
+    const unknown = got.filter((n) => !options.includes(n));
+    if (unknown.length > 0) out.push(`${what}: «${unknown.join('», «')}» — не з доступних`);
+    if (got.length !== need) out.push(`${what}: вибери ${need}, вибрано ${got.length}`);
+  };
+  pick('прийоми', plan.techniques.count, plan.techniques.options, choice.techniques);
+  pick('авантюри', plan.ventures.count, plan.ventures.options.map((v) => v.name), choice.ventures);
   return out;
 }

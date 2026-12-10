@@ -77,7 +77,7 @@ describe('F-137 підняття рівня за столом', () => {
 
   it('за столом: оголосив двом → телефони вибирають → підтвердив вибраного → решта думає → перезапуск → підтвердив усіх', async () => {
     const { exports, events, dir } = copy();
-    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state') };
+    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') };
     server = await start(0, options);
     let gm = await connect(server.port, 'gm');
     const alister = await connect(server.port, 'player', 'alister');
@@ -133,7 +133,7 @@ describe('F-137 підняття рівня за столом', () => {
 
   it('майстер скасовує — у листи нічого не пишеться', async () => {
     const { exports, events, dir } = copy();
-    server = await start(0, { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const gm = await connect(server.port, 'gm');
     const alister = await connect(server.port, 'player', 'alister');
     gm.send({ type: 'level-call', characters: ['alister'] });

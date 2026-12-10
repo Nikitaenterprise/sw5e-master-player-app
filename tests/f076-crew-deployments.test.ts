@@ -22,7 +22,7 @@ const deploymentsDir = join(import.meta.dirname, 'fixtures', 'characters', 'depl
 const sheets = readdirSync(deploymentsDir)
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(deploymentsDir, f), 'utf8')) as RawDeploymentSheet);
-const ship = JSON.parse(readFileSync(join(root, 'state', 'ships', 'mandrivna-zorya.json'), 'utf8')) as RawShip;
+const ship = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'ships', 'mandrivna-zorya.json'), 'utf8')) as RawShip;
 
 const characterClasses = (slug: string): { name: string; levels: number }[] => {
   const file = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports', `${slug}.json`);

@@ -38,7 +38,7 @@ import { ShipPanel, ShipStrip } from '../apps/web/src/Ship.js';
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
-const ship = loadShips(join(root, 'state', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
+const ship = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
 const levels = systemDamageTable(compendium);
 const exhaustion = exhaustionTable(compendium);
 /** Shields down, 8 hull left: the ship one hit from 0. */
@@ -137,7 +137,7 @@ describe('F-063 · космічний бій', () => {
   it('живий стіл: майстер веде бій, механік перекидає живлення зі свого телефона, решта гравцям — ні', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'holotable-f063-'));
     mkdirSync(join(dir, 'ships'));
-    copyFileSync(join(root, 'state', 'ships', 'mandrivna-zorya.json'), join(dir, 'ships', 'mandrivna-zorya.json'));
+    copyFileSync(join(import.meta.dirname, 'fixtures', 'ships', 'mandrivna-zorya.json'), join(dir, 'ships', 'mandrivna-zorya.json'));
     server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: dir, sessionNumber: 1 });
     const open = async (hello: object) => {
       const socket = new WebSocket(`ws://127.0.0.1:${server?.port}`);
@@ -191,7 +191,7 @@ describe('F-063 · космічний бій', () => {
   it('F-009: двоє з екіпажу й майстер міняють живлення одночасно — перекидають, витрачають; жодна зміна не губиться, і переживає перезапуск', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'holotable-f063-race-'));
     mkdirSync(join(dir, 'ships'));
-    copyFileSync(join(root, 'state', 'ships', 'mandrivna-zorya.json'), join(dir, 'ships', 'mandrivna-zorya.json'));
+    copyFileSync(join(import.meta.dirname, 'fixtures', 'ships', 'mandrivna-zorya.json'), join(dir, 'ships', 'mandrivna-zorya.json'));
     const options = { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: dir, sessionNumber: 1 };
     server = await start(0, options);
     const open = async (hello: object) => {

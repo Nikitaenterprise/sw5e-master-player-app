@@ -22,7 +22,7 @@ import { ShipSheet } from '../apps/web/src/ShipSheet.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const zorya = loadShips(join(root, 'state', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
+const zorya = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
 const deployments = loadDeployments(join(import.meta.dirname, 'fixtures', 'characters', 'deployments'));
 const sheets = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const { terms } = loadGlossary(join(root, 'state'));

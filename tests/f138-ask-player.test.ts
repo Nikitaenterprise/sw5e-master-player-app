@@ -71,7 +71,7 @@ describe('F-138 пробіли минулих рівнів: «запитати �
 
   it('за столом: майстер питає Нигру → питання лише на її телефоні → вибрала → пробіл зник, Мудрість виросла', async () => {
     const { exports, events, dir } = copy();
-    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state') };
+    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') };
     server = await start(0, options);
     const { default: WebSocket } = await import('ws');
     const open = async (role: 'gm' | 'player', character?: string): Promise<{ got: FromServer[]; send: (m: unknown) => void; close: () => void; questions: () => Question[] }> => {

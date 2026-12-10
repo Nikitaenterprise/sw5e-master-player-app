@@ -27,7 +27,7 @@ let server: Server | null = null;
 let data: PrintData | null = null;
 const serverData = async (): Promise<PrintData> => {
   if (data !== null) return data;
-  server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: events() });
+  server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events() });
   data = await (await fetch(`http://127.0.0.1:${server.port}/sheets.json`)).json() as PrintData;
   return data;
 };
@@ -110,7 +110,7 @@ describe('F-062 · друк листа корабля й карток', () => {
   }, 30_000);
 
   it('на картках — та посадка, що зараз за столом, а не та, що в листі корабля', async () => {
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: events() });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events() });
     const port = server.port;
     const { default: WebSocket } = await import('ws');
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);

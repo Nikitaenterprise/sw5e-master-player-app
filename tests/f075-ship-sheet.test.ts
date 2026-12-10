@@ -17,7 +17,7 @@ import { checkRawShip, SHIP_ABILITIES, type RawShip } from '../packages/schema/s
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const ship = JSON.parse(readFileSync(join(root, 'state', 'ships', 'mandrivna-zorya.json'), 'utf8')) as RawShip;
+const ship = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'ships', 'mandrivna-zorya.json'), 'utf8')) as RawShip;
 
 /**
  * A cell of a markdown table in the rules: the table that follows `heading`, the row
@@ -205,7 +205,7 @@ describe('F-075 · лист корабля: формат, дані, звірка
   });
 
   it('у листі немає жодного числа, яке мусить рахуватись', () => {
-    const text = readFileSync(join(root, 'state', 'ships', 'mandrivna-zorya.json'), 'utf8');
+    const text = readFileSync(join(import.meta.dirname, 'fixtures', 'ships', 'mandrivna-zorya.json'), 'utf8');
     const data = JSON.parse(text) as Record<string, unknown>;
     for (const forbidden of ['armorClass', 'hullPoints', 'maxHullPoints', 'shieldPoints', 'minimumCrew', 'cargoCapacity', 'speed', 'savingThrows']) {
       expect(Object.keys(data), `«${forbidden}» не місце в листі`).not.toContain(forbidden);

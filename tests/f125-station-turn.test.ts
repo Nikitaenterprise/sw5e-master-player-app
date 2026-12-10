@@ -24,7 +24,7 @@ import { StationTurn, stationAction } from '../apps/web/src/Ship.js';
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
 const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
-const ship = loadShips(join(root, 'state', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
+const ship = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
 const actions = shipActionCards(compendium);
 const gm: Author = { kind: 'gm', id: 'gm' };
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

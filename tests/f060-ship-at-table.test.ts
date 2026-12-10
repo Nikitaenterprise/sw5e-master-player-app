@@ -26,10 +26,10 @@ import { ShipPanel, ShipStrip } from '../apps/web/src/Ship.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
-const SHIP_FILE = join(root, 'state', 'ships', 'mandrivna-zorya.json');
+const SHIP_FILE = join(import.meta.dirname, 'fixtures', 'ships', 'mandrivna-zorya.json');
 const compendium = loadCompendium({ root });
 const raw = JSON.parse(readFileSync(SHIP_FILE, 'utf8')) as RawShip;
-const summary = loadShips(join(root, 'state', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
+const summary = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
 
 let server: Server | null = null;
 const cleanup: Array<() => void> = [];

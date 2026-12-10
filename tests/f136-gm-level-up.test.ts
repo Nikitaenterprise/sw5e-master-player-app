@@ -140,7 +140,7 @@ describe('F-136 майстер піднімає рівень сам', () => {
 
   it('сервер: майстер підтверджує — 5 рівень на всіх екранах; неповний вибір — відмова словами', async () => {
     const { exports, events, dir } = copy();
-    server = await start(0, { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const port = server.port;
     const api = await (await fetch(`http://127.0.0.1:${port}/api/level?who=alister&class=0`)).json() as { plan: LevelUpPlan; unspent: number };
     expect(api.plan.powers?.count).toBe(2);

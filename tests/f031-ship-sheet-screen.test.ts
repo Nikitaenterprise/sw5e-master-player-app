@@ -39,7 +39,7 @@ const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const DEPLOYMENTS = join(import.meta.dirname, 'fixtures', 'characters', 'deployments');
 const compendium = loadCompendium({ root });
-const ships = loadShips(join(root, 'state', 'ships'), compendium);
+const ships = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium);
 const zorya = ships.summaries['mandrivna-zorya'] as ShipSummary;
 const deployments = loadDeployments(DEPLOYMENTS);
 /** The gunner's own sheet, for the proficiency bonus the attack number needs. */
@@ -182,7 +182,7 @@ describe('F-031 · лист корабля на екрані', () => {
   });
 
   it('сторінка справді віддає аркушу те, що приїхало від сервера', async () => {
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f031-log-')) });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f031-log-')) });
     const data = await (await fetch(`http://127.0.0.1:${server.port}/sheets.json`)).json() as PrintData;
     // The wiring the review found untested: the page builds its props with this function.
     expect(Array.isArray(data.shipProblems), 'сервер каже про проблеми файлів масивом, а не мовчанням').toBe(true);
@@ -287,7 +287,7 @@ describe('F-031 · лист корабля на екрані', () => {
   });
 
   it('живий сервер віддає корабель і листи посад одним запитом, як для паперу', async () => {
-    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f031-log-')) });
+    server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f031-log-')) });
     const data = await (await fetch(`http://127.0.0.1:${server.port}/sheets.json`)).json() as PrintData;
     expect(Object.keys(data.ships ?? {}), 'кораблі в тому самому запиті').toContain('mandrivna-zorya');
     expect(data.ships?.['mandrivna-zorya']?.summary.name).toBe('Мандрівна Зоря');

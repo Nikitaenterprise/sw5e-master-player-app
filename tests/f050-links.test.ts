@@ -101,7 +101,7 @@ describe('F-050 · гіперпосилання в довідник', () => {
 
   it('по HTTP: термін → сторінка, незнайоме → 404', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'holotable-f050-'));
-    server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const base = `http://127.0.0.1:${server.port}`;
     const hit = (await (await fetch(`${base}/api/term?kind=condition&name=Prone`)).json()) as RefHit;
     expect(hit).toMatchObject({ type: 'rule', key: 'phb-appendix-a-conditions', anchor: 'prone', uk: 'Збитий з ніг' });

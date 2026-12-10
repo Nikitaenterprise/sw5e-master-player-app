@@ -121,7 +121,7 @@ describe('F-030 · лист персонажа на A4', () => {
 
   it('сторінка друку бере дані по HTTP і не сідає за стіл', async () => {
     const eventsDir = mkdtempSync(join(tmpdir(), 'holotable-f030-'));
-    server = await start(0, { eventsDir, charactersDir: CHARACTERS, repoDir: eventsDir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir, charactersDir: CHARACTERS, repoDir: eventsDir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const data = (await (await fetch(`http://127.0.0.1:${server.port}/sheets.json`)).json()) as PrintData;
     expect(Object.keys(data.sheets).sort()).toEqual(['alister', 'anam-melekh', 'krinzh-dor', 'nigra-4', 'sandra-vong']);
     expect(Object.keys(data.characters)).toHaveLength(5);

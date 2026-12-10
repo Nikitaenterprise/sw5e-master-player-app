@@ -148,7 +148,7 @@ describe('F-135 запис вибору в сирий файл: безпечно
 
   it('сервер: майстер вибирає — карточка перерахувалась, рядок із «відкотити», після перезапуску на місці', async () => {
     const { exports, events, dir } = copy();
-    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state') };
+    const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') };
     server = await start(0, options);
     const { default: WebSocket } = await import('ws');
     const connect = async (role: 'gm' | 'player', character?: string): Promise<{ got: FromServer[]; send: (m: unknown) => void; close: () => void }> => {

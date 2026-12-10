@@ -131,6 +131,13 @@ export function techniqueText(compendium: Compendium, deployment: string, name: 
   return { name: name.trim(), ...splitPowerDie(body) };
 }
 
+/** Every technique a station teaches, by name, in the book's order (F-140). */
+export function techniqueNames(compendium: Compendium, deployment: string): string[] {
+  const station = compendium.get('starship-deployment', deployment);
+  if (station === undefined) return [];
+  return [...techniqueList(station, TECHNIQUE_WORD[deployment as DeploymentName] ?? 'Techniques').keys()];
+}
+
 /** The text of one venture, with the prerequisite the book sets for it. */
 export function ventureText(compendium: Compendium, name: string): RoleText | null {
   const doc = compendium.get('starship-venture', name);

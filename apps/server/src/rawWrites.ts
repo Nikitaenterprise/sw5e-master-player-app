@@ -20,7 +20,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { companionLevelMissing, levelUpMissing, type Author, type CompanionLevelChoice, type CompanionLevelPlan, type LevelUpChoice, type LevelUpPlan, type RawChange, type RawChoice, type RawEvent, type RawNote } from '@holotable/protocol';
+import { companionLevelMissing, levelUpMissing, type Author, type CompanionLevelChoice, type CompanionLevelPlan, type LevelUpChoice, type LevelUpPlan, type RawChange, type RawChoice, type RawEvent, type RawFileKind, type RawNote } from '@holotable/protocol';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 import { companionLevelPlan, computeCompanion, computeSheet, levelUpPlan, listFeats, parseLevelTable, type RawCompanion } from '../../../packages/engine/src/index.js';
 import type { Compendium, SpeciesDoc } from '../../../packages/compendium/src/index.js';
@@ -98,6 +98,7 @@ export function writeRaw(
   text: string,
   author: Author,
   undoes?: string,
+  kind: RawFileKind = 'character',
 ): RawEvent | { refused: string } {
   if (!SLUG.test(slug)) return { refused: 'такого персонажа немає' };
   const file = fileOf(dir, slug);
@@ -117,6 +118,7 @@ export function writeRaw(
     fileBefore: sha(before),
     fileAfter: sha(after),
     ...(undoes === undefined ? {} : { undoes }),
+    ...(kind === 'character' ? {} : { file: kind }),
   };
   log.append(event);
   writeAtomic(file, after);
@@ -136,7 +138,7 @@ export function undoRaw(
   if (event.undoes !== undefined) return { refused: 'це вже відкат — щоб повернути, вибери ще раз' };
   if (events.some((e) => e.undoes === id)) return { refused: 'цей вибір уже відкочено' };
   const back = [...event.changes].reverse().map((c) => ({ path: c.path, from: c.to, to: c.from }));
-  return writeRaw(dir, log, event.character, back, `відкат: ${event.text}`, author, id);
+  return writeRaw(dir, log, event.character, back, `відкат: ${event.text}`, author, id, event.file ?? 'character');
 }
 
 /**
@@ -145,10 +147,11 @@ export function undoRaw(
  * replays the lines after that point. A file the chain does not know was edited by hand
  * and is not touched. Returns what it restored, in words, for the console.
  */
-export function reconcileRaw(dir: string, events: RawEvent[]): string[] {
+export function reconcileRaw(dir: string, events: RawEvent[], kind: RawFileKind = 'character'): string[] {
   const said: string[] = [];
   const bySlug = new Map<string, RawEvent[]>();
-  for (const e of events) bySlug.set(e.character, [...(bySlug.get(e.character) ?? []), e]);
+  // One folder's chains only: a deployment sheet and a character share a slug (F-140).
+  for (const e of events.filter((x) => (x.file ?? 'character') === kind)) bySlug.set(e.character, [...(bySlug.get(e.character) ?? []), e]);
   for (const [slug, chain] of bySlug) {
     const file = fileOf(dir, slug);
     if (!SLUG.test(slug) || !existsSync(file)) continue;
@@ -211,6 +214,7 @@ export function choiceChanges(
   if (choice.kind === 'level-up') return levelUpChanges(raw as unknown as RawCharacter, compendium, choice);
   if (choice.kind === 'feat-ability') return featChanges(raw as unknown as RawCharacter, compendium, choice.feat, choice.ability);
   if (choice.kind === 'companion-level') return { refused: 'рівень компаньйона пишеться в його власний лист' };
+  if (choice.kind === 'ship-tier' || choice.kind === 'deployment-rank') return { refused: 'тір і ранг пишуться в лист корабля чи посад' };
   const species = raw['species'] as { name?: string; abilityScoreImprovement?: Record<string, number>; abilityScoreImprovementSelectedOption?: number } | undefined;
   if (species?.name === undefined) return { refused: 'у листі немає виду' };
   const chosen = species.abilityScoreImprovement ?? {};

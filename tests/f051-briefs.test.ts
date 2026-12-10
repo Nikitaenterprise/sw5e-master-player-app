@@ -81,7 +81,7 @@ describe('F-051 · підказка з описом із книги', () => {
 
   it('сервер надсилає підказки при підключенні', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'holotable-f051-'));
-    server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: join(root, 'state') });
+    server = await start(0, { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const got = await new Promise<Record<string, string>>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('сервер мовчить')), 5000);
