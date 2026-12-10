@@ -9,7 +9,7 @@
 import type { JSX } from 'react';
 import {
   type RoleCard, type RoleCardText, type SheetSummary, type ShipActionCard, type ShipSummary, showTerm,
-  type TermMode,
+  type TermKind, type TermMode,
 } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
 import { Panel, Pill, Sheet, SheetHeader, SkillRow, signed } from './paper.js';
@@ -81,6 +81,8 @@ export function StationSheet({
   printedAt: Date;
 }): JSX.Element {
   const narrow = (english: string): string => showTerm(glossary, mode === 'en' ? 'en' : 'uk', 'ability', english);
+  // The station's own words through the glossary (F-091), like every other term.
+  const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
   const main = stationAction(card.deployment);
   const mainCard = actions.find((a) => a.name === main);
   const others = actions.filter((a) => a.name !== main);
@@ -90,13 +92,13 @@ export function StationSheet({
   return (
     <Sheet>
       <SheetHeader
-        name={card.deployment}
+        name={term('deployment', card.deployment)}
         caption="Станція корабля"
         fields={[
           { label: 'Хто сидить', value: card.name ?? 'вільна' },
           { label: 'Ранг', value: rankLine(card) },
           { label: 'Корабель', value: ship?.name ?? '—' },
-          { label: 'Головна дія', value: main ?? '—' },
+          { label: 'Головна дія', value: main === undefined ? '—' : term('ship-action', main) },
         ]}
       />
       {card.role !== '' && <p className="sheet-prose" lang="en">{card.role}</p>}
@@ -132,7 +134,7 @@ export function StationSheet({
 
       {mainCard !== undefined && (
         <section className="station-main">
-          <h2>Головна дія — {mainCard.name}{mainCard.pilotOnly ? ' · лише пілот' : ''}</h2>
+          <h2>Головна дія — {term('ship-action', mainCard.name)}{mainCard.pilotOnly ? ' · лише пілот' : ''}</h2>
           {mainCard.checks.length > 0 && <p className="paper-legend">Перевірка: {mainCard.checks.join(' або ')}</p>}
           {mainCard.summary !== undefined
             ? <p className="station-summary">{mainCard.summary}</p>
@@ -153,13 +155,13 @@ export function StationSheet({
         {card.techniques.length > 0 && (
           <>
             <h2>{card.word} — узяте</h2>
-            {card.techniques.map((t) => <Piece key={t.name} piece={t} />)}
+            {card.techniques.map((t) => <Piece key={t.name} piece={{ ...t, name: term('technique', t.name) }} />)}
           </>
         )}
         {card.ventures.length > 0 && (
           <>
             <h2>Авантюри</h2>
-            {card.ventures.map((v) => <Piece key={v.name} piece={v} />)}
+            {card.ventures.map((v) => <Piece key={v.name} piece={{ ...v, name: term('venture', v.name) }} />)}
           </>
         )}
       </div>
@@ -169,7 +171,7 @@ export function StationSheet({
         <div className="station-actions">
           {others.map((a) => (
             <p key={a.name}>
-              <b>{a.name}</b>
+              <b>{term('ship-action', a.name)}</b>
               {a.pilotOnly && <span className="paper-note"> · лише пілот</span>}
               {/* The Ukrainian line already names the check; the book's words would say it twice. */}
               {a.summary === undefined && a.checks.length > 0 && <span className="paper-note"> · {a.checks.join(' або ')}</span>}
@@ -186,7 +188,7 @@ export function StationSheet({
       </section>
 
       <footer className="sheet-foot">
-        <span>{card.deployment}{card.name === undefined ? '' : ` · ${card.name}`} · Станція</span>
+        <span>{term('deployment', card.deployment)}{card.name === undefined ? '' : ` · ${card.name}`} · Станція</span>
         <span>сесія {String(session).padStart(2, '0')} · {printedAt.toLocaleDateString('uk-UA')}</span>
       </footer>
     </Sheet>
@@ -201,14 +203,20 @@ export function StationSheet({
 export function SeatingChart({
   cards,
   ship,
+  glossary = {},
+  mode = 'both',
   session,
   printedAt,
 }: {
   cards: RoleCard[];
   ship: ShipSummary | undefined;
+  /** The owner's words for the stations (F-091). */
+  glossary?: Record<string, string>;
+  mode?: TermMode;
   session: number;
   printedAt: Date;
 }): JSX.Element {
+  const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
   const manned = cards.filter((c) => c.character !== null).length;
   const name = ship?.name ?? 'Корабель';
   return (
@@ -231,10 +239,10 @@ export function SeatingChart({
           const free = card === undefined || card.character === null;
           return (
             <div key={deployment} className={`seating-seat${free ? ' free' : ''}`} style={{ gridArea: area }}>
-              <Panel label={deployment} plain>
+              <Panel label={term('deployment', deployment)} plain>
                 <b>{free ? 'вільна' : card?.name}</b>
                 {!free && card !== undefined && <div className="paper-legend">ранг {rankLine(card)}</div>}
-                <div className="paper-legend">головна дія: {stationAction(deployment) ?? '—'}</div>
+                <div className="paper-legend">головна дія: {stationAction(deployment) === undefined ? '—' : term('ship-action', stationAction(deployment) as string)}</div>
               </Panel>
             </div>
           );

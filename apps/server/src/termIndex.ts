@@ -7,6 +7,8 @@
 // those first, because they are the ones visible at the table.
 import type { Compendium } from '@holotable/compendium';
 import { termKey, type GlossaryRow, type SheetSummary, type TermKind } from '@holotable/protocol';
+import { techniqueNames } from '../../../packages/engine/src/roles.js';
+import { shipActionCards } from './roles.js';
 
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
@@ -26,6 +28,8 @@ export function buildTermCatalog(
   compendium: Compendium,
   sheets: Record<string, SheetSummary>,
   skills: readonly string[],
+  /** What the party's ship shows (F-091): its size, weapons, the stations and what was taken there. */
+  ship: { kind: TermKind; name: string }[] = [],
 ): TermCatalog {
   const english = new Map<string, { kind: TermKind; english: string }>();
   const onSheets = new Set<string>();
@@ -52,6 +56,13 @@ export function buildTermCatalog(
   // Glossary level 2 (F-052): enhanced items and the bestiary.
   for (const doc of compendium.all('enhanced-item')) know('item', String(doc.name));
   for (const doc of compendium.all('monster')) know('monster', String(doc.name));
+  // Ships (F-091): the six stations, the sizes, the ship weapons, the ventures, the actions.
+  for (const doc of compendium.all('starship-deployment')) know('deployment', String(doc.name));
+  for (const doc of compendium.all('starship-base-size')) know('starship-size', String(doc.name));
+  for (const doc of compendium.all('starship-equipment')) if (doc['category'] === 'weapon') know('starship-weapon', String(doc.name));
+  for (const doc of compendium.all('starship-venture')) know('venture', String(doc.name));
+  for (const station of compendium.all('starship-deployment')) for (const t of techniqueNames(compendium, String(station.name))) know('technique', t);
+  for (const action of shipActionCards(compendium)) know('ship-action', action.name);
 
   // Then what the five sheets actually show.
   for (const s of Object.values(sheets)) {
@@ -70,6 +81,7 @@ export function buildTermCatalog(
     if (s.details.background !== null) know('background', s.details.background, true);
   }
 
+  for (const term of ship) know(term.kind, term.name, true);
   return { english, onSheets };
 }
 

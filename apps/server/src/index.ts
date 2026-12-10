@@ -140,6 +140,8 @@ import { loadCompendium, CONTENT_TYPES, type ContentType } from '@holotable/comp
 const TERM_KINDS: readonly string[] = [
   'ability', 'skill', 'condition', 'damage', 'property', 'species', 'class', 'archetype', 'weapon', 'maneuver',
   'power', 'feat', 'background', 'item', 'monster',
+  // Ships (F-091).
+  'deployment', 'starship-size', 'starship-weapon', 'technique', 'venture', 'ship-action',
 ];
 const isTermKind = (k: string): k is TermKind => TERM_KINDS.includes(k);
 
@@ -469,7 +471,17 @@ export async function start(
     }
   };
   // Every name the glossary can hold (F-052), and the editor's list built from it.
-  const catalog = buildTermCatalog(compendium, sheets, SKILLS);
+  // The ship's own words go in too (F-091): the size, the weapons, who sits where, what they took.
+  const shipTerms = (): { kind: TermKind; name: string }[] => Object.values(loadedShips.summaries).flatMap((ship) => [
+    { kind: 'starship-size' as const, name: ship.size },
+    ...ship.weapons.map((w) => ({ kind: 'starship-weapon' as const, name: w.name })),
+    ...ship.crew.map((c) => ({ kind: 'deployment' as const, name: c.deployment })),
+    ...Object.values(loadedDeployments.byCharacter).flat().flatMap((d) => [
+      ...d.techniques.map((t) => ({ kind: 'technique' as const, name: t })),
+      ...d.ventures.map((v) => ({ kind: 'venture' as const, name: v })),
+    ]),
+  ]);
+  const catalog = buildTermCatalog(compendium, sheets, SKILLS, shipTerms());
   // Rebuilt after every glossary edit: a word just added for a creature must be findable.
   let termIndex = buildTermIndex(compendium, sheets, SKILLS, glossary.terms, catalog);
   // A few lines from the book per term, for hover hints (F-051). Computed once.

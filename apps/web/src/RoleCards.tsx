@@ -5,6 +5,7 @@
 import type { JSX } from 'react';
 import { docUrl, type RoleCard, type RoleCardText, type ShipActionCard } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
+import { useTerm } from './terms.js';
 
 const TEXT = {
   nobody: 'Ніхто не стоїть на цій станції. Нижче — те, що книга дає на першому ранзі.',
@@ -12,7 +13,7 @@ const TEXT = {
   helm: 'Дії Helm (керування) бере лише пілот. Решту дій бере будь-хто з екіпажу, кому це логічно за столом.',
   noCheck: 'Де перевірки не названо, книга її й не дає: Fire — це звичайна атака, решту вирішує майстер.',
   rankOf: (rank: number): string => `ранг ${rank}`,
-  book: 'Станції й дії — з книги Starships of the Galaxy; назви англійською, як у ній (глосарій їх поки не знає, F-091).',
+  book: 'Станції й дії — з книги Starships of the Galaxy; назви — через глосарій, як решта термінів.',
 } as const;
 
 function Piece({ piece }: { piece: RoleCardText }): JSX.Element {
@@ -56,11 +57,12 @@ export function ActionList({ actions }: { actions: ShipActionCard[] }): JSX.Elem
 }
 
 export function StationCard({ card, actions }: { card: RoleCard; actions: ShipActionCard[] }): JSX.Element {
+  const term = useTerm();
   return (
     <article className="role-card">
       <header>
         <h2>
-          {card.deployment}
+          {term('deployment', card.deployment)}
           {card.name !== undefined && <span className="role-who"> — {card.name}</span>}
         </h2>
         {card.role !== '' && <p className="role-role">{card.role}</p>}
@@ -124,6 +126,7 @@ export function StationCard({ card, actions }: { card: RoleCard; actions: ShipAc
  * guessing a station for them would be worse than saying so.
  */
 export function MyStation({ card, actions, fighting = false }: { card: RoleCard | null; actions: ShipActionCard[]; fighting?: boolean }): JSX.Element {
+  const term = useTerm();
   if (card === null) {
     return <p className="ship-line role-none">Станції поки немає: майстер садить за них на кораблі.</p>;
   }
@@ -132,7 +135,7 @@ export function MyStation({ card, actions, fighting = false }: { card: RoleCard 
     <details className="role-mine" open={fighting}>
       <summary>
         {fighting && <span className="role-fight">Йде космічний бій · </span>}
-        Твоя станція: <b>{card.deployment}</b>
+        Твоя станція: <b>{term('deployment', card.deployment)}</b>
         {card.rank !== null && <small> · ранг {card.rank}</small>}
       </summary>
       <StationCard card={card} actions={actions} />

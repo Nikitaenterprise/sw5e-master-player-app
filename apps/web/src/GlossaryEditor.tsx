@@ -23,6 +23,12 @@ export const KIND_LABELS: Record<TermKind, string> = {
   background: 'передісторія',
   item: 'предмет',
   monster: 'істота',
+  deployment: 'посада на кораблі',
+  'starship-size': 'розмір корабля',
+  'starship-weapon': 'корабельна зброя',
+  technique: 'прийом посади',
+  venture: 'авантюра',
+  'ship-action': 'дія в космічному бою',
 };
 
 /** Rows in the order the GM needs them: untranslated terms from the sheets first. */

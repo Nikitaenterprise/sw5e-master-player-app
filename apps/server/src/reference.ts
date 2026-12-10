@@ -26,7 +26,8 @@ export const TYPE_LABELS: Record<string, string> = {
 };
 
 /** Which document a glossary term points at. Terms that live inside a rule chapter carry it too. */
-const KIND_TO_DOC: Record<TermKind, { type: ContentType; rule?: string }> = {
+// A technique and a ship action have no document of their own: their link opens nothing.
+const KIND_TO_DOC: Partial<Record<TermKind, { type: ContentType; rule?: string }>> = {
   property: { type: 'weapon-property' },
   species: { type: 'species' },
   class: { type: 'class' },
@@ -42,6 +43,10 @@ const KIND_TO_DOC: Record<TermKind, { type: ContentType; rule?: string }> = {
   damage: { type: 'rule', rule: 'phb-combat' },
   item: { type: 'enhanced-item' },
   monster: { type: 'monster' },
+  deployment: { type: 'starship-deployment' },
+  'starship-size': { type: 'starship-base-size' },
+  'starship-weapon': { type: 'starship-equipment' },
+  venture: { type: 'starship-venture' },
 };
 
 /** The glossary kind a document type is named under, for its Ukrainian name. */

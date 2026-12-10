@@ -1164,7 +1164,10 @@ export type TermKind =
   | 'species' | 'class' | 'archetype' | 'weapon' | 'maneuver'
   | 'power' | 'feat' | 'background'
   // Glossary level 2 (F-052): items that are not weapons, and the bestiary.
-  | 'item' | 'monster';
+  | 'item' | 'monster'
+  // Ships (F-091): stations, sizes, ship weapons, the stations' techniques and ventures,
+  // and the actions of a space fight.
+  | 'deployment' | 'starship-size' | 'starship-weapon' | 'technique' | 'venture' | 'ship-action';
 
 /** Glossary key of a term: "skill.sleight-of-hand", "maneuver.parry-improved". */
 export function termKey(kind: TermKind, english: string): string {
@@ -1218,7 +1221,7 @@ export function parseGlossarySet(data: unknown): GlossarySet | string {
   const o = data as Record<string, unknown>;
   if (o['type'] !== 'glossary-set') return 'не правка глосарію';
   const key = o['key'];
-  if (typeof key !== 'string' || !/^[a-z]+\.[a-z0-9-]+$/.test(key)) return 'ключ терміна має вигляд «вид.назва», латиницею';
+  if (typeof key !== 'string' || !/^[a-z]+(-[a-z]+)*\.[a-z0-9-]+$/.test(key)) return 'ключ терміна має вигляд «вид.назва», латиницею';
   const value = o['value'];
   if (typeof value !== 'string') return 'слово мусить бути текстом';
   const trimmed = value.trim();

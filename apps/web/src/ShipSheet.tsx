@@ -113,7 +113,7 @@ export function ShipSheet({
         caption="Назва корабля"
         fields={[
           { label: 'Модель', value: summary.model ?? '—' },
-          { label: 'Розмір і тір', value: `${both(mode, SIZE[summary.size], summary.size)} · тір ${summary.tier}` },
+          { label: 'Розмір і тір', value: `${term('starship-size', summary.size) !== summary.size ? term('starship-size', summary.size) : both(mode, SIZE[summary.size], summary.size)} · тір ${summary.tier}` },
           { label: 'Роль', value: summary.role === '' ? '—' : summary.role },
           { label: 'Мінімальний екіпаж', value: summary.minimumCrew === null ? '—' : summary.minimumCrew },
         ]}
@@ -159,7 +159,7 @@ export function ShipSheet({
           ) : (
             <WeaponTable
               rows={summary.weapons.map((w) => ({
-                name: w.name,
+                name: term('starship-weapon', w.name),
                 toHit: gun.total === null ? `${signed(summary.weaponAbilityModifier)} + ?` : signed(gun.total),
                 damage: `${w.damage} ${narrow('damage', w.damageType)}`,
                 range: w.range === null ? '—' : `${w.range.normal}/${w.range.long}`,
@@ -197,7 +197,7 @@ export function ShipSheet({
                 return (
                   <div key={c.character} className="sheet-crew-row">
                     <p>
-                      <b>{name(c.character)} — {c.deployment}</b>
+                      <b>{name(c.character)} — {term('deployment', c.deployment)}</b>
                       {own === undefined ? (
                         elsewhere.length === 0
                           ? <span className="paper-note"> · листа посади немає</span>
@@ -526,7 +526,7 @@ export function ShipSheetPage(): JSX.Element {
         />
       ))}
       {plan.seating && (
-        <SeatingChart cards={data.roles ?? []} ship={firstShip} session={data.session} printedAt={new Date()} />
+        <SeatingChart cards={data.roles ?? []} ship={firstShip} glossary={data.glossary} mode={readMode()} session={data.session} printedAt={new Date()} />
       )}
       {plan.cards.map((card) => (
         <StationSheet

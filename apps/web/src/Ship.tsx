@@ -33,6 +33,7 @@ import {
   type WhoCounts,
 } from '@holotable/protocol';
 import { name } from './characters.js';
+import { useTerm, type Term } from './terms.js';
 
 const ABILITY_SHORT: Record<string, string> = {
   Strength: 'СИЛ', Dexterity: 'СПР', Constitution: 'СТА', Intelligence: 'ІНТ', Wisdom: 'МУД', Charisma: 'ХАР',
@@ -76,10 +77,11 @@ export function shipStatusText(state: ShipState, levels: string[]): string[] {
 }
 
 /** A crew member at their station, with what exhaustion does to their rolls there. */
-export function crewLine(slug: string, deployment: string, character: CharacterState | undefined, exhaustionLevels: string[]): string {
+export function crewLine(slug: string, deployment: string, character: CharacterState | undefined, exhaustionLevels: string[], term?: Term): string {
   const level = typeof character?.exhaustion === 'number' ? character.exhaustion : 0;
   const tired = level > 0 ? ` · виснаження ${level}: ${exhaustionEffects(exhaustionLevels, level).join('; ')}` : '';
-  return `${name(slug)} — ${deployment}${tired}`;
+  // The station by the glossary (F-091): the owner's word next to the book's, once it is in the glossary.
+  return `${name(slug)} — ${term === undefined ? deployment : term('deployment', deployment)}${tired}`;
 }
 
 function Bar({ label, left, max, kind }: { label: string; left: number; max: number; kind: string }): JSX.Element {
@@ -144,6 +146,7 @@ export function ShipStrip({
   const left = shipLeft(summary, state);
   const station = summary.crew.find((c) => c.character === character)?.deployment;
   const status = shipStatusText(state, systemDamageLevels);
+  const term = useTerm();
   return (
     <details className="ship-strip">
       <summary>
@@ -158,11 +161,11 @@ export function ShipStrip({
         КБ {summary.armorClass} · зменшення шкоди {summary.damageReduction} · паливо {left.fuel}/{summary.fuelCapacity ?? 0}
       </p>
       {station !== undefined && character !== undefined && (
-        <p className="ship-line">Твоя станція: {crewLine(character, station, crewState, exhaustionLevels)}</p>
+        <p className="ship-line">Твоя станція: {crewLine(character, station, crewState, exhaustionLevels, term)}</p>
       )}
       <p className="ship-line">Живлення: {powerText(summary, state)}</p>
       {station !== undefined && move !== undefined && <PowerMove summary={summary} state={state} move={move} />}
-      <p className="ship-line">Екіпаж: {summary.crew.map((c) => `${name(c.character)} — ${c.deployment}`).join(' · ')}</p>
+      <p className="ship-line">Екіпаж: {summary.crew.map((c) => `${name(c.character)} — ${term('deployment', c.deployment)}`).join(' · ')}</p>
     </details>
   );
 }
@@ -182,6 +185,7 @@ export function Stations({
   seat: (deployment: string, character: string | null) => void;
 }): JSX.Element {
   const slugs = Object.keys(party).sort((a, b) => name(a).localeCompare(name(b), 'uk'));
+  const term = useTerm();
   return (
     <div className="ship-stations">
       <h3>Станції</h3>
@@ -189,7 +193,7 @@ export function Stations({
         const here = summary.crew.find((c) => c.deployment === deployment);
         return (
           <label key={deployment} className="ship-station">
-            <span className="ship-station-name">{deployment}</span>
+            <span className="ship-station-name">{term('deployment', deployment)}</span>
             <select
               value={here?.character ?? ''}
               onChange={(e) => seat(deployment, e.target.value === '' ? null : e.target.value)}
@@ -234,6 +238,7 @@ export function SpaceFight({
   enemies?: { add: (size: EnemyShipSize, tier: number, count: number, name?: string) => void; damage: (enemy: string, amount: number) => void; remove: (enemy: string) => void };
 }): JSX.Element {
   const [acted, setActed] = useState<string[]>([]);
+  const term = useTerm();
   const [ending, setEnding] = useState(false);
   // A ground fight is on: the space one starts when it is over (F-123).
   if (combat !== null && combat.space !== true) {
@@ -298,7 +303,7 @@ export function SpaceFight({
               <li key={c.deployment}>
                 <label>
                   <input type="checkbox" checked={acted.includes(c.deployment)} onChange={() => toggle(c.deployment)} />
-                  {' '}{c.deployment} — {name(c.character)}
+                  {' '}{term('deployment', c.deployment)} — {name(c.character)}
                 </label>
               </li>
             ))}
@@ -530,19 +535,20 @@ export function StationTurn({
 }): JSX.Element {
   const main = stationAction(deployment);
   const mainCard = actions.find((a) => a.name === main);
+  const term = useTerm();
   const others = actions.filter((a) => a.name !== main && (!a.pilotOnly || deployment === 'Pilot'));
   const proficiency = sheet?.proficiencyBonus ?? 0;
   const sign = (n: number): string => (n >= 0 ? `+${n}` : `−${-n}`);
   return (
     <section className="my-turn station-turn">
       <h2>Твій хід · космічний бій</h2>
-      <p className="station-name">Твоя станція: <b>{deployment}</b>{main !== undefined && <> · головна дія — <b>{main}</b></>}</p>
+      <p className="station-name">Твоя станція: <b>{term('deployment', deployment)}</b>{main !== undefined && <> · головна дія — <b>{term('ship-action', main)}</b></>}</p>
       {main === 'Fire' && (
         <ul className="turn-actions">
           {ship.weapons.map((w, i) => (
             <li key={`${w.name}-${i}`} className="turn-action">
               <span className="what">
-                <b>{w.name}{w.turret ? ' (турель)' : ''}</b>
+                <b>{term('starship-weapon', w.name)}{w.turret ? ' (турель)' : ''}</b>
                 <small> d20 · шкода {w.damage} {w.damageType}{w.range === null ? '' : ` · ${w.range.normal}/${w.range.long}`}</small>
                 <small className="bonus-parts">до d20: модифікатор зброї корабля {sign(ship.weaponAbilityModifier)} · володіння {sign(proficiency)}{counts === 'app' ? ` · разом ${sign(ship.weaponAbilityModifier + proficiency)}` : ''}</small>
               </span>
@@ -597,6 +603,7 @@ export function ShipPanel({
   systemDamageLevels?: string[];
 }): JSX.Element {
   const [amount, setAmount] = useState('');
+  const term = useTerm();
   const [type, setType] = useState('energy');
   const [attack, setAttack] = useState(true);
   const [critical, setCritical] = useState(false);
@@ -740,7 +747,7 @@ export function ShipPanel({
       <ul className="ship-weapons">
         {summary.weapons.map((w, i) => (
           <li key={i}>
-            {w.name}{w.turret ? ' (турель)' : ''} — {w.damage} {w.damageType}
+            {term('starship-weapon', w.name)}{w.turret ? ' (турель)' : ''} — {w.damage} {w.damageType}
             {w.range !== null && <small> · {w.range.normal}/{w.range.long}</small>}
             <small> · атака: Мудрість {signed(summary.weaponAbilityModifier)} + бонус навідника</small>
           </li>
@@ -749,7 +756,7 @@ export function ShipPanel({
       {seat !== undefined && <Stations summary={summary} party={party} seat={seat} />}
       <ul className="ship-crew">
         {summary.crew.map((c) => (
-          <li key={c.character}>{crewLine(c.character, c.deployment, party[c.character], exhaustionLevels)}</li>
+          <li key={c.character}>{crewLine(c.character, c.deployment, party[c.character], exhaustionLevels, term)}</li>
         ))}
       </ul>
       {summary.warnings.map((w) => (
