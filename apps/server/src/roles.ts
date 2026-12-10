@@ -71,3 +71,34 @@ export function roleCards(
 export function shipActionCards(compendium: Compendium): ShipActionCard[] {
   return shipActions(compendium);
 }
+
+/** The key a Ukrainian line is kept under (F-146): "technique.hacked-communications". */
+export function stationSummaryKey(kind: 'feature' | 'technique' | 'venture' | 'ship-action', name: string): string {
+  return `${kind}.${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+}
+
+/**
+ * The station cards with the owner's short Ukrainian lines attached (F-146). Paper prints
+ * the line where there is one and the book's text where there is none; the phone and the
+ * reference keep the book's text either way.
+ */
+export function summarizeCards(cards: RoleCard[], summaries: Record<string, string>): RoleCard[] {
+  const say = (kind: 'feature' | 'technique' | 'venture', piece: RoleCardText): RoleCardText => {
+    const line = summaries[stationSummaryKey(kind, piece.name)];
+    return line === undefined || line === '' ? piece : { ...piece, summary: line };
+  };
+  return cards.map((card) => ({
+    ...card,
+    rankFeatures: card.rankFeatures.map((f) => say('feature', f)),
+    techniques: card.techniques.map((t) => say('technique', t)),
+    ventures: card.ventures.map((v) => say('venture', v)),
+  }));
+}
+
+/** The actions of a space fight with their Ukrainian lines (F-146). */
+export function summarizeActions(actions: ShipActionCard[], summaries: Record<string, string>): ShipActionCard[] {
+  return actions.map((a) => {
+    const line = summaries[stationSummaryKey('ship-action', a.name)];
+    return line === undefined || line === '' ? a : { ...a, summary: line };
+  });
+}

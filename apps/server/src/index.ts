@@ -113,7 +113,7 @@ import { summarizeFights } from './summary.js';
 import { isAllowedHost, isLoopback, isSameOrigin, securityHeaders, inlineScriptHashes, MAX_MESSAGE_BYTES } from './guard.js';
 import { loadShips, ShipStates, systemDamageTable } from './ships.js';
 import { crewProblems, loadDeployments } from './deployments.js';
-import { roleCards, shipActionCards } from './roles.js';
+import { roleCards, shipActionCards, summarizeActions, summarizeCards } from './roles.js';
 import { CrewStations } from './crew.js';
 import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.js';
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
@@ -619,8 +619,9 @@ export async function start(
         ],
         // The station cards (F-032): the book's text for every station, with what the
         // player at it actually chose. Built on the spot from the archive.
-        roles: allRoleCards(),
-        shipActions: shipActionCards(compendium),
+        // With the owner's short Ukrainian lines for paper (F-146).
+        roles: summarizeCards(allRoleCards(), summaries.summaries),
+        shipActions: summarizeActions(shipActionCards(compendium), summaries.summaries),
         // The book's words behind every name on the sheet (F-129), built on the spot.
         descriptions: buildDescriptions(sheets, compendium, summaries.summaries),
         // The droid gets a sheet of its own on paper (F-130).

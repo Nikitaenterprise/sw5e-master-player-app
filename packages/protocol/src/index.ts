@@ -1064,6 +1064,8 @@ export interface RoleCardText {
   powerDie?: string;
   /** What the book demands before a venture can be chosen. */
   prerequisite?: string;
+  /** The owner's short Ukrainian line for paper (F-146), from summaries.json. */
+  summary?: string;
 }
 
 export interface RoleCard {
@@ -1110,6 +1112,8 @@ export interface ShipActionCard {
   checks: string[];
   /** Helm is the pilot's alone; the rest are anyone's, as logic dictates. */
   pilotOnly: boolean;
+  /** The owner's short Ukrainian line for paper (F-146), from summaries.json. */
+  summary?: string;
   parts: { name: string; checks: string[] }[];
 }
 

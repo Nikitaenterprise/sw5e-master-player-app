@@ -379,6 +379,8 @@
 .station-texts { column-count: 2; column-gap: 6mm; font-size: .86em; line-height: 1.3; }
 .station-texts h2 { column-span: all; }
 .station-piece { margin: 0 0 1.6mm; }
+/* A short Ukrainian card stays whole; a long book text may still flow on (F-146). */
+.station-piece:has(.station-summary) { break-inside: avoid; }
 /* The book's own headings inside a text: ink, the size of the text, kept with what follows. */
 .paper-sheet .station-piece :is(h1, h2, h3, h4, h5),
 .paper-sheet .station-main :is(h1, h2, h3, h4, h5) { color: inherit; font-size: 1em; margin: 1mm 0 .4mm; break-after: avoid; }
@@ -400,3 +402,6 @@
 .seating-seat { position: relative; z-index: 1; background: #fff; }
 .seating-seat b { font-size: 1.15em; }
 .seating-seat.free b { font-weight: 400; font-style: italic; }
+/* The owner's Ukrainian line on a station sheet (F-146): the gist, in the text's own size. */
+.station-summary { margin: 0 0 .8mm; }
+.station-action-summary { font-weight: 400; }

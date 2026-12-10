@@ -32,7 +32,7 @@ export const STATION_TEXT = {
   noCheck: 'Де перевірки не названо, книга її й не дає: Fire — це звичайна атака, решту вирішує майстер.',
   noSheet: 'Листа посади немає, тому свого тут нічого: лише те, що книга дає станції.',
   nobody: 'Ніхто не стоїть на цій станції. Нижче — те, що книга дає на першому ранзі.',
-  book: 'Станції й дії — з книги Starships of the Galaxy, англійською, як у ній.',
+  book: 'Станції й дії — з книги Starships of the Galaxy; коротко українською — з state/i18n/uk/summaries.json, повний текст — у довіднику.',
 } as const;
 
 /** Rank, and "specialty" when this station is the character's own. */
@@ -48,7 +48,9 @@ function Piece({ piece }: { piece: RoleCardText }): JSX.Element {
       <h3>{piece.name}</h3>
       {piece.powerDie !== undefined && <p className="paper-legend">Кубик живлення: {piece.powerDie}</p>}
       {piece.prerequisite !== undefined && <p className="paper-legend">Вимога: {piece.prerequisite}</p>}
-      <Markdown text={bookText(piece.text)} />
+      {piece.summary !== undefined
+        ? <p className="station-summary">{piece.summary}</p>
+        : <Markdown text={bookText(piece.text)} />}
     </div>
   );
 }
@@ -132,7 +134,9 @@ export function StationSheet({
         <section className="station-main">
           <h2>Головна дія — {mainCard.name}{mainCard.pilotOnly ? ' · лише пілот' : ''}</h2>
           {mainCard.checks.length > 0 && <p className="paper-legend">Перевірка: {mainCard.checks.join(' або ')}</p>}
-          <Markdown text={bookText(mainCard.text)} />
+          {mainCard.summary !== undefined
+            ? <p className="station-summary">{mainCard.summary}</p>
+            : <Markdown text={bookText(mainCard.text)} />}
         </section>
       )}
 
@@ -167,7 +171,9 @@ export function StationSheet({
             <p key={a.name}>
               <b>{a.name}</b>
               {a.pilotOnly && <span className="paper-note"> · лише пілот</span>}
-              {a.checks.length > 0 && <span className="paper-note"> · {a.checks.join(' або ')}</span>}
+              {/* The Ukrainian line already names the check; the book's words would say it twice. */}
+              {a.summary === undefined && a.checks.length > 0 && <span className="paper-note"> · {a.checks.join(' або ')}</span>}
+              {a.summary !== undefined && <span className="station-action-summary"> — {a.summary}</span>}
               {a.parts.length > 0 && (
                 <span className="paper-note">
                   {' '}· {a.parts.map((part) => `${part.name}${part.checks.length > 0 ? ` (${part.checks.join(' або ')})` : ''}`).join(', ')}
