@@ -19,7 +19,7 @@ import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { InventoryDesk, PhoneScreen } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 const sandra = summaries['sandra-vong'] as NonNullable<(typeof summaries)[string]>;
 

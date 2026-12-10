@@ -18,14 +18,14 @@ import { checkRawShip, type RawShip } from '../packages/schema/src/rawShip.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const deploymentsDir = join(root, 'state', 'characters', 'deployments');
+const deploymentsDir = join(import.meta.dirname, 'fixtures', 'characters', 'deployments');
 const sheets = readdirSync(deploymentsDir)
   .filter((f) => f.endsWith('.json'))
   .map((f) => JSON.parse(readFileSync(join(deploymentsDir, f), 'utf8')) as RawDeploymentSheet);
 const ship = JSON.parse(readFileSync(join(root, 'state', 'ships', 'mandrivna-zorya.json'), 'utf8')) as RawShip;
 
 const characterClasses = (slug: string): { name: string; levels: number }[] => {
-  const file = join(root, 'state', 'characters', 'source-exports', `${slug}.json`);
+  const file = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports', `${slug}.json`);
   const raw = JSON.parse(readFileSync(file, 'utf8')) as { classes?: { name: string; levels: number }[] };
   return raw.classes ?? [];
 };

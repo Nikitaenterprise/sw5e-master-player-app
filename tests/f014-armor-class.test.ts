@@ -14,7 +14,7 @@ import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const EXPORTS = join(root, 'state/characters/source-exports');
+const EXPORTS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 const sheets = readdirSync(EXPORTS).filter((f) => f.endsWith('.json')).map((file) => {
   const raw = JSON.parse(readFileSync(join(EXPORTS, file), 'utf8')) as RawCharacter;

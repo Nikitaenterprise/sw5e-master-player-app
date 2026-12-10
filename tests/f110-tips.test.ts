@@ -15,7 +15,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { Card, MyInitiative, Tip, tipPlace } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const css = readFileSync(join(root, 'apps', 'web', 'src', 'style.css'), 'utf8');
 
 describe('F-110 · підказки: одразу по натисканню й у межах екрана', () => {

@@ -19,7 +19,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 
 const root = join(import.meta.dirname, '..');
 const STATE = join(root, 'state');
-const CHARACTERS = join(STATE, 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const PARTY = ['alister', 'anam-melekh', 'krinzh-dor', 'nigra-4', 'sandra-vong'];
 
 let server: Server | null = null;

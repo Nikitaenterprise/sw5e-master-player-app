@@ -25,7 +25,7 @@ import { Card, Managed } from '../apps/web/src/App.js';
 import { placeFromUrl } from '../apps/web/src/Reference.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const { terms: glossary } = loadGlossary(join(root, 'state'));
 const sheets = computeSummaries(root, CHARACTERS);

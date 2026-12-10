@@ -23,7 +23,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { GlossaryEditor, orderRows } from '../apps/web/src/GlossaryEditor.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const REAL = loadGlossary(join(root, 'state')).terms;
 const sheets = computeSummaries(root, CHARACTERS);
 const index = buildTermIndex(loadCompendium({ root }), sheets, SKILLS, REAL);

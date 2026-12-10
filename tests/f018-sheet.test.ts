@@ -15,7 +15,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { NAMES, name, LABELS } from '../apps/web/src/characters.js';
 import { roleFromUrl } from '../apps/web/src/connection.js';
 
-const CHARACTERS = join(import.meta.dirname, '..', 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const slugs = readdirSync(CHARACTERS)
   .filter((i) => i.endsWith('.json'))
   .map((i) => basename(i, '.json'));

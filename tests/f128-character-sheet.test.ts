@@ -15,7 +15,7 @@ import { loadGlossary } from '../apps/server/src/glossary.js';
 import { PrintSheet } from '../apps/web/src/Print.js';
 
 const root = join(import.meta.dirname, '..');
-const sheets = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const sheets = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const { terms } = loadGlossary(join(root, 'state'));
 const css = readFileSync(join(root, 'apps', 'web', 'src', 'paper.css'), 'utf8');
 

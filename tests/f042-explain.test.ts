@@ -18,7 +18,7 @@ import { explanationText, sumOfParts } from '../apps/web/src/explain.js';
 import { Card } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 const compendium = loadCompendium({ root });
 const rawOf = (slug: string): RawCharacter =>

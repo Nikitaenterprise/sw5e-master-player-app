@@ -22,7 +22,7 @@ import { valueText } from '../apps/web/src/feed.js';
 import { EMPTY } from '../apps/web/src/connection.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 
 let server: Server | null = null;

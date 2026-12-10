@@ -21,7 +21,7 @@ import { Card, Effects } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
 const STATE = join(root, 'state');
-const CHARACTERS = join(STATE, 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const raw = (slug: string): RawCharacter => JSON.parse(readFileSync(join(CHARACTERS, `${slug}.json`), 'utf8')) as RawCharacter;
 
 let server: Server | null = null;

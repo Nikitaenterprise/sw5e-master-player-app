@@ -17,7 +17,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { Card, Managed } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 
 let server: Server | null = null;

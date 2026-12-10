@@ -20,7 +20,7 @@ import { rebase, parseIntent } from '../packages/protocol/src/index.js';
 import { start, type Server, type Options } from '../apps/server/src/index.js';
 import { connect, baseFor, intentId, type Snapshot, type Controls } from '../apps/web/src/connection.js';
 
-const CHARACTERS = join(import.meta.dirname, '..', 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;
 const cleanup: Array<() => void> = [];

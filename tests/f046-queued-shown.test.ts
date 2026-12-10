@@ -16,7 +16,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { connect, withQueued, queuedFields, type Snapshot, type Controls } from '../apps/web/src/connection.js';
 import { Managed } from '../apps/web/src/App.js';
 
-const CHARACTERS = join(import.meta.dirname, '..', 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;
 const cleanup: Array<() => void> = [];

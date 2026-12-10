@@ -18,7 +18,7 @@ import { PrintSheet } from '../apps/web/src/Print.js';
 const root = join(import.meta.dirname, '..');
 const stateDir = join(root, 'state');
 const compendium = loadCompendium({ root });
-const sheets = computeSummaries(root, join(stateDir, 'characters', 'source-exports'));
+const sheets = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const { terms } = loadGlossary(stateDir);
 const { summaries, problem } = loadSummaries(stateDir);
 const sandra = sheets['sandra-vong'] as NonNullable<(typeof sheets)[string]>;

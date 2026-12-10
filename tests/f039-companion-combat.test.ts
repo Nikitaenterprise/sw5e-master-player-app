@@ -21,8 +21,8 @@ import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { Card, CombatBoard, MyInitiative, MyTurn } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
-const COMPANIONS = join(root, 'state', 'characters', 'companions');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
+const COMPANIONS = join(import.meta.dirname, 'fixtures', 'characters', 'companions');
 const compendium = loadCompendium({ root });
 const sheets = computeSummaries(root, CHARACTERS);
 const companions = computeCompanions(sheets, COMPANIONS);

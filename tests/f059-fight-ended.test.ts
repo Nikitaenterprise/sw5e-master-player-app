@@ -20,7 +20,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { EndPanel, Feed, fightText } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const summaries = computeSummaries(root, CHARACTERS);
 const SANDRA_MAX = (summaries['sandra-vong'] as NonNullable<(typeof summaries)[string]>).maxHitPoints;

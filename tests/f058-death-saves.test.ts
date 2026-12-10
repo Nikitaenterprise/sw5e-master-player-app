@@ -26,7 +26,7 @@ import { Card, DeathSavesBlock } from '../apps/web/src/App.js';
 import { valueText } from '../apps/web/src/feed.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 const MAX = (summaries['anam-melekh'] as NonNullable<(typeof summaries)[string]>).maxHitPoints;
 

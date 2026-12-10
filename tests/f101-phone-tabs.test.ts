@@ -19,7 +19,7 @@ const GLOSSARY: Record<string, string> = { 'Kel Dor': 'Кел-Дор', Scholar: 
 const term = (_kind: string, english: string): string => GLOSSARY[english] ?? english;
 
 const root = join(import.meta.dirname, '..');
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const krinzh = summaries['krinzh-dor'] as NonNullable<(typeof summaries)[string]>;
 
 const fighter = (over: Partial<Fighter> = {}): Fighter => ({

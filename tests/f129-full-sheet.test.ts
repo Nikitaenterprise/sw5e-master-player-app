@@ -17,7 +17,7 @@ import { PrintSheet } from '../apps/web/src/Print.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const sheets = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const sheets = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const { terms } = loadGlossary(join(root, 'state'));
 const descriptions = buildDescriptions(sheets, compendium);
 

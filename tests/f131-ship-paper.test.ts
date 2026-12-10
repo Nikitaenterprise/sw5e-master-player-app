@@ -23,8 +23,8 @@ import { ShipSheet } from '../apps/web/src/ShipSheet.js';
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
 const zorya = loadShips(join(root, 'state', 'ships'), compendium).summaries['mandrivna-zorya'] as ShipSummary;
-const deployments = loadDeployments(join(root, 'state', 'characters', 'deployments'));
-const sheets = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const deployments = loadDeployments(join(import.meta.dirname, 'fixtures', 'characters', 'deployments'));
+const sheets = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const { terms } = loadGlossary(join(root, 'state'));
 
 const html = (state: ShipState = {}): string => renderToStaticMarkup(createElement(ShipSheet, {

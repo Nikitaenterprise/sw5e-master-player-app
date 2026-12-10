@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import type { FromServer, GameEvent, CharacterState } from '../packages/protocol/src/index.js';
 import { start, type Server } from '../apps/server/src/index.js';
 
-const CHARACTERS = join(import.meta.dirname, '..', 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;
 let dir = '';

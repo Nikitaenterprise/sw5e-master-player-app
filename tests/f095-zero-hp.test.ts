@@ -19,7 +19,7 @@ import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { DeathSavesBlock, Managed, MyTurn } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const summaries = computeSummaries(root, CHARACTERS);
 const sandra = summaries['sandra-vong'] as NonNullable<(typeof summaries)[string]>;

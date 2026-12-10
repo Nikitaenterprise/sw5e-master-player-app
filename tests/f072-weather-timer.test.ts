@@ -34,7 +34,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { WeatherBar, WeatherTimer } from '../apps/web/src/Weather.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const gm: Author = { kind: 'gm', id: 'gm' };
 const plain = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 

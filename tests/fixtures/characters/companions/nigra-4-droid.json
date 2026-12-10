@@ -1,0 +1,31 @@
+{
+  "_інструкція": "ЛИСТ КОМПАНЬЙОНА. Дроїд Нигри 4. Числа взяті з твого листа «Листы персонажа/Дроїд.pdf». Формат наш власний, бо на sw5e.com листа компаньйона немає. Правила: розділ Companions у Customization Options (Expanded Content) — застосунок читає їх із компендіуму. ЩО ТУТ ЗБЕРІГАЄТЬСЯ: лише вибори людини. КБ, ініціатива, модифікатори навичок, влучання shockprod і пасивна увага НЕ зберігаються — вони рахуються (ADR 0003). ДВІ РОЗБІЖНОСТІ З ПРАВИЛАМИ, І ОБИДВІ СВІДОМІ: (1) у твоєму листі кубик здоровʼя 1d4 і дві риси, тобто дроїд 1 рівня, а за книгою рівень компаньйона дорівнює рівню господаря (у Нигри 4) — тому стоїть levelOverride; (2) максимум ХП у листі 6, а за правилами при Статурі 12 на 1 рівні вийшло б 5 — тому стоїть hitPointsMaximumOverride. Застосунок бере числа з листа й пише про розбіжність, а не переписує твій лист. Якщо захочеш грати за книгою — прибери обидва override.",
+  "holotableCompanionVersion": 1,
+  "name": "BOBR-1488",
+  "owner": "nigra-4",
+  "nature": "tracker-droid",
+  "alignment": "Neutral",
+  "abilityScores": {
+    "Strength": 6,
+    "Dexterity": 14,
+    "Constitution": 12,
+    "Intelligence": 16,
+    "Wisdom": 8,
+    "Charisma": 10
+  },
+  "abilityScoreImprovement": {},
+  "skills": ["Stealth", "Technology"],
+  "tool": "Splicer's Kit",
+  "languages": ["Binary", "Galactic Basic", "Mon Cal"],
+  "traits": ["Camouflage Module", "Ranged Interface Protocol"],
+  "feats": ["Medium Armor Master"],
+  "companionClass": null,
+  "levelOverride": 1,
+  "hitPointsMaximumOverride": 6,
+  "hitPointRolls": [],
+  "currentStats": {
+    "hitPointsLost": 0,
+    "temporaryHitPoints": 0,
+    "conditions": []
+  }
+}

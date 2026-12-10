@@ -14,7 +14,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { AbilitiesPanel, Card, scoreNotes } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const stim: HolotableEffect = { id: 's', source: 'Бойовий стимулятор', target: 'ability:Strength', bonus: 1, until: 'next-turn' };
 const withStim = computeSummaries(root, CHARACTERS, (slug) => (slug === 'sandra-vong' ? [stim] : []));

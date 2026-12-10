@@ -13,7 +13,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { ChoosePage, readChosen, saveChosen, whereTo } from '../apps/web/src/Choose.js';
 
 const root = join(import.meta.dirname, '..');
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const party = Object.keys(summaries);
 
 describe('F-094 · телефон сам обирає персонажа', () => {

@@ -17,7 +17,7 @@ import { loadGlossary } from '../apps/server/src/glossary.js';
 import { PrintSheet } from '../apps/web/src/Print.js';
 
 const root = join(import.meta.dirname, '..');
-const charactersDir = join(root, 'state', 'characters', 'source-exports');
+const charactersDir = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const sheets = computeSummaries(root, charactersDir);
 const profiles = profilesForPrint(charactersDir);
 const { terms } = loadGlossary(join(root, 'state'));

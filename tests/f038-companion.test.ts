@@ -24,11 +24,11 @@ const rulesText = String(
 );
 
 const droid = JSON.parse(readFileSync(
-  join(root, 'state/characters/companions/nigra-4-droid.json'), 'utf8',
+  join(import.meta.dirname, 'fixtures', 'characters', 'companions/nigra-4-droid.json'), 'utf8',
 )) as RawCompanion & Record<string, unknown>;
 
 const owner = JSON.parse(readFileSync(
-  join(root, 'state/characters/source-exports/nigra-4.json'), 'utf8',
+  join(import.meta.dirname, 'fixtures', 'characters', 'source-exports/nigra-4.json'), 'utf8',
 )) as RawCharacter;
 
 const ownerSheet = computeSheet(owner, compendium);

@@ -36,8 +36,8 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { ShipSheet, shipSheetsFrom } from '../apps/web/src/ShipSheet.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
-const DEPLOYMENTS = join(root, 'state', 'characters', 'deployments');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
+const DEPLOYMENTS = join(import.meta.dirname, 'fixtures', 'characters', 'deployments');
 const compendium = loadCompendium({ root });
 const ships = loadShips(join(root, 'state', 'ships'), compendium);
 const zorya = ships.summaries['mandrivna-zorya'] as ShipSummary;

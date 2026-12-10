@@ -27,7 +27,7 @@ import { TermContext, readMode } from '../apps/web/src/terms.js';
 
 const root = join(import.meta.dirname, '..');
 const STATE = join(root, 'state');
-const CHARACTERS = join(STATE, 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const { terms } = loadGlossary(STATE);
 

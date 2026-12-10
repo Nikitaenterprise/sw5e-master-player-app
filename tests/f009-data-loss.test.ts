@@ -19,7 +19,7 @@ import { connect, type Snapshot, type Controls } from '../apps/web/src/connectio
 import { collapse, undoOf, undoNote } from '../apps/web/src/feed.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;
 const cleanup: Array<() => void> = [];

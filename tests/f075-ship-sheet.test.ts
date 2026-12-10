@@ -103,7 +103,7 @@ describe('F-075 · лист корабля: формат, дані, звірка
     const deployments = compendium.all('starship-deployment').map((d) => d.name);
     for (const member of ship.crew ?? []) {
       expect(deployments).toContain(member.deployment);
-      const sheet = join(root, 'state', 'characters', 'source-exports', `${member.character}.json`);
+      const sheet = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports', `${member.character}.json`);
       expect(existsSync(sheet), `немає листа персонажа ${member.character}`).toBe(true);
     }
   });

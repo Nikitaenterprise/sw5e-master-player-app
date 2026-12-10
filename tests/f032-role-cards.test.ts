@@ -17,7 +17,7 @@ import { start } from '../apps/server/src/index.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const deployments = loadDeployments(join(root, 'state', 'characters', 'deployments'));
+const deployments = loadDeployments(join(import.meta.dirname, 'fixtures', 'characters', 'deployments'));
 const names: Record<string, string> = {
   'nigra-4': 'Нигра 4', alister: 'Алістер', 'anam-melekh': 'Анам Мелех',
   'sandra-vong': 'Сандра Вонг', 'krinzh-dor': 'Крінж-Дор',
@@ -139,7 +139,7 @@ describe('F-032 · шість карток станцій', () => {
 
   it('живий сервер віддає картки й дії разом із листом корабля', async () => {
     const server = await start(0, {
-      charactersDir: join(root, 'state', 'characters', 'source-exports'),
+      charactersDir: join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'),
       stateDir: join(root, 'state'),
       eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f032-log-')),
     });

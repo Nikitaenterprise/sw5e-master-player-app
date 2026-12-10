@@ -14,7 +14,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { DeathSavesBlock, HitDice, MyInitiative } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const krinzh = summaries['krinzh-dor'] as NonNullable<(typeof summaries)[string]>;
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 

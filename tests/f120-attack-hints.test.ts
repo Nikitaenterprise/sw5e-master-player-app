@@ -14,7 +14,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { attackHints, MyTurn, WeaponsPanel } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 const krinzh = summaries['krinzh-dor'] as NonNullable<(typeof summaries)[string]>;
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

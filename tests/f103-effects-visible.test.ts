@@ -16,7 +16,7 @@ import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { AbilitiesPanel, Card, PhoneScreen, StatusStrip, effectSources } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const bacta: HolotableEffect = { id: 'b', source: 'Бакта-інʼєктор', target: 'ability:Constitution', bonus: 1, until: 'long-rest' };
 const shield: HolotableEffect = { id: 's', source: 'Щит', target: 'armorClass', bonus: 2, until: 'fight' };
 const plain = computeSummary(root, CHARACTERS, 'krinzh-dor');

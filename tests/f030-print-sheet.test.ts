@@ -27,7 +27,7 @@ import { PrintSheet, propertyText, levelNumber, feet } from '../apps/web/src/Pri
 import { Rests } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const sheets = computeSummaries(root, CHARACTERS);
 const { terms } = loadGlossary(join(root, 'state'));

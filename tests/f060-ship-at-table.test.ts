@@ -25,7 +25,7 @@ import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { ShipPanel, ShipStrip } from '../apps/web/src/Ship.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const SHIP_FILE = join(root, 'state', 'ships', 'mandrivna-zorya.json');
 const compendium = loadCompendium({ root });
 const raw = JSON.parse(readFileSync(SHIP_FILE, 'utf8')) as RawShip;

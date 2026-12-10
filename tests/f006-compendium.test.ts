@@ -17,7 +17,7 @@ import {
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
 
-const EXPORTS = join(root, 'state/characters/source-exports');
+const EXPORTS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const sheets = readdirSync(EXPORTS)
   .filter((f) => f.endsWith('.json'))
   .map((f) => ({ file: f, data: JSON.parse(readFileSync(join(EXPORTS, f), 'utf8')) as Sheet }));

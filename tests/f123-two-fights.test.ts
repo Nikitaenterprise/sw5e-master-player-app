@@ -17,7 +17,7 @@ import { CombatTracker } from '../apps/server/src/combat.js';
 import { CombatBoard, UrgentStrips, combatName } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const gm: Author = { kind: 'gm', id: 'gm' };
 const noop = (): undefined => undefined;
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

@@ -14,7 +14,7 @@ import { PhoneScreen } from '../apps/web/src/App.js';
 import { EMPTY } from '../apps/web/src/connection.js';
 
 const root = join(import.meta.dirname, '..');
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const shield: HolotableEffect = { id: 'sh', source: 'Щит', target: 'armorClass', bonus: 2, until: 'manual' };
 const phone = (state: object): string => renderToStaticMarkup(createElement(PhoneScreen, {
   character: 'krinzh-dor', snapshot: { ...EMPTY, characters: { 'krinzh-dor': state }, sheets: summaries }, controls: { current: null },

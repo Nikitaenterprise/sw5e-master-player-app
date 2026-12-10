@@ -16,7 +16,7 @@ import { Stations } from '../apps/web/src/Ship.js';
 import { MyStation } from '../apps/web/src/RoleCards.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const gm: Author = { kind: 'gm', id: 'gm' };
 const names = { 'nigra-4': 'Нигра 4', alister: 'Алістер', 'sandra-vong': 'Сандра Вонг' };
 const plain = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

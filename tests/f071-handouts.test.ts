@@ -17,7 +17,7 @@ import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { HandoutDesk, Handouts } from '../apps/web/src/Handouts.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const gm = { kind: 'gm' as const, id: 'gm' };
 const handout = (id: string, to: string[], title = id): Handout => ({ id, at: 1, author: gm, type: 'handout.sent', title, text: `текст ${id}`, to });
 

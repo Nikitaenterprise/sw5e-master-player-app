@@ -32,7 +32,7 @@ import { Effects } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
 const STATE = join(root, 'state');
-const CHARACTERS = join(STATE, 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const STIM: HomebrewItem = {
   name: 'Стимулятор', quantity: 1, note: '', consumable: true,
   effects: [{ target: 'ability:Dexterity', bonus: 2, until: 'rounds', rounds: 5 }],

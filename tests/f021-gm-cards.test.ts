@@ -19,7 +19,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { Card } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const summaries = computeSummaries(root, CHARACTERS);
 const sheetOf = (slug: string): SheetSummary => {
   const found = summaries[slug];

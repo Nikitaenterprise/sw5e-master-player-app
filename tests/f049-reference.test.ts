@@ -22,7 +22,7 @@ import { Markdown } from '../apps/web/src/markdown.js';
 import { DocBody, placeFromUrl, urlOf, nameIn } from '../apps/web/src/Reference.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const { terms: glossary } = loadGlossary(join(root, 'state'));
 const index = buildTermIndex(compendium, computeSummaries(root, CHARACTERS), SKILLS, glossary);

@@ -19,7 +19,7 @@ import { CombatTracker } from '../apps/server/src/combat.js';
 import { CombatBoard } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const summaries = computeSummaries(root, CHARACTERS);
 const gm: Author = { kind: 'gm', id: 'gm' };

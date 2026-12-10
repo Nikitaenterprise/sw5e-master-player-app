@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const sandra = summaries['sandra-vong'] as NonNullable<(typeof summaries)[string]>;
 const krinzh = summaries['krinzh-dor'] as NonNullable<(typeof summaries)[string]>;
 const nigra = summaries['nigra-4'] as NonNullable<(typeof summaries)[string]>;

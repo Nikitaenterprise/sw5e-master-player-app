@@ -38,7 +38,7 @@ describe('F-011 · демо на чотирьох екранах', () => {
   it('слаги персонажів відповідають справжнім листам', () => {
     for (const e of screens) {
       if (e.character === null) continue;
-      const sheet = join(root, 'state', 'characters', 'source-exports', `${e.character}.json`);
+      const sheet = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports', `${e.character}.json`);
       expect(existsSync(sheet), `у демо слаг ${e.character}, але листа ${e.character}.json немає`)
         .toBe(true);
     }

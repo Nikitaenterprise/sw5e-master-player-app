@@ -4,7 +4,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dir = join(import.meta.dirname, '..', 'state', 'characters', 'source-exports');
+// Since F-133 the numbers are checked on the frozen copy taken at 4th level; the owner's
+// live files may level up, and only their readability is checked (f133).
+const dir = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
+const live = join(import.meta.dirname, '..', 'state', 'characters', 'source-exports');
 
 const characters = [
   { file: 'alister.json', name: 'Алістер', cls: 'Sentinel' },
@@ -47,6 +50,7 @@ describe("F-002 · п'ять вихідних експортів цілі", () =
   it('гравці, що вийшли з кампанії, у репозиторій не потрапили', () => {
     for (const file of ['кел.json', 'CirZhops.json', 'kel.json', 'cirzhops.json']) {
       expect(existsSync(join(dir, file)), `${file} не має тут лежати`).toBe(false);
+      expect(existsSync(join(live, file)), `${file} не має лежати й серед живих`).toBe(false);
     }
   });
 });

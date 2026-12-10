@@ -34,7 +34,7 @@ import { Card, ExhaustionLine, Managed, MyInitiative } from '../apps/web/src/App
 import { BriefContext, ExhaustionContext } from '../apps/web/src/terms.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const compendium = loadCompendium({ root });
 const summaries = computeSummaries(root, CHARACTERS);
 const { terms: glossary } = loadGlossary(join(root, 'state'));

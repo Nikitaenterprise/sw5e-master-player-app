@@ -24,7 +24,7 @@ import { fighterName } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
 const compendium = loadCompendium({ root });
-const summaries = computeSummaries(root, join(root, 'state', 'characters', 'source-exports'));
+const summaries = computeSummaries(root, join(import.meta.dirname, 'fixtures', 'characters', 'source-exports'));
 const gm: Author = { kind: 'gm', id: 'gm' };
 const text = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 

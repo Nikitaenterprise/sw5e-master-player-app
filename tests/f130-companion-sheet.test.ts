@@ -20,8 +20,8 @@ import { CompanionSheet, printTargets } from '../apps/web/src/Print.js';
 import { pagesFor } from '../tools/print-snapshots.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
-const COMPANIONS = join(root, 'state', 'characters', 'companions');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
+const COMPANIONS = join(import.meta.dirname, 'fixtures', 'characters', 'companions');
 const sheets = computeSummaries(root, CHARACTERS);
 const rules = companionRules(root);
 const { terms } = loadGlossary(join(root, 'state'));

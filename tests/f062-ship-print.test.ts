@@ -18,7 +18,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { ShipPrintLinks, printPlan } from '../apps/web/src/ShipSheet.js';
 
 const root = join(import.meta.dirname, '..');
-const CHARACTERS = join(root, 'state', 'characters', 'source-exports');
+const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 /** A log of its own for every live server here: no test writes into state/events. */
 const events = (): string => mkdtempSync(join(tmpdir(), 'holotable-f062-'));
 const plain = (html: string): string => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
