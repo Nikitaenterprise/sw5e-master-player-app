@@ -49,18 +49,20 @@ describe('F-062 · друк листа корабля й карток', () => {
     const text = plain(html);
     expect(text).toContain('Роздрукувати корабель');
     expect(text).toContain('Лише лист корабля');
-    expect(text).toContain('Лише картки станцій');
+    expect(text, 'з F-132 — розсадка: схема й аркуші станцій').toContain('Лише розсадка');
     // The links open a page rather than printing blind: the GM sees the paper first.
     expect(html).toContain('target="_blank"');
   });
 
-  it('без параметрів друкується все: лист і шість карток', async () => {
+  it('без параметрів друкується все: лист, схема й аркуші зайнятих станцій', async () => {
     const plan = printPlan(await serverData(), '');
     expect(plan.problem).toBeNull();
     expect(plan.sheets).toHaveLength(1);
-    expect(plan.cards).toHaveLength(6);
+    // F-132: five people at five stations — five sheets; the free one is on the plan.
+    expect(plan.cards.map((c) => c.deployment)).toEqual(['Pilot', 'Gunner', 'Mechanic', 'Operator', 'Coordinator']);
+    expect(plan.seating).toBe(true);
     expect(plan.text).toContain('Один аркуш A4: лист корабля');
-    expect(plan.text).toContain('далі 6 карток станцій');
+    expect(plan.text).toContain('далі схема «хто де сидить» і 5 аркушів станцій');
   }, 30_000);
 
   it('«лише лист» не несе карток, «лише картки» не несуть листа', async () => {
@@ -68,11 +70,13 @@ describe('F-062 · друк листа корабля й карток', () => {
     const sheet = printPlan(got, '?what=sheet');
     expect(sheet.sheets).toHaveLength(1);
     expect(sheet.cards, 'карток тут немає').toHaveLength(0);
+    expect(sheet.seating, 'і схеми теж').toBe(false);
     expect(sheet.text).toBe('Один аркуш A4: лист корабля з числами рушія.');
     const cards = printPlan(got, '?what=cards');
     expect(cards.sheets, 'а тут немає листа').toHaveLength(0);
-    expect(cards.cards).toHaveLength(6);
-    expect(cards.text).toBe('6 карток станцій — по одній на аркуш A4.');
+    expect(cards.cards).toHaveLength(5);
+    expect(cards.seating).toBe(true);
+    expect(cards.text).toBe('Розсадка: схема «хто де сидить» і 5 аркушів станцій — по одному на аркуш A4.');
   }, 30_000);
 
   it('одна картка — та, що просили, з імʼям того, хто на станції', async () => {
@@ -80,13 +84,14 @@ describe('F-062 · друк листа корабля й карток', () => {
     const one = printPlan(got, '?card=Gunner');
     expect(one.sheets).toHaveLength(0);
     expect(one.cards.map((c) => c.deployment)).toEqual(['Gunner']);
-    expect(one.text).toBe('Один аркуш A4: картка станції Gunner (Алістер).');
+    expect(one.text).toBe('Один аркуш A4: станція Gunner (Алістер).');
+    expect(one.seating, 'одна станція — без схеми').toBe(false);
     // Case does not matter: the GM types what the book writes, or what the URL kept.
     expect(printPlan(got, '?card=gunner').cards.map((c) => c.deployment)).toEqual(['Gunner']);
     // A free station still prints its card, just without a name.
     const free = printPlan(got, '?card=Technician');
     expect(free.cards).toHaveLength(1);
-    expect(free.text).toBe('Один аркуш A4: картка станції Technician.');
+    expect(free.text).toBe('Один аркуш A4: станція Technician.');
   }, 30_000);
 
   it('станції, якої немає, не дають порожнього аркуша — її називають', async () => {

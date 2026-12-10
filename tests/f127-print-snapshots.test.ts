@@ -25,7 +25,7 @@ describe('F-127 знімки друку', () => {
     expect(files).toContain('Лист — Алістер');
     expect(files).toContain('Лист — Сандра Вонг');
     expect(files).toContain('Корабель — Мандрівна Зоря');
-    expect(files).toContain('Станції — усі');
+    expect(files).toContain('Розсадка екіпажу');
     // Each page knows its own address, and the character ones carry the slug.
     const sandra = pages.find((p) => p.file === 'Лист — Сандра Вонг');
     expect(sandra?.url).toBe('/?as=print&character=sandra-vong');

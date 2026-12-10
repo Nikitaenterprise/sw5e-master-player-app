@@ -1,6 +1,5 @@
-// The six station cards (F-032): what the person at a station can do, on paper.
-//
-// A card is printed before the session and handed to the player who takes that station.
+// The station card (F-032): what the person at a station can do. Since F-132 paper has
+// its own station sheets (StationSheets.tsx); this card lives on the phone (F-061).
 // Every line on it is the book's own text (the server reads it out of the archive), and
 // where the book says nothing the card says that rather than showing an empty block.
 import type { JSX } from 'react';
@@ -138,13 +137,5 @@ export function MyStation({ card, actions, fighting = false }: { card: RoleCard 
       </summary>
       <StationCard card={card} actions={actions} />
     </details>
-  );
-}
-
-export function RoleCards({ cards, actions }: { cards: RoleCard[]; actions: ShipActionCard[] }): JSX.Element {
-  return (
-    <div className="role-cards">
-      {cards.map((card) => <StationCard key={card.deployment} card={card} actions={actions} />)}
-    </div>
   );
 }

@@ -30,7 +30,7 @@ import {
   Ability, ArmorClass, Group, Panel, Pill, Sheet, SheetHeader, SkillRow, Ticks, Vital, WeaponTable, signed,
 } from './paper.js';
 import { readMode } from './terms.js';
-import { RoleCards } from './RoleCards.js';
+import { SeatingChart, StationSheet } from './StationSheets.js';
 
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
@@ -378,19 +378,19 @@ export function ShipPrintLinks({ stations = [...DEPLOYMENTS] }: { stations?: str
     <div className="buttons">
       <a className="button-like" href="/?as=ship" target="_blank" rel="noreferrer">
         Роздрукувати корабель
-        <small>лист корабля й шість карток станцій, по одній на аркуш</small>
+        <small>лист корабля, схема «хто де сидить» і аркуш кожної зайнятої станції</small>
       </a>
       <a className="button-like" href="/?as=ship&what=sheet" target="_blank" rel="noreferrer">
         Лише лист корабля
         <small>один аркуш A4 із числами рушія</small>
       </a>
       <a className="button-like" href="/?as=ship&what=cards" target="_blank" rel="noreferrer">
-        Лише картки станцій
-        <small>шість аркушів — роздати тим, хто сів на станції</small>
+        Лише розсадка
+        <small>схема «хто де сидить» і аркуші станцій — роздати тим, хто сів</small>
       </a>
       {stations.length > 0 && (
         <p className="hint">
-          Одна картка:{' '}
+          Один аркуш станції:{' '}
           {stations.map((station, i) => (
             <span key={station}>
               {i > 0 && ' · '}
@@ -406,17 +406,20 @@ export function ShipPrintLinks({ stations = [...DEPLOYMENTS] }: { stations?: str
 /**
  * What to print, worked out from the address (F-062). The GM's screen has a button for
  * each case, so the page itself never has to guess:
- *   `?as=ship`                  — the ship's sheet and all six station cards,
+ *   `?as=ship`                  — the ship's sheet, who-sits-where and every manned station,
  *   `?as=ship&what=sheet`       — the sheet alone,
- *   `?as=ship&what=cards`       — the six cards alone,
- *   `?as=ship&card=Pilot`       — one card, for the player who took that station,
+ *   `?as=ship&what=cards`       — who-sits-where and the manned stations (F-132),
+ *   `?as=ship&card=Pilot`       — one station, for the player who took it — free or not,
  *   `?ship=<slug>`              — one ship, when the party has more than one.
  * A station nobody has heard of is said out loud rather than printing nothing: an empty
  * page in the print dialog looks like a broken app, and it is not.
  */
 export interface PrintPlan {
   sheets: ShipSheetProps[];
+  /** The stations that get a sheet each: the manned ones, or the one asked for. */
   cards: RoleCard[];
+  /** Whether the who-sits-where plan goes on paper (F-132). */
+  seating: boolean;
   /** What the toolbar says is about to come out of the printer. */
   text: string;
   /** What is wrong with the address itself, in words. */
@@ -435,37 +438,50 @@ export function printPlan(data: PrintData, search: string): PrintPlan {
     const wanted = everyCard.filter((c) => c.deployment.toLowerCase() === card.trim().toLowerCase());
     if (wanted.length === 0) {
       return {
-        sheets: [], cards: [], text: '',
+        sheets: [], cards: [], seating: false, text: '',
         problem: `станції «${card}» немає: є ${everyCard.map((c) => c.deployment).join(', ') || 'жодної'}`,
       };
     }
     const who = wanted[0]?.name;
     return {
-      sheets: [], cards: wanted,
-      text: `Один аркуш A4: картка станції ${wanted[0]?.deployment}${who === undefined ? '' : ` (${who})`}.`,
+      sheets: [], cards: wanted, seating: false,
+      text: `Один аркуш A4: станція ${wanted[0]?.deployment}${who === undefined ? '' : ` (${who})`}.`,
       problem: null,
     };
   }
+  // A free station gets no sheet of its own: the plan shows it as free (F-132).
+  const manned = everyCard.filter((c) => c.character !== null);
+  const seating = everyCard.length > 0;
+  const crew = seating ? `схема «хто де сидить» і ${manned.length} ${stations(manned.length)}` : '';
   if (what === 'cards') {
     return {
-      sheets: [], cards: everyCard,
-      text: `${everyCard.length} карток станцій — по одній на аркуш A4.`,
+      sheets: [], cards: manned, seating,
+      text: seating ? `Розсадка: ${crew} — по одному на аркуш A4.` : 'Станцій немає.',
       problem: null,
     };
   }
   if (what === 'sheet') {
     return {
-      sheets: everySheet, cards: [],
+      sheets: everySheet, cards: [], seating: false,
       text: `${everySheet.length === 1 ? 'Один аркуш' : `${everySheet.length} аркушів`} A4: лист корабля з числами рушія.`,
       problem: null,
     };
   }
   return {
-    sheets: everySheet, cards: everyCard,
+    sheets: everySheet, cards: manned, seating,
     text: `${everySheet.length === 1 ? 'Один аркуш' : `${everySheet.length} аркушів`} A4: лист корабля з числами рушія`
-      + (everyCard.length > 0 ? `, далі ${everyCard.length} карток станцій — по одній на аркуш.` : '.'),
+      + (seating ? `, далі ${crew} — по одному на аркуш.` : '.'),
     problem: null,
   };
+}
+
+/** The Ukrainian plural of "station sheet" for a count: one, a few, many. */
+function stations(n: number): string {
+  const last = n % 10;
+  const teen = n % 100 >= 11 && n % 100 <= 14;
+  if (last === 1 && !teen) return 'аркуш станції';
+  if (last >= 2 && last <= 4 && !teen) return 'аркуші станцій';
+  return 'аркушів станцій';
 }
 
 /** The page: every ship the owner's folder holds, newest state, ready for paper. */
@@ -482,6 +498,8 @@ export function ShipSheetPage(): JSX.Element {
   if (error !== null) return <p className="print-message">Не вдалося взяти лист корабля в сервера: {error}</p>;
   if (data === null) return <p className="print-message">Беру лист корабля в сервера…</p>;
   const plan = printPlan(data, location.search);
+  // The stations belong to the party's ship; the server builds them for the first one.
+  const firstShip = plan.sheets[0]?.summary ?? Object.values(data.ships ?? {})[0]?.summary;
   if (plan.problem !== null) return <p className="print-message">{plan.problem}</p>;
   if (plan.sheets.length === 0 && plan.cards.length === 0) {
     return <p className="print-message">У `state/ships/` немає жодного листа корабля — покласти його туди може лише власник.</p>;
@@ -507,7 +525,22 @@ export function ShipSheetPage(): JSX.Element {
           problems={one.problems}
         />
       ))}
-      {plan.cards.length > 0 && <RoleCards cards={plan.cards} actions={data.shipActions ?? []} />}
+      {plan.seating && (
+        <SeatingChart cards={data.roles ?? []} ship={firstShip} session={data.session} printedAt={new Date()} />
+      )}
+      {plan.cards.map((card) => (
+        <StationSheet
+          key={card.deployment}
+          card={card}
+          actions={data.shipActions ?? []}
+          ship={firstShip}
+          sheet={card.character === null ? undefined : data.sheets[card.character]}
+          glossary={data.glossary}
+          mode={readMode()}
+          session={data.session}
+          printedAt={new Date()}
+        />
+      ))}
     </div>
   );
 }

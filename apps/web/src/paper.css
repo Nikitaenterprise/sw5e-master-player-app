@@ -369,3 +369,34 @@
 .sheet-crew-row { margin: 0 0 1.6mm; }
 .sheet-crew-row p { margin: 0; }
 .sheet-hold { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; }
+
+/* A station of the ship (F-132): numbers on top, the book's text in two columns. */
+.station-numbers { display: grid; grid-template-columns: 66mm 1fr; gap: 5mm; margin: 2mm 0 2mm; }
+.station-pills { display: flex; flex-direction: column; gap: 2mm; }
+.station-saves { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 4mm; }
+.station-main { margin-bottom: 2mm; font-size: .92em; }
+.station-main p, .station-piece p { margin: 0 0 .8mm; }
+.station-texts { column-count: 2; column-gap: 6mm; font-size: .86em; line-height: 1.3; }
+.station-texts h2 { column-span: all; }
+.station-piece { margin: 0 0 1.6mm; }
+/* The book's own headings inside a text: ink, the size of the text, kept with what follows. */
+.paper-sheet .station-piece :is(h1, h2, h3, h4, h5),
+.paper-sheet .station-main :is(h1, h2, h3, h4, h5) { color: inherit; font-size: 1em; margin: 1mm 0 .4mm; break-after: avoid; }
+.paper-sheet .station-piece hr, .paper-sheet .station-main hr { display: none; }
+.station-piece > h3 { margin: 0 0 .4mm; font-size: 1.05em; break-after: avoid; }
+.station-actions { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; font-size: .86em; }
+.station-actions p { margin: 0 0 1mm; }
+.paper-sheet table { border-collapse: collapse; margin: 0 0 1.2mm; font-size: .92em; }
+.paper-sheet td, .paper-sheet th { border-bottom: .2mm solid #999; padding: .4mm 1.5mm; text-align: left; }
+
+/* Who sits where (F-132): the six stations on a plan of the ship, the nose at the top. */
+.seating {
+  position: relative; display: grid; gap: 8mm 6mm; margin: 8mm 6mm 6mm; padding: 18mm 14mm 12mm;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-areas: ". pilot ." "operator coordinator gunner" "mechanic . technician";
+}
+.seating-hull { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.seating-hull path { fill: none; stroke: #000; stroke-width: .5mm; vector-effect: non-scaling-stroke; }
+.seating-seat { position: relative; z-index: 1; background: #fff; }
+.seating-seat b { font-size: 1.15em; }
+.seating-seat.free b { font-weight: 400; font-style: italic; }

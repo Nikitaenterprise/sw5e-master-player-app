@@ -51,7 +51,7 @@ export function pagesFor(data: {
     pages.push({ file: `Корабель — ${name}`, url: `/?as=ship&what=sheet&ship=${encodeURIComponent(slug)}`, what: 'лист корабля' });
   }
   if ((data.roles ?? []).length > 0) {
-    pages.push({ file: 'Станції — усі', url: '/?as=ship&what=cards', what: 'картки станцій екіпажу' });
+    pages.push({ file: 'Розсадка екіпажу', url: '/?as=ship&what=cards', what: 'хто де сидить і аркуш кожної станції (F-132)' });
   }
   return pages;
 }

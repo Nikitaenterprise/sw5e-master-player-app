@@ -11,7 +11,8 @@ import type { PrintData, RoleCard } from '@holotable/protocol';
 import { roleCards, shipActionCards } from '../apps/server/src/roles.js';
 import { loadDeployments } from '../apps/server/src/deployments.js';
 import { roleInfo, shipActions, techniqueText, ventureText } from '../packages/engine/src/roles.js';
-import { RoleCards, StationCard } from '../apps/web/src/RoleCards.js';
+import { StationCard } from '../apps/web/src/RoleCards.js';
+import { StationSheet } from '../apps/web/src/StationSheets.js';
 import { start } from '../apps/server/src/index.js';
 
 const root = join(import.meta.dirname, '..');
@@ -116,10 +117,14 @@ describe('F-032 · шість карток станцій', () => {
   });
 
   it('картки на аркуші: хто де стоїть, що взяв і що може робити', () => {
-    const text = plain(renderToStaticMarkup(createElement(RoleCards, { cards, actions })));
-    expect(text).toContain('Pilot — Нигра 4');
-    expect(text).toContain('Gunner — Алістер');
-    expect(text).toContain('Coordinator — Крінж-Дор');
+    // Since F-132 a station goes on paper as its own sheet, StationSheet; the words are the same.
+    const text = plain(cards.map((card) => renderToStaticMarkup(createElement(StationSheet, {
+      card, actions, ship: undefined, sheet: undefined, glossary: {}, mode: 'both' as const,
+      session: 1, printedAt: new Date(2026, 11, 10),
+    }))).join(''));
+    expect(text).toMatch(/Pilot Станція корабля Нигра 4 Хто сидить/);
+    expect(text).toMatch(/Gunner Станція корабля Алістер Хто сидить/);
+    expect(text).toMatch(/Coordinator Станція корабля Крінж-Дор Хто сидить/);
     expect(text).toContain('Break the Lock');
     expect(text).toContain('Кубик живлення: Engines');
     expect(text).toContain('Slippery Pilot');
@@ -128,9 +133,8 @@ describe('F-032 · шість карток станцій', () => {
       .toContain('Де перевірки не названо, книга її й не дає');
     expect(text).toContain('ранг 1');
     expect(text).toContain('спеціальність');
-    const css = readFileSync(join(root, 'apps', 'web', 'src', 'style.css'), 'utf8');
-    const print = css.slice(css.lastIndexOf('@media print'));
-    expect(print, 'кожна картка — на своєму аркуші').toContain('page-break-before: always');
+    const paper = readFileSync(join(root, 'apps', 'web', 'src', 'paper.css'), 'utf8');
+    expect(paper, 'кожна станція — на своєму аркуші').toContain('page-break-after: always');
   });
 
   it('живий сервер віддає картки й дії разом із листом корабля', async () => {
