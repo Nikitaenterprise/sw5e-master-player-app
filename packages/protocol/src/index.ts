@@ -858,6 +858,22 @@ export interface SheetSummary {
   choices?: ChoiceGap[];
   /** What one more level of each class gives, by the book (F-134). */
   nextLevels?: LevelGain[];
+  /** Parts put into weapons (F-088); absent — nothing is put in, and nothing more shows. */
+  weaponParts?: { weapon: string; parts: WeaponPart[] }[];
+}
+
+/** One part in a weapon (F-088): what it gives, and whether the app counts it. */
+export interface WeaponPart {
+  name: string;
+  /** What the engine counts, in Ukrainian words: a bonus to hitting, to a skill. */
+  counted: string[];
+  /** What the table applies by hand: the owner's note, or the book's first sentence. */
+  byHand?: string;
+  /** A part made for another kind of weapon — marked, not refused. */
+  mismatch?: string;
+  /** Neither in the book nor among the homebrew items. */
+  unknown?: true;
+  from: 'book' | 'homebrew';
 }
 
 /** A choice the sheet never recorded (F-134), in the words the GM reads. */

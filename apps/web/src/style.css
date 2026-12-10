@@ -1488,3 +1488,9 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 /* The ship's tier and the crew's ranks (F-140). */
 .ship-levels { margin: .8rem 0; }
 .ship-levels h3 { margin: 0 0 .4rem; }
+
+/* Parts in a weapon (F-088): under the weapon, what each part gives. */
+.weapon-parts { list-style: none; margin: .25rem 0 0; padding: 0 0 0 .6rem; border-left: 2px solid var(--tile-line); font-size: .78rem; display: block; }
+.weapon-parts li { display: block; background: none; border: 0; padding: .05rem 0; }
+.weapon-parts .by-hand { color: var(--muted); }
+.weapon-parts .mismatch { color: var(--waiting); }

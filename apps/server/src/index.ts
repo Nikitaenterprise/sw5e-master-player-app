@@ -101,6 +101,7 @@ import {
   type LevelCallMessage,
   type LevelUpChoice,
   type RawEvent,
+  type SheetSummary,
   type CatalogKind,
   type CatalogRow,
 } from '@holotable/protocol';
@@ -122,6 +123,7 @@ import { choiceChanges, companionLevelChanges, companionPlanFor, levelUpChanges,
 import { LevelCall } from './levelCall.js';
 import type { RawCompanion } from '../../../packages/engine/src/index.js';
 import { Questions } from './questions.js';
+import { loadModifications, partsOf, type HomebrewPart } from './parts.js';
 import { rankChanges, rankPlan, tierChanges, tierPlan } from './shipLevels.js';
 import type { RawShip } from '../../../packages/schema/src/rawShip.js';
 import type { RawDeploymentSheet } from '../../../packages/schema/src/rawDeployment.js';
@@ -285,7 +287,7 @@ export async function start(
     [...npcs.notes(), ...(weather?.notes() ?? [])].sort((a, b) => a.at - b.at);
   /** The sky moved: every sheet is computed again, and every screen hears about it. */
   const weatherChanged = (): void => {
-    for (const slug of Object.keys(sheets)) sheets[slug] = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
+    for (const slug of Object.keys(sheets)) sheets[slug] = sheetOf(slug);
     for (const c of connected.values()) send(c.socket, { type: 'weather', weather: weatherFor(c.role) });
     broadcastAll({ type: 'sheets', sheets });
     broadcastSceneNotes();
@@ -328,7 +330,7 @@ export async function start(
     for (const c of connected.values()) send(c.socket, questionsFor(c));
   };
   const characterFileChanged = (slug: string): void => {
-    sheets[slug] = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
+    sheets[slug] = sheetOf(slug);
     const plans = computeRestPlans(ROOT, charactersDir)[slug];
     if (plans !== undefined) restPlans[slug] = plans;
     broadcastAll({ type: 'sheets', sheets });
@@ -406,8 +408,17 @@ export async function start(
   // `weather` is built further down, once the state folder is known: until then a sheet
   // is computed without the scene, and the sheets are computed again the moment it is.
   let weather: SceneWeather | null = null;
-  const sheetEffectsOf = (slug: string): HolotableEffect[] => [...effectsOf(slug), ...(weather?.effects() ?? [])];
+  // Parts in weapons (F-088): their effects count like the weather's, worked out once the
+  // homebrew items are known, and again whenever they change.
+  let parts: Record<string, ReturnType<typeof partsOf>> = {};
+  const sheetEffectsOf = (slug: string): HolotableEffect[] => [...effectsOf(slug), ...(weather?.effects() ?? []), ...(parts[slug]?.effects ?? [])];
   const sheets = computeSummaries(ROOT, charactersDir, sheetEffectsOf);
+  /** One character's card: the engine's numbers, and the parts in its weapons (F-088). */
+  function sheetOf(slug: string): SheetSummary {
+    const summary = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
+    const own = parts[slug]?.parts ?? [];
+    return own.length === 0 ? summary : { ...summary, weaponParts: own };
+  }
   const restPlans = computeRestPlans(ROOT, charactersDir);
   const repoDir = options.repoDir ?? ROOT;
   const stateDir = options.stateDir ?? join(ROOT, 'state');
@@ -511,7 +522,7 @@ export async function start(
   for (const problem of weatherData.problems) console.log(`  ${problem}`);
   // A weather left on when the laptop died is on again now, so the sheets must say so.
   if (weather.effects().length > 0) {
-    for (const slug of Object.keys(sheets)) sheets[slug] = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
+    for (const slug of Object.keys(sheets)) sheets[slug] = sheetOf(slug);
   }
   if (demo && !existsSync(homebrewFile(tableDir)) && existsSync(homebrewFile(stateDir))) {
     mkdirSync(dirname(homebrewFile(tableDir)), { recursive: true });
@@ -526,6 +537,20 @@ export async function start(
   for (const problem of scenarioData.problems) console.log(`  Увага: ${problem}`);
   const readHomebrew = () => withScenarioItems(loadHomebrew(homebrewDir), scenarioData.scenario);
   let homebrew = readHomebrew();
+  const modificationsDir = join(dirname(charactersDir), 'modifications');
+  /** The parts in everyone's weapons, read again: the files, the homebrew items, the book. */
+  const refreshParts = (): void => {
+    const defs = homebrewDefs(homebrew) as Record<string, HomebrewPart>;
+    const next: typeof parts = {};
+    for (const slug of Object.keys(sheets)) {
+      const loaded = loadModifications(modificationsDir, slug);
+      if (loaded.problem !== null) console.log(`  Увага: ${loaded.problem}`);
+      next[slug] = partsOf(loaded.raw, compendium, defs);
+    }
+    parts = next;
+    for (const slug of Object.keys(sheets)) sheets[slug] = sheetOf(slug);
+  };
+  refreshParts();
   for (const problem of homebrew.problems) console.log(`  Увага: ${problem}`);
   // Looked up by names screens send: no prototype, so "__proto__" finds nothing (F-070).
   const homebrewItems: Record<string, ReturnType<typeof itemsOf>> = Object.create(null) as Record<string, ReturnType<typeof itemsOf>>;
@@ -585,7 +610,7 @@ export async function start(
   const publish = (event: GameEvent): void => {
     broadcastAll({ type: 'event', event, state: state.one(event.character) ?? {} });
     if (event.changes.some((c) => c.field === 'holotableEffects') && sheets[event.character] !== undefined) {
-      sheets[event.character] = computeSummary(ROOT, charactersDir, event.character, sheetEffectsOf(event.character));
+      sheets[event.character] = sheetOf(event.character);
       broadcastAll({ type: 'sheets', sheets });
     }
   };
@@ -1956,6 +1981,9 @@ export async function start(
         }
         homebrew = readHomebrew();
         matchHomebrew();
+        // A part described by a homebrew item now gives what the item says (F-088).
+        refreshParts();
+        broadcastAll({ type: 'sheets', sheets });
         broadcastAll({ type: 'homebrew', items: homebrewItems, problems: homebrew.problems });
         for (const c of connected.values()) if (c.role === 'gm') send(c.socket, homebrewFileMessage());
         return;

@@ -25,6 +25,7 @@ import { HandoutDesk, Handouts } from './Handouts.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
+import { WeaponPartsLine } from './Parts.js';
 import { CompanionLevelPage, LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
 import { RankPage, ShipLevelLinks, TierPage } from './ShipLevels.js';
 import { ShipPrintLinks } from './ShipSheet.js';
@@ -1277,6 +1278,7 @@ export function WeaponsPanel({ sheet, counts }: { sheet: SheetSummary; counts: W
               {counts === 'app' && <small> · разом {signed(a.toHit)}</small>}
             </span>
             <AttackHintLine sheet={sheet} index={i} />
+            <WeaponPartsLine parts={sheet.weaponParts?.find((w) => w.weapon === a.name)?.parts} />
           </li>
         ))}
       </ul>
