@@ -31,6 +31,7 @@ import { loadCompendium } from '../packages/compendium/src/index.js';
 import { loadShips } from '../apps/server/src/ships.js';
 import { crewProblems, loadDeployments } from '../apps/server/src/deployments.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
+import { loadGlossary } from '../apps/server/src/glossary.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { ShipSheet, shipSheetsFrom } from '../apps/web/src/ShipSheet.js';
 
@@ -45,6 +46,8 @@ const deployments = loadDeployments(DEPLOYMENTS);
 const partySheets = computeSummaries(root, CHARACTERS);
 /** What the book makes the attack: the ship's Wisdom (+1) plus the gunner's bonus (+2). */
 const BOOK_ATTACK = 3;
+/** The owner's glossary, as the page has it: ability names in Ukrainian. */
+const { terms } = loadGlossary(join(root, 'state'));
 
 let server: Server | null = null;
 afterEach(async () => {
@@ -58,7 +61,7 @@ const sheetHtml = (state: ShipState = {}): string => renderToStaticMarkup(create
   sheets: partySheets,
   deployments: deployments.byCharacter,
   party: {},
-  glossary: {},
+  glossary: terms,
   mode: 'both' as const,
   session: 1,
   printedAt: new Date('2026-11-21T20:00:00Z'),
@@ -91,30 +94,34 @@ describe('F-031 · лист корабля на екрані', () => {
     expect(max.shields, 'щити з рушія').toBe(22);
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(text).toContain('Мандрівна Зоря');
-    expect(text, 'корпус рівно 38, а не 380').toMatch(/Корпус: 38 \(5d8\)/);
-    expect(text).toMatch(/Щити: 22 ·/);
-    expect(text).toMatch(/регенерація 12 за хід/);
-    expect(text).toMatch(/КБ: 11(?!\d)/);
-    expect(text).toMatch(/Зменшення шкоди: 3(?!\d)/);
-    expect(text, 'трюм із листа').toContain('Трюм: 75 т');
-    expect(text).toContain('Мінімальний екіпаж: 3');
-    expect(text).toContain('Сюїти: 5 з 5');
+    // F-131 put the sheet on paper in the shape of the character sheets; the numbers and
+    // their boundaries are the same as F-075 verified.
+    expect(text, 'корпус рівно 38, а не 380').toMatch(/Максимум корпусу 38 5d8/);
+    expect(text).toMatch(/Максимум щитів 22 регенерація 12 за хід/);
+    expect(html, 'КБ 11 у шильді КБ').toMatch(/paper-ac-value.*?<span>11<\/span>/);
+    expect(text).toMatch(/зменшення шкоди 3(?!\d)/);
+    expect(text, 'трюм із листа').toContain('Трюм 75 т');
+    expect(text).toMatch(/(?<!\d)3 Мінімальний екіпаж/);
+    expect(text).toContain('Сюїти 5 з 5');
     expect(text, 'слоти після F-077: зайнято 13, вільно 17 з 30').toContain('зайнято 13, вільно 17 з 30');
-    expect(text).toContain('Паливо: 30');
+    expect(text).toMatch(/Паливо 30(?!\d)/);
   });
 
   it('характеристики, сейви й рух — усі шість і обидва числа', () => {
     const text = sheetHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    for (const short of ['СИЛ', 'СПР', 'СТА', 'ІНТ', 'МУД', 'ХАР']) expect(text).toContain(short);
-    expect(text).toContain('Швидкість: 300 фт');
-    expect(text).toContain('Поворотність: 150 фт');
+    for (const name of ['Сила', 'Спритність', 'Статура', 'Інтелект', 'Мудрість', 'Харизма']) expect(text).toContain(name);
+    expect(text).toMatch(/(?<!\d)300 Швидкість, фт/);
+    expect(text).toMatch(/(?<!\d)150 Поворотність, фт/);
     // Saves written in the ship's own file are marked; the rest are plain numbers. The
     // proficiencies come from the sheet's `savingThrowProficiencies`, not from the tier
     // — the tier of «Мандрівна Зоря» is 0 and it still has two.
     const proficient = Object.entries(zorya.savingThrows).filter(([, v]) => v.proficient).map(([k]) => k);
     expect(zorya.tier, 'тір цього корабля — нульовий').toBe(0);
     expect(proficient, 'а володіння сейвами в листі є').toEqual(['Strength', 'Dexterity']);
-    expect(sheetHtml()).toContain('class="proficient"');
+    const at = (from: string, to: string): string => text.slice(text.indexOf(from), text.indexOf(to));
+    expect(at('Сила', 'Спритність'), 'сейв Сили з володінням').toMatch(/● [+-]\d+ Рятівний кидок/);
+    expect(at('Спритність', 'Статура'), 'сейв Спритності з володінням').toMatch(/● [+-]\d+ Рятівний кидок/);
+    expect(at('Статура', 'Інтелект'), 'сейв Статури — без').toMatch(/○ [+-]\d+ Рятівний кидок/);
     expect(text, 'і сказано, що це лише частка корабля').toContain('частка корабля');
     expect(text).toContain('додає до цього числа свій бонус');
     expect(text, 'жодного слова про тір').not.toContain('володіння сейвом від тіра');
@@ -192,7 +199,7 @@ describe('F-031 · лист корабля на екрані', () => {
       ...(one as NonNullable<typeof one>), mode: 'both' as const, printedAt: new Date(),
     }));
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    expect(text).toMatch(/Корпус: 38 \(5d8\)/);
+    expect(text).toMatch(/Максимум корпусу 38 5d8/);
     expect(text).toContain(`+${BOOK_ATTACK}`);
     expect(text).toContain('Алістер — Gunner');
     // The page is reachable: `?as=ship` must route to this page and nothing else.
@@ -219,10 +226,10 @@ describe('F-031 · лист корабля на екрані', () => {
   it('стан на момент друку й застереження рушія не ховаються', () => {
     const hurt = sheetHtml({ hullPointsLost: 5, shieldPointsLost: 22, fuelUsed: 4, systemDamage: 2, conditions: [] });
     const text = hurt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    expect(text).toContain('корпус 33/38');
-    expect(text).toContain('щити 0/22');
-    expect(text).toContain('паливо 26/30');
-    expect(text).toContain('пошкодження систем 2');
+    expect(text).toMatch(/5d8 · на момент друку: 33\/38/);
+    expect(text).toMatch(/за хід · на момент друку: 0\/22/);
+    expect(text).toContain('Паливо 30 · на момент друку 26/30');
+    expect(text, 'пошкодження систем 2 з 6 — закреслено дві клітинки').toMatch(/рівень ☒☒☐☐☐☐ Пошкодження систем/);
     if (zorya.warnings.length > 0) {
       expect(text).toContain('Застереження рушія');
       expect(text).toContain(zorya.warnings[0] as string);

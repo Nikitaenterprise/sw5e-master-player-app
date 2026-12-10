@@ -11,6 +11,7 @@
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import {
   DEPLOYMENTS,
+  SHIP_SYSTEM_NAMES,
   showTerm,
   shipMaxima,
   type CharacterState,
@@ -24,34 +25,31 @@ import {
   type TermMode,
 } from '@holotable/protocol';
 import { name } from './characters.js';
-import { feet } from './Print.js';
+import { SIZE, both } from './Print.js';
+import {
+  Ability, ArmorClass, Group, Panel, Pill, Sheet, SheetHeader, SkillRow, Ticks, Vital, WeaponTable, signed,
+} from './paper.js';
 import { readMode } from './terms.js';
 import { RoleCards } from './RoleCards.js';
 
-const ABILITIES: { key: string; short: string }[] = [
-  { key: 'Strength', short: 'СИЛ' },
-  { key: 'Dexterity', short: 'СПР' },
-  { key: 'Constitution', short: 'СТА' },
-  { key: 'Intelligence', short: 'ІНТ' },
-  { key: 'Wisdom', short: 'МУД' },
-  { key: 'Charisma', short: 'ХАР' },
-];
+const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
-const signed = (n: number): string => (n >= 0 ? `+${n}` : String(n));
-
-/** A line of the sheet: what it is called, and what it says. */
-function Line({ label, children }: { label: string; children: ReactNode }): JSX.Element {
+/** A fact of the sheet: what it is called on the left, the number on the right. */
+function Fact({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
-    <p className="s-line">
-      <b>{label}:</b> {children}
-    </p>
+    <div className="paper-skill">
+      <span className="paper-what">{label}</span>
+      <b>{children}</b>
+    </div>
   );
 }
 
 /**
- * The sheet of one ship. Everything comes from the engine's summary and the state the
- * server sent with it; the only arithmetic here is "what is left", which the GM's panel
- * does the same way.
+ * The sheet of one ship, on A4 in the shape of the character sheets (F-131): the same
+ * paper kit, three columns, what is computed printed and what changes in play left blank
+ * for a pencil. Everything comes from the engine's summary and the state the server sent
+ * with it; the only arithmetic here is "what is left", which the GM's panel does the
+ * same way.
  */
 export function ShipSheet({
   summary,
@@ -80,6 +78,8 @@ export function ShipSheet({
   problems?: string[];
 }): JSX.Element {
   const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
+  const narrow = (kind: TermKind, english: string): string =>
+    showTerm(glossary, mode === 'en' ? 'en' : 'uk', kind, english);
   const max = shipMaxima(summary, state);
   const left = {
     hull: Math.max(0, max.hull - (state.hullPointsLost ?? 0)),
@@ -100,120 +100,74 @@ export function ShipSheet({
   // System damage of 4 or more halves the maxima (the book's table). The sheet shows
   // what the ship IS, so a halved number must say why it is halved.
   const halved = max.hull < summary.hull.max;
-  const head = [summary.model, summary.size, `тір ${summary.tier}`, summary.role]
-    .filter((part) => part !== undefined && part !== '')
-    .join(' · ');
+  const damage = state.systemDamage ?? 0;
+  const conditions = state.conditions ?? [];
+  const usedPower = state.powerDiceUsed ?? {};
+  const saves = state.destructionSaves ?? { successes: 0, failures: 0 };
+  const anyProficient = ABILITIES.some((a) => summary.savingThrows[a]?.proficient === true);
 
   return (
-    <article className="s-sheet">
-      <header className="s-head">
-        <h1>{summary.name}</h1>
-        <p className="s-sub">{head}</p>
-      </header>
+    <Sheet>
+      <SheetHeader
+        name={summary.name}
+        caption="Назва корабля"
+        fields={[
+          { label: 'Модель', value: summary.model ?? '—' },
+          { label: 'Розмір і тір', value: `${both(mode, SIZE[summary.size], summary.size)} · тір ${summary.tier}` },
+          { label: 'Роль', value: summary.role === '' ? '—' : summary.role },
+          { label: 'Мінімальний екіпаж', value: summary.minimumCrew === null ? '—' : summary.minimumCrew },
+        ]}
+      />
 
-      <div className="s-grid">
-        <section className="s-block">
-          <h2>Корпус і щити</h2>
-          {halved && (
-            <p className="s-line s-alarm">
-              Пошкодження систем {state.systemDamage ?? 0}: максимуми корпусу, щитів і регенерації тут
-              <b> різані навпіл</b>, як велить книга. Паспортні числа корабля — удвічі більші.
+      <div className="sheet-columns">
+        <section className="sheet-col-abilities">
+          <Group label="Характеристики й сейви">
+            {ABILITIES.map((key) => (
+              <Ability
+                key={key}
+                name={narrow('ability', key)}
+                modifier={summary.abilities[key]?.modifier ?? 0}
+                score={summary.abilities[key]?.score ?? '—'}
+              >
+                <SkillRow
+                  mark={summary.savingThrows[key]?.proficient === true ? 'proficient' : 'none'}
+                  modifier={summary.savingThrows[key]?.modifier ?? 0}
+                  name="Рятівний кидок"
+                />
+              </Ability>
+            ))}
+            <p className="paper-legend">
+              Сейв тут — <b>частка корабля</b>. Сейв кидає той, хто за станцією, і додає до цього числа свій
+              бонус майстерності — за книгою корабельний сейв складається з обох.
+              {anyProficient ? ' ● — володіння сейвом, як вписано в лист корабля.' : ' Володінь сейвами в листі корабля не вписано.'}
             </p>
-          )}
-          <Line label="Корпус">
-            <b>{max.hull}</b> ({summary.hull.dice.count}{summary.hull.dice.size}
-            {halved ? ', повний корпус' : ''}
-            {halved ? ` ${summary.hull.max}` : ''}) · зараз {left.hull}
-          </Line>
-          {summary.shields === null ? (
-            <Line label="Щити">немає</Line>
-          ) : (
-            <Line label="Щити">
-              <b>{max.shields}</b> · регенерація {max.regeneration} за хід · зараз {left.shields}
-              {summary.shields.capacity !== '' && (
-                <small> · множник ємності з книги {summary.shields.capacity} — максимум уже порахований із ним</small>
-              )}
-            </Line>
-          )}
-          <Line label="КБ"><b>{summary.armorClass}</b></Line>
-          <Line label="Зменшення шкоди"><b>{summary.damageReduction}</b></Line>
+          </Group>
         </section>
 
-        <section className="s-block">
-          <h2>Характеристики й сейви</h2>
-          <table className="s-abilities">
-            <thead>
-              <tr>
-                <th />
-                {ABILITIES.map((a) => <th key={a.key}>{a.short}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th>значення</th>
-                {ABILITIES.map((a) => <td key={a.key}>{summary.abilities[a.key]?.score ?? '—'}</td>)}
-              </tr>
-              <tr>
-                <th>модифікатор</th>
-                {ABILITIES.map((a) => <td key={a.key}>{signed(summary.abilities[a.key]?.modifier ?? 0)}</td>)}
-              </tr>
-              <tr className="s-saves">
-                <th>сейв</th>
-                {ABILITIES.map((a) => (
-                  <td key={a.key} className={summary.savingThrows[a.key]?.proficient === true ? 'proficient' : undefined}>
-                    {signed(summary.savingThrows[a.key]?.modifier ?? 0)}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-          <p className="s-legend">
-            Це <b>частка корабля</b>. Сейв кидає той, хто за станцією, і додає до цього числа свій бонус
-            майстерності — за книгою корабельний сейв складається з обох.
-            {ABILITIES.some((a) => summary.savingThrows[a.key]?.proficient === true)
-              ? ' ● — володіння сейвом, як вписано в лист корабля.'
-              : ' Володінь сейвами в листі корабля не вписано.'}
-          </p>
-        </section>
+        <section className="sheet-col-main">
+          <div className="sheet-row">
+            <Pill value={summary.speed === null ? '—' : summary.speed} label="Швидкість, фт" />
+            <Pill value={summary.turning === null ? '—' : summary.turning} label="Поворотність, фт" />
+          </div>
+          <ArmorClass value={summary.armorClass}>
+            <div className="paper-legend">зменшення шкоди {summary.damageReduction} — від броні, при влучанні атакою</div>
+          </ArmorClass>
 
-        <section className="s-block">
-          <h2>Рух</h2>
-          <Line label="Швидкість">{summary.speed === null ? '—' : feet(summary.speed)}</Line>
-          <Line label="Поворотність">{summary.turning === null ? '—' : feet(summary.turning)}</Line>
-        </section>
-
-        <section className="s-block">
-          <h2>Живлення</h2>
-          <Line label="Кубик">{summary.power.die}</Line>
-          <Line label="Відновлення за хід">{summary.power.recovery}</Line>
-          <Line label="Центральний запас">{summary.power.central}</Line>
-          <Line label="На кожну систему">{summary.power.perSystem}</Line>
-        </section>
-
-        <section className="s-block s-wide">
           <h2>Зброя</h2>
           {summary.weapons.length === 0 ? (
-            <p className="s-line">Зброї в листі немає.</p>
+            <p className="paper-legend">Зброї в листі немає.</p>
           ) : (
-            <table className="s-weapons">
-              <thead>
-                <tr><th>Зброя</th><th>Влучання</th><th>Шкода</th><th>Кріплення</th><th>Дистанція</th><th>Властивості</th></tr>
-              </thead>
-              <tbody>
-                {summary.weapons.map((w, i) => (
-                  <tr key={`${w.name}-${i}`}>
-                    <td>{w.name}</td>
-                    <td>{gun.total === null ? `${signed(summary.weaponAbilityModifier)} + ?` : signed(gun.total)}</td>
-                    <td>{w.damage} {term('damage', w.damageType)}</td>
-                    <td>{w.turret ? 'турельна' : 'нерухома'} · {w.mounting}</td>
-                    <td>{w.range === null ? '—' : `${w.range.normal}/${w.range.long}`}</td>
-                    <td className="s-props">{w.properties.join(', ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <WeaponTable
+              rows={summary.weapons.map((w) => ({
+                name: w.name,
+                toHit: gun.total === null ? `${signed(summary.weaponAbilityModifier)} + ?` : signed(gun.total),
+                damage: `${w.damage} ${narrow('damage', w.damageType)}`,
+                range: w.range === null ? '—' : `${w.range.normal}/${w.range.long}`,
+                under: [w.turret ? 'турельна' : 'нерухома', w.mounting, ...w.properties].join(' · '),
+              }))}
+            />
           )}
-          <p className="s-legend">
+          <p className="paper-legend">
             {gun.total === null ? (
               <>
                 Влучання: Мудрість корабля {signed(summary.weaponAbilityModifier)} <b>плюс бонус майстерності
@@ -225,32 +179,14 @@ export function ShipSheet({
                 майстерності навідника ({gun.who} {signed(gun.bonus as number)}). Стане інший — число інше.
               </>
             )}
-            {' '}Корабельні назви тут англійською, як у книзі: глосарій їх поки не знає (F-091).
+            {' '}Вид у таблиці — дистанція в футах, звичайна/далека.
           </p>
-        </section>
 
-        <section className="s-block">
-          <h2>Місткість</h2>
-          <Line label="Трюм">{summary.cargoTons === null ? '—' : `${summary.cargoTons} т`}</Line>
-          <Line label="Паливо">
-            {summary.fuelCapacity === null ? '—' : <>{summary.fuelCapacity} · зараз {left.fuel}</>}
-          </Line>
-          <Line label="Мінімальний екіпаж">{summary.minimumCrew === null ? '—' : summary.minimumCrew}</Line>
-          <Line label="Сюїти">
-            {summary.suites.used} з {summary.suites.max}
-            {summary.suites.capacity === null ? '' : ` · селять ${summary.suites.capacity}`}
-          </Line>
-          <Line label="Слоти модифікацій">
-            зайнято {summary.modificationSlots.used}, вільно {Math.max(0, summary.modificationSlots.max - summary.modificationSlots.used)} з {summary.modificationSlots.max}
-          </Line>
-        </section>
-
-        <section className="s-block s-wide">
           <h2>Екіпаж і станції</h2>
           {summary.crew.length === 0 ? (
-            <p className="s-line">У листі корабля екіпаж не розставлений.</p>
+            <p className="paper-legend">У листі корабля екіпаж не розставлений.</p>
           ) : (
-            <ul className="s-crew">
+            <div className="sheet-crew">
               {summary.crew.map((c) => {
                 const sheetsOf = deployments[c.character] ?? [];
                 const own = sheetsOf.find((d) => d.deployment === c.deployment);
@@ -259,64 +195,143 @@ export function ShipSheet({
                 const elsewhere = own === undefined ? sheetsOf.map((d) => d.deployment) : [];
                 const tired = typeof party[c.character]?.exhaustion === 'number' ? (party[c.character]?.exhaustion as number) : 0;
                 return (
-                  <li key={c.character}>
-                    <b>{name(c.character)}</b> — {c.deployment}
-                    {own === undefined ? (
-                      elsewhere.length === 0
-                        ? <small> · листа посади немає</small>
-                        : <small className="s-alarm"> · листа посади на цю станцію немає (у листі: {elsewhere.join(', ')})</small>
-                    ) : (
-                      <>
-                        <small> · ранг {own.rank}{own.specialty ? ' · спеціальність' : ''}</small>
-                        {own.techniques.length > 0 && (
-                          <div className="s-crew-line">
-                            Прийоми: {own.techniques.join(' · ')}
-                          </div>
-                        )}
-                        {own.ventures.length > 0 && (
-                          <div className="s-crew-line">
-                            Авантюри: {own.ventures.join(' · ')}
-                          </div>
-                        )}
-                        <div className="s-crew-line s-quiet">
-                          На ранзі {own.rank} книга дає прийомів {own.allowed.techniques}, авантюр {own.allowed.ventures}.
-                        </div>
-                      </>
+                  <div key={c.character} className="sheet-crew-row">
+                    <p>
+                      <b>{name(c.character)} — {c.deployment}</b>
+                      {own === undefined ? (
+                        elsewhere.length === 0
+                          ? <span className="paper-note"> · листа посади немає</span>
+                          : <span className="paper-note"> · листа посади на цю станцію немає (у листі: {elsewhere.join(', ')})</span>
+                      ) : (
+                        <span className="paper-note"> · ранг {own.rank}{own.specialty ? ' · спеціальність' : ''}</span>
+                      )}
+                      {tired > 0 && <span className="paper-note"> · виснаження {tired}</span>}
+                    </p>
+                    {own !== undefined && own.techniques.length > 0 && (
+                      <p className="paper-legend">Прийоми: {own.techniques.join(' · ')}</p>
                     )}
-                    {tired > 0 && <small className="s-alarm"> · виснаження {tired}</small>}
-                  </li>
+                    {own !== undefined && own.ventures.length > 0 && (
+                      <p className="paper-legend">Авантюри: {own.ventures.join(' · ')}</p>
+                    )}
+                  </div>
                 );
               })}
-            </ul>
+              {(() => {
+                const ranks = [...new Set(summary.crew.flatMap((c) =>
+                  (deployments[c.character] ?? []).filter((d) => d.deployment === c.deployment)
+                    .map((d) => `${d.rank}:${d.allowed.techniques}:${d.allowed.ventures}`)))];
+                return ranks.map((r) => {
+                  const [rank, techniques, ventures] = r.split(':');
+                  return (
+                    <p key={r} className="paper-legend">
+                      На ранзі {rank} книга дає прийомів {techniques}, авантюр {ventures}.
+                    </p>
+                  );
+                });
+              })()}
+            </div>
           )}
+        </section>
+
+        <section className="sheet-col-vitals">
+          <Vital label="Максимум корпусу" value={max.hull} write={false}>
+            <div className="paper-legend">
+              {summary.hull.dice.count}{summary.hull.dice.size} · на момент друку: {left.hull}/{max.hull}
+              {halved ? ` · повний корпус ${summary.hull.max}` : ''}
+            </div>
+          </Vital>
+          <Vital label="Поточний корпус" />
+          {summary.shields === null ? (
+            <Panel label="Щити" plain><span className="paper-legend">немає</span></Panel>
+          ) : (
+            <>
+              <Vital label="Максимум щитів" value={max.shields} write={false}>
+                <div className="paper-legend">
+                  регенерація {max.regeneration} за хід · на момент друку: {left.shields}/{max.shields}
+                </div>
+              </Vital>
+              <Vital label="Поточні щити" />
+            </>
+          )}
+          {halved && (
+            <p className="paper-legend">
+              Пошкодження систем {damage}: максимуми корпусу, щитів і регенерації тут <b>різані навпіл</b>, як
+              велить книга. Паспортні числа корабля — удвічі більші.
+            </p>
+          )}
+          <Panel label="Кубики корпусу" plain>
+            <div className="paper-skill">
+              <span className="paper-what">{summary.hull.dice.count} × {summary.hull.dice.size}</span>
+              <Ticks total={summary.hull.dice.count} />
+            </div>
+          </Panel>
+          <Panel label="Живлення" plain>
+            <div className="paper-skill">
+              <span className="paper-what">центральний запас</span>
+              <Ticks total={summary.power.central} used={usedPower.central ?? 0} />
+            </div>
+            {SHIP_SYSTEM_NAMES.map((system) => (
+              <div key={system} className="paper-skill">
+                <span className="paper-what">{SYSTEM[system]}</span>
+                <Ticks total={summary.power.perSystem} used={usedPower.systems?.[system] ?? 0} />
+              </div>
+            ))}
+            <div className="paper-legend">кубик {summary.power.die} · відновлення {summary.power.recovery} за хід</div>
+          </Panel>
+          <Panel label="Пошкодження систем" plain>
+            <div className="paper-skill">
+              <span className="paper-what">рівень</span>
+              <Ticks total={6} used={damage} />
+            </div>
+            {conditions.length > 0 && <div className="paper-legend">{conditions.join(', ')}</div>}
+          </Panel>
+          <Panel label="Рятівні від руйнування" plain>
+            <div className="paper-skill"><span className="paper-what">успіх</span><Ticks total={3} used={saves.successes} /></div>
+            <div className="paper-skill"><span className="paper-what">провал</span><Ticks total={3} used={saves.failures} /></div>
+          </Panel>
         </section>
       </div>
 
-      {(summary.warnings.length > 0 || problems.length > 0) && (
-        <section className="s-block s-wide s-warnings">
-          <h2>Застереження рушія</h2>
-          <ul>
-            {[...summary.warnings, ...problems].map((w) => <li key={w}>{w}</li>)}
-          </ul>
-        </section>
-      )}
+      <section className="sheet-bottom">
+        <div>
+          <h2>Місткість</h2>
+          <div className="sheet-hold">
+            <Fact label="Трюм">{summary.cargoTons === null ? '—' : `${summary.cargoTons} т`}</Fact>
+            <Fact label="Паливо">
+              {summary.fuelCapacity === null ? '—' : `${summary.fuelCapacity} · на момент друку ${left.fuel}/${summary.fuelCapacity}`}
+            </Fact>
+            <Fact label="Сюїти">
+              {summary.suites.used} з {summary.suites.max}
+              {summary.suites.capacity === null ? '' : ` · селять ${summary.suites.capacity}`}
+            </Fact>
+            <Fact label="Слоти модифікацій">
+              зайнято {summary.modificationSlots.used}, вільно {Math.max(0, summary.modificationSlots.max - summary.modificationSlots.used)} з {summary.modificationSlots.max}
+            </Fact>
+          </div>
+          {(summary.warnings.length > 0 || problems.length > 0) && (
+            <>
+              <h2>Застереження рушія</h2>
+              {[...summary.warnings, ...problems].map((w) => <p key={w} className="paper-legend">{w}</p>)}
+            </>
+          )}
+        </div>
+        <Panel label="Нотатки">
+          <div className="paper-lines" style={{ height: '27.6mm' }} />
+        </Panel>
+      </section>
 
-      <footer className="s-foot">
-        <p>
-          <b>На момент друку:</b> корпус {left.hull}/{max.hull}
-          {summary.shields === null ? '' : ` · щити ${left.shields}/${max.shields}`}
-          {summary.fuelCapacity === null ? '' : ` · паливо ${left.fuel}/${summary.fuelCapacity}`}
-          {(state.conditions ?? []).length > 0 ? ` · ${(state.conditions ?? []).join(', ')}` : ''}
-          {(state.systemDamage ?? 0) > 0 ? ` · пошкодження систем ${state.systemDamage ?? 0}` : ''}
-        </p>
-        <p className="s-legend">
-          Надруковано {printedAt.toLocaleDateString('uk-UA')} · сесія {String(session).padStart(2, '0')} · числа
-          рахує рушій Holotable з листа в `state/ships/` і правил книги
-        </p>
+      <footer className="sheet-foot">
+        <span>{summary.name} · Лист корабля</span>
+        <span>сесія {String(session).padStart(2, '0')} · {printedAt.toLocaleDateString('uk-UA')}</span>
       </footer>
-    </article>
+    </Sheet>
   );
 }
+
+/** The five systems power dice are stored in, by the book's names (SotG). */
+const SYSTEM: Record<string, string> = {
+  communications: 'звʼязок', engines: 'двигуни', shields: 'щити', sensors: 'сенсори', weapons: 'зброя',
+};
 
 /**
  * What the page hands to each sheet, taken out of one server answer. A pure function on
@@ -472,7 +487,7 @@ export function ShipSheetPage(): JSX.Element {
     return <p className="print-message">У `state/ships/` немає жодного листа корабля — покласти його туди може лише власник.</p>;
   }
   return (
-    <div className="print-root s-root">
+    <div className="print-root">
       <div className="print-toolbar">
         <button type="button" onClick={() => window.print()}>Друкувати</button>
         <span>{plan.text} У вікні друку — «Зберегти як PDF».</span>

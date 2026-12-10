@@ -162,13 +162,13 @@ export function PrintPage(): JSX.Element {
 }
 
 /** The book's sizes and creature types, for the companion's header (F-130). */
-const SIZE: Record<string, string> = {
+export const SIZE: Record<string, string> = {
   Tiny: 'Крихітний', Small: 'Малий', Medium: 'Середній', Large: 'Великий', Huge: 'Величезний', Gargantuan: 'Гігантський',
 };
 const CREATURE: Record<string, string> = { Droid: 'Дроїд', Beast: 'Звір' };
 
 /** Ukrainian, English or both, as the glossary shows a term — for words it does not hold. */
-const both = (mode: TermMode, uk: string | undefined, en: string): string =>
+export const both = (mode: TermMode, uk: string | undefined, en: string): string =>
   uk === undefined || mode === 'en' ? en : mode === 'uk' ? uk : `${uk} (${en})`;
 
 /**

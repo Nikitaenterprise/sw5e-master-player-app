@@ -811,32 +811,6 @@ a.ref-link:hover { color: var(--accent); }
 }
 .ship-crew { list-style: none; padding: 0; margin: .4rem 0; font-size: .9rem; display: flex; flex-direction: column; gap: .15rem; }
 
-/* The ship's sheet (F-031): one page per ship, print-ready like the character sheets. */
-.s-sheet { max-width: 48rem; margin: 0 auto 1.5rem; padding: 1rem 1.2rem; background: var(--panel); border: 1px solid var(--border); }
-.s-head h1 { margin: 0; font-size: 1.5rem; }
-.s-sub { margin: .1rem 0 .6rem; color: var(--muted); font-size: .9rem; }
-.s-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1.2rem; }
-.s-block { break-inside: avoid; }
-.s-block h2 { font-size: .95rem; margin: .2rem 0 .3rem; border-bottom: 1px solid var(--border); padding-bottom: .15rem; }
-.s-wide { grid-column: 1 / -1; }
-.s-line { margin: .15rem 0; font-size: .88rem; }
-.s-legend { margin: .2rem 0 0; color: var(--muted); font-size: .76rem; }
-.s-abilities, .s-weapons { width: 100%; border-collapse: collapse; font-size: .85rem; }
-.s-abilities th, .s-abilities td, .s-weapons th, .s-weapons td { border: 1px solid var(--border); padding: .15rem .3rem; text-align: center; }
-.s-abilities th:first-child { text-align: left; color: var(--muted); font-weight: 400; }
-.s-weapons th, .s-weapons td { text-align: left; }
-.s-weapons .s-props { color: var(--muted); font-size: .78rem; }
-.s-saves td.proficient { font-weight: 700; }
-.s-saves td.proficient::after { content: ' ●'; font-size: .6rem; vertical-align: super; }
-.s-crew { list-style: none; padding: 0; margin: .2rem 0; display: flex; flex-direction: column; gap: .3rem; font-size: .88rem; }
-.s-crew small { color: var(--muted); }
-.s-crew-line { color: var(--muted); font-size: .8rem; }
-.s-quiet { font-style: italic; }
-.s-alarm { color: var(--bad); }
-.s-warnings ul { margin: .2rem 0; padding-left: 1.1rem; font-size: .82rem; color: var(--muted); }
-.s-foot { margin-top: .6rem; border-top: 1px solid var(--border); padding-top: .3rem; }
-.s-foot p { margin: .1rem 0; font-size: .82rem; }
-
 /* The weather's timer (F-072). */
 .weather-timer { margin: .5rem 0 0; border-top: 1px solid var(--border); padding-top: .4rem; }
 .weather-timer h3 { margin: 0 0 .2rem; font-size: .95rem; }
@@ -874,9 +848,9 @@ a.ref-link:hover { color: var(--accent); }
 /* The app's screen styles for lists and headings must not leak onto paper: the same
    leak F-030 caught once on the character sheet, found again here by the F-031 review.
    Without this a crew member printed as a dark panel with its lines side by side. */
-.s-sheet ul, .role-card ul { display: block; gap: 0; }
-.s-sheet li, .role-card li { display: block; background: none; border: none; padding: 0; color: inherit; }
-.s-sheet h1, .s-sheet h2, .s-sheet b, .role-card h2, .role-card h3, .role-card h4, .role-card b { color: inherit; }
+.role-card ul { display: block; gap: 0; }
+.role-card li { display: block; background: none; border: none; padding: 0; color: inherit; }
+.role-card h2, .role-card h3, .role-card h4, .role-card b { color: inherit; }
 
 @media print {
   /* Paper: no sky behind the sheet (F-114). */
@@ -884,15 +858,11 @@ a.ref-link:hover { color: var(--accent); }
   body::before, body::after { display: none; }
   /* A real A4 box with margins: `@page` has none, so each sheet keeps its own. 296mm,
      not 297, so rounding never adds a blank page. */
-  .s-sheet, .role-card { width: 210mm; min-height: 296mm; padding: 9mm 10mm; box-sizing: border-box; }
+  .role-card { width: 210mm; min-height: 296mm; padding: 9mm 10mm; box-sizing: border-box; }
   .role-card { max-width: none; margin: 0; border: none; background: #fff; color: #000; page-break-before: always; }
   .role-meta, .role-who, .role-parts, .role-foot { color: #444; }
   .role-card h3 { border-color: #999; }
-  .s-sheet { max-width: none; margin: 0; border: none; background: #fff; color: #000; page-break-after: always; }
-  .s-sheet:last-child { page-break-after: auto; }
-  .s-abilities th, .s-abilities td, .s-weapons th, .s-weapons td { border-color: #999; }
-  .s-sub, .s-legend, .s-crew small, .s-crew-line, .s-warnings ul { color: #444; }
-  .s-sheet h1, .s-sheet h2, .role-card h2, .role-card h3 { color: #111; }
+  .role-card h2, .role-card h3 { color: #111; }
 }
 
 /* F-098: what is left of a consumable, and the folded list of used-up ones */
@@ -1106,9 +1076,9 @@ input, select, textarea { font-size: max(16px, 1rem) !important; }
 .look-toggles button[aria-pressed="true"] { color: var(--gold); }
 
 /* Paper stays black on white: no sky, no gold headings, no glowing numbers (F-114). */
-.a4 h1, .a4 h2, .a4 h3, .s-sheet h1, .s-sheet h2, .s-sheet h3, .role-card h2, .role-card h3,
+.a4 h1, .a4 h2, .a4 h3, .role-card h2, .role-card h3,
 .print-root h1, .print-root h2, .print-root h3 { color: inherit; letter-spacing: normal; }
-.a4 b, .s-sheet b, .role-card b { text-shadow: none; }
+.a4 b, .role-card b { text-shadow: none; }
 
 /* ── The player's phone (F-101): status strip, urgent strips, five tabs ───────── */
 main.player { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); gap: 12px; }

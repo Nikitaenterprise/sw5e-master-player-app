@@ -364,3 +364,8 @@
   .paper-sheet { page-break-after: always; }
   .paper-sheet:last-child { page-break-after: auto; }
 }
+
+/* The ship's sheet (F-131): the crew one row per seat, the hold in two columns. */
+.sheet-crew-row { margin: 0 0 1.6mm; }
+.sheet-crew-row p { margin: 0; }
+.sheet-hold { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; }

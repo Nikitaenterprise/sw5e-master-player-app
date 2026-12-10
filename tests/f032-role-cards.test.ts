@@ -161,10 +161,10 @@ describe('F-032 · шість карток станцій', () => {
 describe('F-032 · картки на папері', () => {
   it('екранні стилі списків і заголовків не течуть на аркуш картки', () => {
     const css = readFileSync(join(root, 'apps', 'web', 'src', 'style.css'), 'utf8');
-    expect(css, 'панелі рядків скинуті для картки').toMatch(/\.s-sheet li, \.role-card li \{[^}]*background: none/);
-    expect(css, 'і горизонтальна розкладка рядків теж').toMatch(/\.s-sheet li, \.role-card li \{[^}]*display: block/);
+    expect(css, 'панелі рядків скинуті для картки').toMatch(/\.role-card li \{[^}]*background: none/);
+    expect(css, 'і горизонтальна розкладка рядків теж').toMatch(/\.role-card li \{[^}]*display: block/);
     const print = css.slice(css.lastIndexOf('@media print'));
-    expect(print, 'картка має поля аркуша, бо @page їх не має').toMatch(/\.s-sheet, \.role-card \{[^}]*padding: 9mm 10mm/);
+    expect(print, 'картка має поля аркуша, бо @page їх не має').toMatch(/\.role-card \{[^}]*padding: 9mm 10mm/);
     expect(print, 'і заголовки на папері темні').toMatch(/\.role-card h2, \.role-card h3 \{ color: #111/);
   });
 });
