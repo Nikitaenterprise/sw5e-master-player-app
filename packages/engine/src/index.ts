@@ -527,3 +527,7 @@ export {
   DIFFICULTIES, DIFFICULTY_UK, DIFFICULTY_SHAPE, ASSUMED_ENEMY_ARMOR_CLASS,
   type Difficulty, type FighterProfile, type PartyProfile, type EncounterBudget,
 } from './encounter.js';
+export {
+  monsterProfile, pickEnemies, statedDamage, statedAttackBonus, MAX_OF_ONE_KIND,
+  type EnemyProfile, type EnemyGroup, type GeneratedEncounter,
+} from './generator.js';

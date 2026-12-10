@@ -129,6 +129,10 @@ import type { RawShip } from '../../../packages/schema/src/rawShip.js';
 import type { RawDeploymentSheet } from '../../../packages/schema/src/rawDeployment.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
+import {
+  partyProfile, encounterBudget, pickEnemies, monsterProfile, DIFFICULTIES,
+  type Difficulty, type EnemyProfile,
+} from '../../../packages/engine/src/index.js';
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
@@ -427,6 +431,18 @@ export async function start(
   const glossary = loadGlossary(stateDir);
   // Short Ukrainian lines for the printed sheet (F-143); a missing file costs nothing.
   const summaries = loadSummaries(stateDir);
+  // The bestiary read through the generator's eyes (F-079). Kept per party armour
+  // class, because that is the only part of the party the numbers depend on.
+  const enemyProfileCache = new Map<number, EnemyProfile[]>();
+  const enemyProfiles = (partyArmorClass: number): EnemyProfile[] => {
+    const cached = enemyProfileCache.get(partyArmorClass);
+    if (cached !== undefined) return cached;
+    const built = compendium.all('monster')
+      .map((doc) => monsterProfile(doc, partyArmorClass))
+      .filter((profile): profile is EnemyProfile => profile !== null);
+    enemyProfileCache.set(partyArmorClass, built);
+    return built;
+  };
   if (glossary.problem !== null) console.log(`  Увага: ${glossary.problem}`);
   // The editor's list of terms: computed once, like the sheets (F-033).
   const compendium = loadCompendium({ root: ROOT });
@@ -1361,6 +1377,47 @@ export async function start(
       // A word in the glossary (F-033): the GM edits, the file is written, and every
       // screen gets the new glossary at once.
       // Finding any compendium term to translate (F-052). Read-only, GM only.
+      // The fight generator (F-079): a proposal, never a change. Nothing reaches the
+      // fight until the GM presses the button that puts them there — the ordinary "add enemies".
+      if ((data as { type?: unknown }).type === 'generate-encounter') {
+        if (who.role !== 'gm') {
+          send(socket, { type: 'refused', reason: 'бій генерує майстер' });
+          return;
+        }
+        const asked = String((data as { difficulty?: unknown }).difficulty ?? 'normal');
+        const difficulty = (DIFFICULTIES as readonly string[]).includes(asked) ? asked as Difficulty : 'normal';
+        const rawSeed = (data as { seed?: unknown }).seed;
+        const seed = typeof rawSeed === 'number' && Number.isFinite(rawSeed)
+          ? Math.abs(Math.trunc(rawSeed)) % 1000000
+          : Math.abs(Date.now()) % 1000000;
+        const party = partyProfile(Object.values(sheets), (slug) => state.one(slug) ?? {});
+        const budget = encounterBudget(party, difficulty);
+        const encounter = pickEnemies(budget, party, enemyProfiles(party.armorClassAverage), seed);
+        send(socket, {
+          type: 'encounter-proposal',
+          difficulty,
+          seed,
+          budget: {
+            rounds: budget.rounds,
+            enemyHitPoints: budget.enemyHitPoints,
+            enemyDamagePerRound: budget.enemyDamagePerRound,
+            hitPointsAtStake: budget.hitPointsAtStake,
+            notes: budget.notes,
+          },
+          party: {
+            standing: party.standing,
+            hitPointsNow: party.hitPointsNow,
+            hitPointsMax: party.hitPointsMax,
+            damagePerRound: party.damagePerRound,
+            armorClassAverage: party.armorClassAverage,
+            freshness: party.freshness,
+            explain: party.explain,
+          },
+          encounter,
+        });
+        return;
+      }
+
       if ((data as { type?: unknown }).type === 'glossary-search') {
         if (who.role !== 'gm') {
           send(socket, { type: 'refused', reason: 'глосарій править майстер' });

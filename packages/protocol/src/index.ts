@@ -52,6 +52,58 @@ export interface GlossarySearch {
   q: string;
 }
 
+/** GM → server: propose enemies for a fight of this difficulty (F-079). */
+export interface GenerateEncounter {
+  type: 'generate-encounter';
+  /** 'warmup' | 'normal' | 'hard' | 'deadly'; anything else is refused. */
+  difficulty: string;
+  /** Another idea from the same budget. Absent means "pick one". */
+  seed?: number;
+}
+
+/**
+ * Server → the GM who asked: what it would put against the party, and why (F-079).
+ * A proposal only — nothing is in the fight until the GM puts it there.
+ */
+export interface EncounterProposal {
+  type: 'encounter-proposal';
+  difficulty: string;
+  seed: number;
+  budget: {
+    rounds: number;
+    enemyHitPoints: number;
+    enemyDamagePerRound: number;
+    hitPointsAtStake: number;
+    notes: string[];
+  };
+  party: {
+    standing: number;
+    hitPointsNow: number;
+    hitPointsMax: number;
+    damagePerRound: number;
+    armorClassAverage: number;
+    freshness: number;
+    explain: Explanation;
+  };
+  /** Null when the bestiary has nothing that fits — said out loud, not hidden. */
+  encounter: {
+    groups: {
+      key: string;
+      name: string;
+      count: number;
+      hitPointsEach: number;
+      armorClass: number;
+      challenge: string;
+      damagePerRoundEach: number;
+    }[];
+    hitPoints: number;
+    damagePerRound: number;
+    fit: { hitPoints: number; damage: number };
+    why: string;
+    notes: string[];
+  } | null;
+}
+
 export type ToServer =
   | Hello
   | RawChoiceMessage
@@ -67,6 +119,7 @@ export type ToServer =
   | CloseSession
   | GlossarySet
   | GlossarySearch
+  | GenerateEncounter
   | CombatStart
   | CombatRoll
   | CombatTurn
@@ -143,6 +196,7 @@ export interface ErrorMessage {
 }
 
 export type FromServer =
+  | EncounterProposal
   | Welcome
   | ClientList
   | ErrorMessage

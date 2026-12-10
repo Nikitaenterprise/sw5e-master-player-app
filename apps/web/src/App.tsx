@@ -15,7 +15,8 @@ import { name, LABELS } from './characters.js';
 import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
-import { ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+import {
+  type EncounterProposal, ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -413,6 +414,8 @@ export function GmScreen({
             setEnemyConditions={(enemy, list) => controls.current?.setEnemyConditions(enemy, list)}
             setEnemyEffects={(enemy, list) => controls.current?.setEnemyEffects(enemy, list)}
             conditionChoices={conditionChoices}
+            generate={(difficulty, seed) => controls.current?.generateEncounter(difficulty, seed)}
+            proposal={snapshot.encounter}
           />
         )}
 
@@ -2589,6 +2592,8 @@ export function CombatBoard({
   conditionChoices,
   party,
   rest,
+  generate,
+  proposal,
 }: {
   combat: CombatState | null;
   start: (space?: boolean) => void;
@@ -2608,6 +2613,10 @@ export function CombatBoard({
   /** Effects on enemies (F-084): a number or advantage/disadvantage, with a duration. */
   setEnemyEffects?: (enemy: string, list: HolotableEffect[]) => void;
   conditionChoices?: string[];
+  /** Ask for enemies that fit a fight of this difficulty (F-079). */
+  generate?: (difficulty: string, seed?: number) => void;
+  /** What the server proposed last time, with the budget it came from. */
+  proposal?: EncounterProposal | null;
 }): JSX.Element {
   const term = useTerm();
   const [ending, setEnding] = useState(false);
@@ -2703,9 +2712,98 @@ export function CombatBoard({
                 : <AddEnemies add={addEnemies} />}
             </div>
           )}
+          {addEnemies !== undefined && generate !== undefined && combat.space !== true && (
+            <Generator generate={generate} proposal={proposal ?? null} add={addEnemies} />
+          )}
         </div>
       </div>
     </section>
+  );
+}
+
+/** The four difficulties, in the words the GM reads. A test holds them to the engine's. */
+const DIFFICULTY_WORDS: { key: string; word: string; hint: string }[] = [
+  { key: 'warmup', word: 'Розминка', hint: 'два раунди, 15% здоровʼя' },
+  { key: 'normal', word: 'Нормальний', hint: 'три раунди, 30% здоровʼя' },
+  { key: 'hard', word: 'Важкий', hint: 'чотири раунди, половина здоровʼя' },
+  { key: 'deadly', word: 'Можуть загинути', hint: 'пʼять раундів, три чверті здоровʼя' },
+];
+
+/**
+ * The fight generator (F-079). The GM says how hard, the server says who — out of the
+ * bestiary, against the budget this party can take right now (F-078) — and says why.
+ * Nothing is in the fight until the GM queues it: until then it is only a suggestion.
+ */
+function Generator(
+  { generate, proposal, add }:
+  { generate: (difficulty: string, seed?: number) => void; proposal: EncounterProposal | null; add: (monster: string, count: number, hp?: number) => void },
+): JSX.Element {
+  const term = useTerm();
+  const [sent, setSent] = useState(false);
+  const encounter = proposal?.encounter ?? null;
+  return (
+    <div className="combat-generate">
+      <h3>Згенерувати бій</h3>
+      <div className="buttons">
+        {DIFFICULTY_WORDS.map((level) => (
+          <button
+            key={level.key}
+            type="button"
+            className={proposal?.difficulty === level.key ? 'chosen' : ''}
+            onClick={() => { setSent(false); generate(level.key); }}
+          >
+            {level.word}
+            <small>{level.hint}</small>
+          </button>
+        ))}
+      </div>
+      {proposal !== null && (
+        <div className="proposal">
+          {encounter === null ? (
+            <p className="hint">Під цей бюджет у бестіарії нічого не підійшло. Спробуй іншу складність.</p>
+          ) : (
+            <>
+              <ul className="proposal-list">
+                {encounter.groups.map((group) => (
+                  <li key={group.key}>
+                    <b><TermLink kind="monster" english={group.name}>{term('monster', group.name)}</TermLink> × {group.count}</b>
+                    <small>
+                      CR {group.challenge} · {group.hitPointsEach} ХП · КБ {group.armorClass} ·{' '}
+                      {group.damagePerRoundEach} шкоди за раунд
+                    </small>
+                  </li>
+                ))}
+              </ul>
+              <p className="proposal-why">{encounter.why}</p>
+              <details>
+                <summary>Звідки це число</summary>
+                <ul className="proposal-notes">
+                  {[...encounter.notes, ...proposal.budget.notes].map((note) => <li key={note}>{note}</li>)}
+                  <li>
+                    Партія: {proposal.party.standing} на ногах, {proposal.party.hitPointsNow} з{' '}
+                    {proposal.party.hitPointsMax} ХП, {proposal.party.damagePerRound} шкоди за раунд.
+                  </li>
+                </ul>
+              </details>
+              <div className="buttons">
+                <button type="button" onClick={() => { setSent(false); generate(proposal.difficulty); }}>Ще раз</button>
+                <button
+                  type="button"
+                  className="next-turn"
+                  onClick={() => {
+                    for (const group of encounter.groups) add(group.key, group.count);
+                    setSent(true);
+                  }}
+                >
+                  У чергу
+                </button>
+              </div>
+              {sent && <p className="hint">Поставлено в чергу бою — далі як завжди.</p>}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

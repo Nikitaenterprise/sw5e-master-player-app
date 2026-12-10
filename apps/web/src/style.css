@@ -1494,3 +1494,14 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .weapon-parts li { display: block; background: none; border: 0; padding: .05rem 0; }
 .weapon-parts .by-hand { color: var(--muted); }
 .weapon-parts .mismatch { color: var(--waiting); }
+
+/* The fight generator on the GM's board (F-079): a proposal, visibly not yet a fight. */
+.combat-generate { margin-top: 1rem; }
+.combat-generate .buttons button small { display: block; font-weight: 400; color: var(--muted); font-size: .72rem; }
+.combat-generate .buttons button.chosen { border-color: var(--gold); color: var(--gold); }
+.proposal { margin-top: .6rem; border: 1px solid var(--border); border-left: 3px solid var(--gold); padding: .6rem .7rem; }
+.proposal-list { list-style: none; margin: 0 0 .5rem; padding: 0; display: grid; gap: .35rem; }
+.proposal-list li { display: flex; flex-direction: column; }
+.proposal-list small { color: var(--muted); font-size: .76rem; }
+.proposal-why { margin: 0 0 .5rem; }
+.proposal-notes { margin: .3rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: .8rem; }
