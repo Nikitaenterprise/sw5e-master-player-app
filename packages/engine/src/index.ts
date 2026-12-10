@@ -53,6 +53,8 @@ export interface SkillValue {
 export interface PendingChoice {
   /** Where it comes from, in the words the GM reads: the feat or species, by name. */
   source: string;
+  /** Which part of the sheet the choice belongs in, once made (F-135). */
+  origin: 'species' | 'feat';
   amount: number;
   options: AbilityName[] | 'any';
 }
@@ -137,7 +139,7 @@ function speciesIncrease(
   for (const increase of option.increases) {
     const names = increase.abilities ?? [];
     if (increase.anyAbilityCount !== undefined) {
-      pending.push({ source: `вид «${raw.species.name}»`, amount: increase.amount, options: 'any' });
+      pending.push({ source: `вид «${raw.species.name}»`, origin: 'species', amount: increase.amount, options: 'any' });
       warnings.push(
         `вид «${raw.species.name}» дає +${increase.amount} на вільний вибір `
         + `(${increase.anyAbilityCount} раз), і в листі цього вибору немає`,
@@ -155,6 +157,7 @@ function speciesIncrease(
     }
     pending.push({
       source: `вид «${raw.species.name}»`,
+      origin: 'species',
       amount: increase.amount,
       options: names.map((n) => toAbility(String(n))).filter((a): a is AbilityName => a !== undefined),
     });
@@ -243,6 +246,7 @@ function featIncrease(
     }
     pending.push({
       source: `риса «${name}»`,
+      origin: 'feat',
       amount: 1,
       options: options.includes('any')
         ? 'any'

@@ -4,3 +4,6 @@ reference/
 .cache/
 .DS_Store
 *.log
+# The file as it was before the app wrote a choice into it (F-135); git keeps the history.
+state/characters/**/*.bak
+*.tmp

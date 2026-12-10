@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
+import { rebase, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -75,6 +75,8 @@ export interface Snapshot {
   npcs: SceneNpc[];
   /** The scene's trace for the GM's feed — NPCs and weather — oldest first (F-085, F-086). */
   sceneNotes: SceneNote[];
+  /** Choices written into the characters' files, oldest first (F-135). The GM's alone. */
+  rawNotes: RawNote[];
   /** The scene's weather: what is on, what can be turned on (F-086). */
   weather: WeatherNow | null;
   /** This player's own station card, when the GM has seated them (F-061). */
@@ -116,6 +118,7 @@ export const EMPTY: Snapshot = {
   systemDamageLevels: [],
   npcs: [],
   sceneNotes: [],
+  rawNotes: [],
   weather: null,
   roleCard: null,
   roleShip: null,
@@ -267,6 +270,10 @@ export interface Controls {
   shipPower: (ship: string, from: string, to: string) => void;
   /** A feature's effect on its owner and the allies picked. GM only (F-069). */
   useFeature: (character: string, feature: string, allies: string[]) => void;
+  /** Write a choice into the character's own file (F-135). */
+  writeChoice: (character: string, choice: RawChoice) => void;
+  /** Take a written choice back. */
+  undoRaw: (event: string) => void;
   /** Write one item into the homebrew file, or delete it with null. GM only (F-068). */
   setHomebrewItem: (name: string, def: HomebrewDef | null) => void;
   /**
@@ -381,6 +388,9 @@ export function connect(
           break;
         case 'npcs':
           update({ npcs: m.npcs });
+          break;
+        case 'raw-notes':
+          update({ rawNotes: m.notes });
           break;
         case 'scene-notes':
           update({ sceneNotes: m.notes });
@@ -582,6 +592,16 @@ export function connect(
     withdrawHandout: (handout, from) => {
       if (socket?.readyState !== 1) return;
       const message: ToServer = { type: 'handout-withdraw', handout, from };
+      socket.send(JSON.stringify(message));
+    },
+    writeChoice: (character, choice) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'raw-choice', character, choice };
+      socket.send(JSON.stringify(message));
+    },
+    undoRaw: (event) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'raw-undo', event };
       socket.send(JSON.stringify(message));
     },
     useFeature: (whom, feature, allies) => {

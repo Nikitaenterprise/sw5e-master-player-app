@@ -6,12 +6,30 @@
 // chosen and, where the book names them, the options. Making the choice is F-135…F-138;
 // here the GM sees that it is owed and what it is.
 import type { JSX } from 'react';
-import type { ChoiceGap, LevelGain, TermKind } from '@holotable/protocol';
+import type { ChoiceGap, LevelGain, RawChoice, TermKind } from '@holotable/protocol';
 
 const signed = (n: number): string => (n >= 0 ? `+${n}` : String(n));
 
-/** The choices still owed, one chip each; a chip opens to say what to choose. */
-export function ChoiceGaps({ gaps }: { gaps: ChoiceGap[] }): JSX.Element | null {
+const ABILITY_UK: Record<string, string> = {
+  Strength: 'Сила', Dexterity: 'Спритність', Constitution: 'Статура',
+  Intelligence: 'Інтелект', Wisdom: 'Мудрість', Charisma: 'Харизма',
+};
+
+/**
+ * The choices still owed, one chip each; a chip opens to say what to choose. Where the
+ * app knows the field the choice belongs in (F-135), the options are buttons that write
+ * it into the character's file — after a yes, since it is the owner's file.
+ */
+export function ChoiceGaps({
+  gaps,
+  who = '',
+  write,
+}: {
+  gaps: ChoiceGap[];
+  /** The character's name, for the question before writing. */
+  who?: string;
+  write?: (choice: RawChoice) => void;
+}): JSX.Element | null {
   if (gaps.length === 0) return null;
   return (
     <div className="choice-gaps">
@@ -21,6 +39,24 @@ export function ChoiceGaps({ gaps }: { gaps: ChoiceGap[] }): JSX.Element | null 
           <p>Треба вибрати: {gap.choose}.</p>
           {gap.options !== undefined && gap.options.length > 0 && (
             <p className="hint">Варіанти: {gap.options.join(' · ')}</p>
+          )}
+          {write !== undefined && gap.write !== undefined && (
+            <p className="buttons choice-write">
+              {gap.write.abilities.map((ability) => (
+                <button
+                  key={ability}
+                  type="button"
+                  onClick={() => {
+                    const uk = ABILITY_UK[ability] ?? ability;
+                    if (confirm(`Записати в лист${who === '' ? '' : ` ${who}`}: +1 ${uk}? Відкотити можна в «Що сталося».`)) {
+                      write({ kind: 'species-ability', ability });
+                    }
+                  }}
+                >
+                  +1 {ABILITY_UK[ability] ?? ability}
+                </button>
+              ))}
+            </p>
           )}
         </details>
       ))}

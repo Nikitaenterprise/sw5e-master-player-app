@@ -54,6 +54,8 @@ export interface GlossarySearch {
 
 export type ToServer =
   | Hello
+  | RawChoiceMessage
+  | RawUndoMessage
   | Intent
   | Rest
   | CloseSession
@@ -161,7 +163,8 @@ export type FromServer =
   | WeatherMessage
   | ShipsMessage
   | RoleCardMessage
-  | RestedMessage;
+  | RestedMessage
+  | RawNotesMessage;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Events (ADR 0002). The event log is the single source of truth. Lines are only appended.
@@ -855,6 +858,8 @@ export interface ChoiceGap {
   /** What exactly has to be chosen. */
   choose: string;
   options?: string[];
+  /** Present when the GM's screen can write the choice into the sheet (F-135). */
+  write?: { kind: 'species-ability'; abilities: string[] };
 }
 
 /** What one more level of a class gives, by the book (F-134). */
@@ -2106,7 +2111,7 @@ export interface CombatEvent {
 }
 
 /** A line of the log: character state, the fight, a handout, an NPC, the scene. */
-export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent;
+export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The ship at the table (F-060). A ship is a living thing like a character: its state
@@ -3583,4 +3588,102 @@ export const MISMATCH_MARK = '≠';
 export function countedNote(what: string, roll: number, said: number, byApp: number): string {
   const head = `${what}: випало ${roll}, гравець каже ${said}`;
   return said === byApp ? `${head} (лист: ${byApp})` : `${MISMATCH_MARK} ${head}, лист каже ${byApp}`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Choices written into the character's own file (F-135).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * One value in the raw sw5e.com sheet, before and after (ADR 0001: the file keeps its
+ * own format). `path` walks the JSON: ["species", "abilityScoreImprovement"].
+ */
+export interface RawChange {
+  path: (string | number)[];
+  from: unknown;
+  to: unknown;
+}
+
+/**
+ * A line of the log: a choice written into `state/characters/source-exports/<slug>.json`.
+ * The log line goes first, the file second; the two hashes let a restart tell whether
+ * the file got the write (it says `fileAfter`), lost it to a power cut (it still says
+ * `fileBefore`), or was changed by hand since — and then it is left alone.
+ */
+export interface RawEvent {
+  id: string;
+  at: number;
+  author: Author;
+  type: 'character.raw';
+  character: string;
+  changes: RawChange[];
+  /** What was chosen, as the GM reads it in the feed. */
+  text: string;
+  /** sha256 of the file's text before the write, and after it. */
+  fileBefore: string;
+  fileAfter: string;
+  /** Id of the line this one takes back. */
+  undoes?: string;
+}
+
+export function isRawEvent(line: LogLine): line is RawEvent {
+  return line.type === 'character.raw';
+}
+
+/** A choice the GM makes for a character. Each kind writes the sw5e.com field it belongs in. */
+export type RawChoice =
+  /** The species' "+1 of your choice" (Mon Calamari: Intelligence or Wisdom). */
+  | { kind: 'species-ability'; ability: string };
+
+/** GM → server: write this choice into the character's file. */
+export interface RawChoiceMessage {
+  type: 'raw-choice';
+  character: string;
+  choice: RawChoice;
+}
+
+/** GM → server: take a written choice back. */
+export interface RawUndoMessage {
+  type: 'raw-undo';
+  event: string;
+}
+
+/** A line of the feed about a written choice; `undone` — a later line has taken it back. */
+export interface RawNote {
+  id: string;
+  at: number;
+  character: string;
+  text: string;
+  isUndo: boolean;
+  undone: boolean;
+}
+
+/** Server → GM: the written choices, oldest first. Rebuilt from the log. */
+export interface RawNotesMessage {
+  type: 'raw-notes';
+  notes: RawNote[];
+}
+
+const ABILITY_KEYS = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
+
+export function parseRawChoice(data: unknown): RawChoiceMessage | string {
+  if (typeof data !== 'object' || data === null) return 'не вибір';
+  const o = data as Record<string, unknown>;
+  if (o['type'] !== 'raw-choice') return 'не вибір';
+  if (typeof o['character'] !== 'string' || o['character'] === '' || o['character'].length > 80) return 'не названо персонажа';
+  const choice = o['choice'] as Record<string, unknown> | null;
+  if (typeof choice !== 'object' || choice === null) return 'не сказано, що вибрано';
+  if (choice['kind'] === 'species-ability') {
+    if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
+    return { type: 'raw-choice', character: o['character'], choice: { kind: 'species-ability', ability: choice['ability'] } };
+  }
+  return 'такого вибору застосунок ще не вміє записувати';
+}
+
+export function parseRawUndo(data: unknown): RawUndoMessage | string {
+  if (typeof data !== 'object' || data === null) return 'не відкат';
+  const o = data as Record<string, unknown>;
+  if (o['type'] !== 'raw-undo') return 'не відкат';
+  if (typeof o['event'] !== 'string' || o['event'] === '' || o['event'].length > 80) return 'не названо, що відкотити';
+  return { type: 'raw-undo', event: o['event'] };
 }

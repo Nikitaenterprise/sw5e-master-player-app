@@ -6,7 +6,7 @@
 // devices on the local network see the same thing in real time.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rmSync } from 'node:fs';
 import { dirname, join, normalize, extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -91,6 +91,9 @@ import {
   inventoryOf,
   parseCombatStart,
   parseEnemyShipsAdd,
+  parseRawChoice,
+  parseRawUndo,
+  type RawEvent,
   type CatalogKind,
   type CatalogRow,
 } from '@holotable/protocol';
@@ -108,6 +111,7 @@ import { CrewStations } from './crew.js';
 import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.js';
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
+import { choiceChanges, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
@@ -195,7 +199,13 @@ export function demoOptions(root: string): Options {
   const eventsDir = demoEventsDir(root);
   // The whole demo folder goes: the log and the table settings alike start clean.
   rmSync(dirname(eventsDir), { recursive: true, force: true });
-  return { demo: true, eventsDir };
+  // Since F-135 a choice is written into the character's own file. The demo writes into
+  // its own copy of the characters, so accepting a feature never touches the owner's.
+  const source = join(root, 'state', 'characters');
+  if (!existsSync(source)) return { demo: true, eventsDir };
+  const characters = join(dirname(eventsDir), 'characters');
+  cpSync(source, characters, { recursive: true });
+  return { demo: true, eventsDir, charactersDir: join(characters, 'source-exports') };
 }
 
 /** Said to the GM when the demo's session is closed: nothing went to git, on purpose. */
@@ -215,6 +225,10 @@ export async function start(
   const charactersDir = options.charactersDir ?? join(ROOT, 'state', 'characters', 'source-exports');
   // Companions live next to the source exports (F-039): state/characters/companions.
   const companionsDir = options.companionsDir ?? join(dirname(charactersDir), 'companions');
+  // Choices written into the characters' files (F-135). Before anything reads a file: a
+  // write the log holds but a power cut kept out of the file goes in now.
+  const rawLines = log.readAll().raws;
+  for (const said of reconcileRaw(charactersDir, rawLines)) console.log(`  ${said}`);
   const state = new State(log, charactersDir, companionsDir);
   // Handouts (F-071): from every session played, so last session's letter is still there.
   const handouts: HandoutLine[] = log.readAll().handouts;
@@ -242,6 +256,20 @@ export async function start(
     for (const c of connected.values()) send(c.socket, { type: 'weather', weather: weatherFor(c.role) });
     broadcastAll({ type: 'sheets', sheets });
     broadcastSceneNotes();
+  };
+  /**
+   * A character's own file changed (F-135): its card, its rests and the feed are worked
+   * out again, and every screen hears about it — no restart.
+   */
+  const characterFileChanged = (slug: string): void => {
+    sheets[slug] = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
+    const plans = computeRestPlans(ROOT, charactersDir)[slug];
+    if (plans !== undefined) restPlans[slug] = plans;
+    broadcastAll({ type: 'sheets', sheets });
+    // The raw sheet the homebrew items are matched against is the file's, so it is read again.
+    raws[slug] = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
+    matchHomebrew();
+    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
   };
   const broadcastSceneNotes = (): void => {
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'scene-notes', notes: sceneNotes() });
@@ -631,6 +659,7 @@ export async function start(
         send(socket, { type: 'npcs', npcs: npcs.view(hello.role === 'gm' ? 'gm' : 'player') });
         send(socket, { type: 'weather', weather: weatherFor(hello.role) });
         if (hello.role === 'gm') send(socket, { type: 'scene-notes', notes: sceneNotes() });
+        if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
         send(socket, { type: 'briefs', briefs, exhaustion });
@@ -1346,6 +1375,52 @@ export async function start(
           modifiers: [...npc.modifiers, { id: randomUUID().slice(0, 12), source: row.name.slice(0, 60), target: 'all', by: use.character, item: row.name }],
         });
         if (typeof put !== 'string') broadcastNpcs();
+        return;
+      }
+
+      if (kind === 'raw-choice' || kind === 'raw-undo') {
+        if (who.role !== 'gm') {
+          send(socket, { type: 'refused', reason: 'вибір у лист персонажа записує майстер' });
+          return;
+        }
+        let written: RawEvent | { refused: string };
+        if (kind === 'raw-choice') {
+          const asked = parseRawChoice(data);
+          if (typeof asked === 'string') {
+            send(socket, { type: 'refused', reason: asked });
+            return;
+          }
+          if (sheets[asked.character] === undefined) {
+            send(socket, { type: 'refused', reason: 'такого персонажа немає' });
+            return;
+          }
+          let raw: Record<string, unknown>;
+          try {
+            raw = JSON.parse(readFileSync(join(charactersDir, `${asked.character}.json`), 'utf8')) as Record<string, unknown>;
+          } catch {
+            send(socket, { type: 'refused', reason: 'файл персонажа не читається' });
+            return;
+          }
+          const planned = choiceChanges(raw, compendium, asked.choice);
+          if ('refused' in planned) {
+            send(socket, { type: 'refused', reason: planned.refused });
+            return;
+          }
+          written = writeRaw(charactersDir, log, asked.character, planned.changes, planned.text, authorOf());
+        } else {
+          const asked = parseRawUndo(data);
+          if (typeof asked === 'string') {
+            send(socket, { type: 'refused', reason: asked });
+            return;
+          }
+          written = undoRaw(charactersDir, log, rawLines, asked.event, authorOf());
+        }
+        if ('refused' in written) {
+          send(socket, { type: 'refused', reason: written.refused });
+          return;
+        }
+        rawLines.push(written);
+        characterFileChanged(written.character);
         return;
       }
 

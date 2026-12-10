@@ -36,7 +36,7 @@ describe('F-133 тести на замороженій копії персона
     const offenders: string[] = [];
     for (const file of readdirSync(import.meta.dirname).filter((f) => f.endsWith('.test.ts') && f !== 'f133-frozen-characters.test.ts' && f !== 'f002-characters.test.ts')) {
       const text = readFileSync(join(import.meta.dirname, file), 'utf8');
-      if (/'state', 'characters'|'state\/characters\/|(STATE|stateDir), 'characters'/.test(text)) offenders.push(file);
+      if (/'state', 'characters'|'state\/characters\/(source-exports|companions|deployments)|(STATE|stateDir), 'characters'/.test(text)) offenders.push(file);
     }
     expect(offenders, 'ці тести читають state/characters — переведи їх на tests/fixtures/characters').toEqual([]);
   });

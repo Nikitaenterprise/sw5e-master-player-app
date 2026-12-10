@@ -773,10 +773,15 @@ a.ref-link:hover { color: var(--accent); }
 .npc-add { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .4rem; }
 .npc-add button { background: var(--panel); color: var(--text); border: 1px solid var(--border); padding: .25rem .6rem; font: inherit; font-size: .82rem; cursor: pointer; }
 .npc-add button small { display: block; color: var(--muted); font-size: .7rem; }
-.feed .npc-notes { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .5rem; font-size: .82rem; }
-.feed .npc-notes li { color: var(--text); padding: .2rem .4rem; border-left: 2px solid var(--border); }
-.feed .npc-notes small { color: var(--muted); }
-.feed .npc-notes .undo { background: none; border: none; color: var(--muted); font: inherit; font-size: .78rem; text-decoration: underline dotted; cursor: pointer; padding: 0 .2rem; }
+.feed .npc-notes, .feed .raw-notes { display: flex; flex-direction: column; gap: .2rem; margin-bottom: .5rem; font-size: .82rem; }
+.feed .npc-notes li, .feed .raw-notes li { color: var(--text); padding: .2rem .4rem; border-left: 2px solid var(--border); }
+.feed .npc-notes small, .feed .raw-notes small { color: var(--muted); }
+.feed .npc-notes .undo, .feed .raw-notes .undo { background: none; border: none; color: var(--muted); font: inherit; font-size: .78rem; text-decoration: underline dotted; cursor: pointer; padding: 0 .2rem; }
+/* A written choice (F-135): gold edge — it changed the character's own file. */
+.feed .raw-notes li { border-left-color: var(--gold); }
+.feed .raw-notes li.undone { opacity: .55; }
+.choice-write { margin-top: .35rem; gap: .3rem; }
+.choice-write button { font-size: .72rem; padding: .15rem .5rem; }
 .npcs-in-scene { margin: .4rem 0; font-size: .9rem; }
 
 /* Weather as an effect of the scene (F-086). */

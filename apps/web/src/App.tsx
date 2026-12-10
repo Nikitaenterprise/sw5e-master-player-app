@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, StateValue, WhoCounts } from '@holotable/protocol';
+import type { RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, StateValue, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -339,6 +339,7 @@ export function GmScreen({
                   setInspiration={(on) => controls.current?.sendChange(slug, { hasInspiration: on })}
                   setAlignment={(score) => controls.current?.sendChange(slug, { holotableAlignment: score })}
                   changeHp={(changes) => controls.current?.sendChange(slug, changes)}
+                  writeChoice={(choice) => controls.current?.writeChoice(slug, choice)}
                 />
               ))}
             </div>
@@ -507,6 +508,8 @@ export function GmScreen({
           fights={snapshot.fights}
           sceneNotes={snapshot.sceneNotes}
           undoScene={(undo) => controls.current?.undoScene(undo)}
+          rawNotes={snapshot.rawNotes}
+          undoRaw={(id) => controls.current?.undoRaw(id)}
           undo={(row) =>
             // Relative to where the run ended: undo takes back THIS change, and what
             // others did since stays (F-045).
@@ -3181,6 +3184,8 @@ export function Feed({
   fights = [],
   sceneNotes = [],
   undoScene,
+  rawNotes = [],
+  undoRaw,
 }: {
   events: GameEvent[];
   undo: (row: FeedRow) => void;
@@ -3190,6 +3195,10 @@ export function Feed({
   sceneNotes?: SceneNote[];
   /** Take one scene line back (F-090, F-086). Absent — the lines are only shown. */
   undoScene?: (undo: SceneUndo) => void;
+  /** Choices written into the characters' files, oldest first (F-135). */
+  rawNotes?: RawNote[];
+  /** Take a written choice back. Absent — the lines are only shown. */
+  undoRaw?: (id: string) => void;
 }): JSX.Element {
   const now = Date.now();
   const rows = collapse(events).slice(0, 12);
@@ -3206,6 +3215,22 @@ export function Feed({
               {note.text} <small>· {whenText(note.at, now)}</small>
               {undoScene !== undefined && note.undo !== undefined && (
                 <button type="button" className="undo" onClick={() => undoScene(note.undo as SceneUndo)}>
+                  відкотити
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {rawNotes.length > 0 && (
+        <ul className="raw-notes">
+          {[...rawNotes].slice(-6).reverse().map((note) => (
+            <li key={note.id} className={note.undone ? 'undone' : undefined}>
+              <span className="who">{name(note.character)}</span> {note.text}
+              {note.isUndo && <i className="mark"> ↩ відкат</i>}
+              <small> · у листі · {whenText(note.at, now)}</small>
+              {undoRaw !== undefined && !note.isUndo && !note.undone && (
+                <button type="button" className="undo" onClick={() => undoRaw(note.id)}>
                   відкотити
                 </button>
               )}
@@ -3472,10 +3497,13 @@ export function Card({
   setInspiration,
   setAlignment,
   changeHp,
+  writeChoice,
 }: {
   slug: string;
   state: CharacterState;
   sheet: SheetSummary | undefined;
+  /** Write a choice owed by the sheet into the character's file (F-135). Absent — only shown. */
+  writeChoice?: (choice: RawChoice) => void;
   /** What the scene puts on everyone right now (F-086) — the same list for each card. */
   scene?: HolotableEffect[];
   /** The book's conditions to pick from, and how to set the list (F-056). Absent — read only. */
@@ -3547,7 +3575,7 @@ export function Card({
                 .join(' / '),
             ].join(' · ')}
       </p>
-      <ChoiceGaps gaps={sheet.choices ?? []} />
+      <ChoiceGaps gaps={sheet.choices ?? []} who={name(slug)} {...(writeChoice === undefined ? {} : { write: writeChoice })} />
       <NextLevels gains={sheet.nextLevels ?? []} term={term} />
 
       {changeHp !== undefined && <HitPointControls state={state} max={sheet.maxHitPoints} change={changeHp} />}
