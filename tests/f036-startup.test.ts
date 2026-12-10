@@ -94,16 +94,24 @@ describe('F-036 · застосунок справді стартує', () => {
   });
 
   it('кожен .bat спершу перевіряє версію Node — з тієї самої межі, що в package.json', async () => {
-    // Vite 8 and Vitest 5 need Node 22.12. npm only warns about that, and the build then
+    // Vite 8 and Vitest 5 need Node 22.12; the project asks for 26 since 10.12.2026 (rule 10). npm only warns about that, and the build then
     // fails with something unreadable — so the launchers say it first, in one sentence.
     const { meets, requiredRange } = (await import(pathToFileURL(join(root, 'tools', 'check-node.mjs')).href)) as {
       meets: (version: string, range: string) => boolean;
       requiredRange: (root: string) => string;
     };
-    expect(requiredRange(root)).toBe('>=22.12');
+    expect(requiredRange(root)).toBe('>=26.0');
     expect(meets('22.12.0', '>=22.12')).toBe(true);
     expect(meets('v22.11.9', '>=22.12')).toBe(false);
     expect(meets('24.1.0', '>=22.12')).toBe(true);
+    expect(meets('v22.23.3', '>=26.0'), 'Node 22 тепер замалий').toBe(false);
+    expect(meets('26.15.0', '>=26.0')).toBe(true);
+    // npm 11 (Node 26) asks about packages with install scripts and warns on every install
+    // until told. Neither is needed: esbuild takes its ready binary from an optional
+    // package, and fsevents' script is a native-build fallback, which ADR 0004 forbids
+    // anyway. Declined here, so ВСТАНОВИТИ.bat stays quiet for the owner.
+    const scripts = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { allowScripts?: Record<string, boolean> }).allowScripts;
+    expect(scripts, 'скрипти встановлення відхилені явно').toEqual({ esbuild: false, fsevents: false });
     expect(meets(process.versions.node, requiredRange(root)), 'тести самі мусять іти на годящому Node').toBe(true);
     const launchers = ['ВСТАНОВИТИ', 'ЗАПУСТИТИ', 'ТЕСТ-4-ЕКРАНИ', 'ПЕРЕВІРИТИ'];
     // The Mac twins (F-092) say the same with a forward slash.

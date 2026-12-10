@@ -76,7 +76,7 @@ function realClient(port: number, character: string): { controls: Controls; now:
 }
 
 beforeAll(() => {
-  expect(typeof globalThis.WebSocket, 'Node 22 має вбудований WebSocket').toBe('function');
+  expect(typeof globalThis.WebSocket, 'Node має вбудований WebSocket').toBe('function');
 });
 
 describe('F-045 · жодна натиснута зміна не губиться й не задвоюється', () => {
