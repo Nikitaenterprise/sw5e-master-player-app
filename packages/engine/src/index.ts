@@ -522,3 +522,8 @@ export { featureEffects, type FeatureEffect, type FeatureEffectSpec } from './fe
 export { monsterSaves, toMonsterAbility, type MonsterSave } from './monsters.js';
 export { computeShip, tableCell, SHIP_SYSTEMS, type ComputedShip, type ShipWeapon, type ShipSystem } from './ship.js';
 export { enemyShip } from './enemyShip.js';
+export {
+  averageDamage, hitChance, fighterProfile, partyProfile, encounterBudget,
+  DIFFICULTIES, DIFFICULTY_UK, DIFFICULTY_SHAPE, ASSUMED_ENEMY_ARMOR_CLASS,
+  type Difficulty, type FighterProfile, type PartyProfile, type EncounterBudget,
+} from './encounter.js';
