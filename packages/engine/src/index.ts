@@ -55,6 +55,8 @@ export interface PendingChoice {
   source: string;
   /** Which part of the sheet the choice belongs in, once made (F-135). */
   origin: 'species' | 'feat';
+  /** The feat's name, when the choice is a feat's (F-138). */
+  feat?: string;
   amount: number;
   options: AbilityName[] | 'any';
 }
@@ -244,9 +246,17 @@ function featIncrease(
       out[ability] += 1;
       continue;
     }
+    // The choice made at the table, kept in our own namespace (F-138).
+    const chosen = raw.holotable?.featIncreases?.[name];
+    const allowed = options.includes('any') ? true : options.some((o) => toAbility(String(o)) === chosen);
+    if (chosen !== undefined && allowed && toAbility(chosen) !== undefined) {
+      out[toAbility(chosen) as AbilityName] += 1;
+      continue;
+    }
     pending.push({
       source: `риса «${name}»`,
       origin: 'feat',
+      feat: name,
       amount: 1,
       options: options.includes('any')
         ? 'any'

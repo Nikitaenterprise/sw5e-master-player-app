@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
+import { rebase, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -79,6 +79,8 @@ export interface Snapshot {
   rawNotes: RawNote[];
   /** A level called at the table (F-137): the GM sees everyone, a phone sees itself. */
   levelCall: LevelCallMessage['call'];
+  /** Questions about past levels' choices (F-138): the GM's all, a phone its own. */
+  questions: Question[];
   /** The scene's weather: what is on, what can be turned on (F-086). */
   weather: WeatherNow | null;
   /** This player's own station card, when the GM has seated them (F-061). */
@@ -122,6 +124,7 @@ export const EMPTY: Snapshot = {
   sceneNotes: [],
   rawNotes: [],
   levelCall: null,
+  questions: [],
   weather: null,
   roleCard: null,
   roleShip: null,
@@ -282,6 +285,9 @@ export interface Controls {
   sendLevelDraft: (choice: LevelUpChoice) => void;
   confirmLevel: () => void;
   cancelLevel: () => void;
+  /** Ask a player one owed choice; a phone answers it (F-138). */
+  ask: (character: string, gap: string) => void;
+  answer: (question: string, ability: string) => void;
   /** Write one item into the homebrew file, or delete it with null. GM only (F-068). */
   setHomebrewItem: (name: string, def: HomebrewDef | null) => void;
   /**
@@ -402,6 +408,9 @@ export function connect(
           break;
         case 'level-call':
           update({ levelCall: m.call });
+          break;
+        case 'questions':
+          update({ questions: m.questions });
           break;
         case 'scene-notes':
           update({ sceneNotes: m.notes });
@@ -623,6 +632,16 @@ export function connect(
     confirmLevel: () => {
       if (socket?.readyState !== 1) return;
       const message: ToServer = { type: 'level-confirm' };
+      socket.send(JSON.stringify(message));
+    },
+    ask: (character, gap) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'ask', character, gap };
+      socket.send(JSON.stringify(message));
+    },
+    answer: (question, ability) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'answer', question, ability };
       socket.send(JSON.stringify(message));
     },
     cancelLevel: () => {

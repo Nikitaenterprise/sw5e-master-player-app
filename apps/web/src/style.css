@@ -1477,3 +1477,9 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .level-phone { margin: .6rem; padding: .7rem .8rem; border: 1px solid var(--gold); }
 .level-phone h2 { margin: 0 0 .4rem; color: var(--gold); }
 .level-phone .level-options { max-height: 16rem; grid-template-columns: 1fr; }
+
+/* A question about a past level's choice (F-138): on the phone, above the sheet. */
+.phone-questions { margin: .6rem; padding: .7rem .8rem; border: 1px solid var(--gold); }
+.phone-question h2 { margin: 0 0 .3rem; color: var(--gold); }
+.phone-question p { margin: .3rem 0; }
+.choice-ask { font-size: .72rem; padding: .15rem .5rem; }

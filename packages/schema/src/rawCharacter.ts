@@ -314,6 +314,11 @@ export interface HolotableExtension {
   version: number;
   /** Which player (phone) this sheet is bound to. */
   playerId?: string;
+  /**
+   * The "+1 of your choice" a feat gives, chosen (F-138): feat name → ability. sw5e.com
+   * has no field for it, so it lives here. Optional: a sheet without it is as before.
+   */
+  featIncreases?: Record<string, AbilityName>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

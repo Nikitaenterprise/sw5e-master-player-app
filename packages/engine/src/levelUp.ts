@@ -67,7 +67,7 @@ export interface ChoiceGap {
    * How the GM's screen can write this choice into the sheet (F-135), when the app knows
    * the field it belongs in: the abilities to pick from, by their sheet names.
    */
-  write?: { kind: 'species-ability'; abilities: string[] };
+  write?: { kind: 'species-ability' | 'feat-ability'; abilities: string[]; feat?: string };
 }
 
 const ABILITY_UK: Record<string, string> = {
@@ -169,15 +169,21 @@ export function choiceGaps(raw: RawCharacter, compendium: Compendium, pending: P
   }
 
   for (const choice of pending) {
-    // A species' choice between named abilities has its own field in the sw5e.com sheet;
-    // a feat's does not, and a free choice of any ability is a bigger screen (F-136).
-    const writable = choice.origin === 'species' && choice.options !== 'any';
+    // A species' choice between named abilities has its own field in the sw5e.com sheet,
+    // a feat's goes into our own namespace (F-138). A species' free choice of any ability
+    // is part of the bigger species screen, not a one-tap question.
+    const abilities = choice.options === 'any' ? Object.keys(ABILITY_UK) : (choice.options as string[]);
+    const write = choice.origin === 'feat' && choice.feat !== undefined
+      ? { kind: 'feat-ability' as const, abilities, feat: choice.feat }
+      : choice.origin === 'species' && choice.options !== 'any'
+        ? { kind: 'species-ability' as const, abilities }
+        : undefined;
     gaps.push({
       kind: 'ability-choice',
       text: `не вибрано приріст: ${choice.source}`,
       choose: `куди піде +${choice.amount}`,
       options: optionsOf(choice),
-      ...(writable ? { write: { kind: 'species-ability' as const, abilities: choice.options as string[] } } : {}),
+      ...(write === undefined ? {} : { write }),
     });
   }
 

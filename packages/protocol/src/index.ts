@@ -60,6 +60,8 @@ export type ToServer =
   | LevelDraft
   | LevelConfirm
   | LevelCancel
+  | AskPlayer
+  | AnswerQuestion
   | Intent
   | Rest
   | CloseSession
@@ -169,7 +171,8 @@ export type FromServer =
   | RoleCardMessage
   | RestedMessage
   | RawNotesMessage
-  | LevelCallMessage;
+  | LevelCallMessage
+  | QuestionsMessage;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Events (ADR 0002). The event log is the single source of truth. Lines are only appended.
@@ -863,8 +866,8 @@ export interface ChoiceGap {
   /** What exactly has to be chosen. */
   choose: string;
   options?: string[];
-  /** Present when the GM's screen can write the choice into the sheet (F-135). */
-  write?: { kind: 'species-ability'; abilities: string[] };
+  /** Present when the choice can be written into the sheet (F-135, F-138). */
+  write?: { kind: 'species-ability' | 'feat-ability'; abilities: string[]; feat?: string };
 }
 
 /** What one more level of a class gives, by the book (F-134). */
@@ -2116,7 +2119,7 @@ export interface CombatEvent {
 }
 
 /** A line of the log: character state, the fight, a handout, an NPC, the scene. */
-export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent | LevelLine;
+export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent | LevelLine | QuestionLine;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The ship at the table (F-060). A ship is a living thing like a character: its state
@@ -3640,7 +3643,9 @@ export type RawChoice =
   /** The species' "+1 of your choice" (Mon Calamari: Intelligence or Wisdom). */
   | { kind: 'species-ability'; ability: string }
   /** One more level in a class, with every choice that level takes (F-136). */
-  | LevelUpChoice;
+  | LevelUpChoice
+  /** A feat's "+1 of your choice" (F-138), kept in our own namespace of the sheet. */
+  | { kind: 'feat-ability'; feat: string; ability: string };
 
 /** The choices one level-up takes, as the GM's screen sends them (F-136). */
 export interface LevelUpChoice {
@@ -3715,6 +3720,11 @@ export function parseRawChoice(data: unknown): RawChoiceMessage | string {
   if (choice['kind'] === 'species-ability') {
     if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
     return { type: 'raw-choice', character: o['character'], choice: { kind: 'species-ability', ability: choice['ability'] } };
+  }
+  if (choice['kind'] === 'feat-ability') {
+    if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
+    if (typeof choice['feat'] !== 'string' || choice['feat'] === '' || choice['feat'].length > 80) return 'не названо рису';
+    return { type: 'raw-choice', character: o['character'], choice: { kind: 'feat-ability', feat: choice['feat'], ability: choice['ability'] } };
   }
   if (choice['kind'] === 'level-up') {
     const names = (v: unknown): string[] | null =>
@@ -3876,4 +3886,50 @@ export function parseLevelDraft(data: unknown): LevelDraft | string {
   if (typeof choice === 'string') return choice;
   if (choice.choice.kind !== 'level-up') return 'не вибір рівня';
   return { type: 'level-draft', choice: choice.choice };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// "Ask the player" (F-138): one owed choice of a past level, sent to one phone as one
+// question. The answer is written the F-135 way; the question itself is a log line.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** One question on one phone: what is owed and the options, as the gap names them. */
+export interface Question {
+  id: string;
+  character: string;
+  /** The gap, word for word as the GM's chip says it — the key the server finds it by. */
+  text: string;
+  choose: string;
+  write: { kind: 'species-ability' | 'feat-ability'; abilities: string[]; feat?: string };
+}
+
+export type QuestionLine =
+  | { id: string; at: number; author: Author; type: 'question.ask'; question: Question }
+  | { id: string; at: number; author: Author; type: 'question.end'; question: string; reason: 'answered' | 'cancelled' };
+
+export function isQuestionLine(line: LogLine): line is QuestionLine {
+  return line.type === 'question.ask' || line.type === 'question.end';
+}
+
+/** GM → server: ask this character the question of this gap (named by its text). */
+export interface AskPlayer { type: 'ask'; character: string; gap: string }
+/** Player → server: the answer to one question. */
+export interface AnswerQuestion { type: 'answer'; question: string; ability: string }
+/** Server → screens: the open questions — the GM's all, a phone its own. */
+export interface QuestionsMessage { type: 'questions'; questions: Question[] }
+
+export function parseAsk(data: unknown): AskPlayer | string {
+  if (typeof data !== 'object' || data === null) return 'не питання';
+  const o = data as Record<string, unknown>;
+  if (typeof o['character'] !== 'string' || o['character'] === '' || o['character'].length > 80) return 'не названо персонажа';
+  if (typeof o['gap'] !== 'string' || o['gap'] === '' || o['gap'].length > 200) return 'не названо, про що питати';
+  return { type: 'ask', character: o['character'], gap: o['gap'] };
+}
+
+export function parseAnswer(data: unknown): AnswerQuestion | string {
+  if (typeof data !== 'object' || data === null) return 'не відповідь';
+  const o = data as Record<string, unknown>;
+  if (typeof o['question'] !== 'string' || o['question'] === '' || o['question'].length > 80) return 'не названо питання';
+  if (typeof o['ability'] !== 'string' || !ABILITY_KEYS.includes(o['ability'])) return 'такої характеристики немає';
+  return { type: 'answer', question: o['question'], ability: o['ability'] };
 }

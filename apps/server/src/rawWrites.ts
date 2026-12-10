@@ -22,7 +22,7 @@ import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, w
 import { join } from 'node:path';
 import { levelUpMissing, type Author, type LevelUpChoice, type LevelUpPlan, type RawChange, type RawChoice, type RawEvent, type RawNote } from '@holotable/protocol';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
-import { computeSheet, levelUpPlan } from '../../../packages/engine/src/index.js';
+import { computeSheet, levelUpPlan, listFeats } from '../../../packages/engine/src/index.js';
 import type { Compendium, SpeciesDoc } from '../../../packages/compendium/src/index.js';
 import type { Log } from './log.js';
 
@@ -208,6 +208,7 @@ export function choiceChanges(
   choice: RawChoice,
 ): { changes: RawChange[]; text: string } | { refused: string } {
   if (choice.kind === 'level-up') return levelUpChanges(raw as unknown as RawCharacter, compendium, choice);
+  if (choice.kind === 'feat-ability') return featChanges(raw as unknown as RawCharacter, compendium, choice.feat, choice.ability);
   const species = raw['species'] as { name?: string; abilityScoreImprovement?: Record<string, number>; abilityScoreImprovementSelectedOption?: number } | undefined;
   if (species?.name === undefined) return { refused: 'у листі немає виду' };
   const chosen = species.abilityScoreImprovement ?? {};
@@ -298,4 +299,33 @@ export function levelUpChanges(
   const unspent = raw.currentStats.unspentLevels ?? 0;
   if (unspent > 0) changes.push({ path: ['currentStats', 'unspentLevels'], from: unspent, to: unspent - 1 });
   return { changes, text: `рівень ${cls.name} ${cls.levels} → ${cls.levels + 1}: ${said.join(' · ')}` };
+}
+
+/**
+ * A feat's "+1 of your choice" (F-138). sw5e.com has no field for it, so it goes into our
+ * own namespace (ADR 0001): `holotable.featIncreases[feat] = ability`. Only for a feat the
+ * character has and an ability the feat offers.
+ */
+export function featChanges(
+  raw: RawCharacter,
+  compendium: Compendium,
+  feat: string,
+  ability: string,
+): { changes: RawChange[]; text: string } | { refused: string } {
+  const has = listFeats(raw).includes(feat);
+  if (!has) return { refused: `риси «${feat}» у персонажа немає` };
+  const options = compendium.get('feat', feat)?.['abilityScoreIncreases'];
+  if (!Array.isArray(options) || options.length < 2 && options[0] !== 'any') return { refused: `риса «${feat}» вибору приросту не дає` };
+  const allowed = options.includes('any') || options.some((o) => capital(String(o)) === ability);
+  if (!allowed) return { refused: `риса «${feat}» не дає вибору «${ABILITY_UK[ability] ?? ability}»` };
+  if (raw.holotable?.featIncreases?.[feat] !== undefined) return { refused: 'цей приріст уже вибрано' };
+  const before = raw.holotable;
+  return {
+    changes: [{
+      path: ['holotable'],
+      from: before,
+      to: { ...(before ?? {}), version: before?.version ?? 1, featIncreases: { ...(before?.featIncreases ?? {}), [feat]: ability } },
+    }],
+    text: `приріст риси ${feat}: +1 ${ABILITY_UK[ability] ?? ability}`,
+  };
 }

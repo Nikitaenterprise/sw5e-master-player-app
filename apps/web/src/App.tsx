@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, StateValue, WhoCounts } from '@holotable/protocol';
+import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, StateValue, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -24,7 +24,7 @@ import { ItemsEditor } from './ItemsEditor.js';
 import { HandoutDesk, Handouts } from './Handouts.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
-import { ChoiceGaps, NextLevels } from './Levels.js';
+import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
 import { LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
@@ -359,6 +359,13 @@ export function GmScreen({
                   setAlignment={(score) => controls.current?.sendChange(slug, { holotableAlignment: score })}
                   changeHp={(changes) => controls.current?.sendChange(slug, changes)}
                   writeChoice={(choice) => controls.current?.writeChoice(slug, choice)}
+                  askPlayer={(gap) => (gap.kind === 'unspent-level'
+                    ? controls.current?.callLevel([slug])
+                    : controls.current?.ask(slug, gap.text))}
+                  asked={[
+                    ...snapshot.questions.filter((q) => q.character === slug).map((q) => q.text),
+                    ...(snapshot.levelCall?.entries.some((e) => e.character === slug) === true ? ['нерозподілений рівень'] : []),
+                  ]}
                 />
               ))}
             </div>
@@ -727,6 +734,7 @@ export function PhoneScreen({
         openCombat={() => setView('combat')}
         openHandouts={openHandouts}
       />
+      <PhoneQuestions questions={snapshot.questions} answer={(question, ability) => controls.current?.answer(question, ability)} />
       {(() => {
         // A level called at the table (F-137): the phone gets its own entry only.
         const entry = snapshot.levelCall?.entries.find((e) => e.character === character);
@@ -3530,12 +3538,17 @@ export function Card({
   setAlignment,
   changeHp,
   writeChoice,
+  askPlayer,
+  asked = [],
 }: {
   slug: string;
   state: CharacterState;
   sheet: SheetSummary | undefined;
   /** Write a choice owed by the sheet into the character's file (F-135). Absent — only shown. */
   writeChoice?: (choice: RawChoice) => void;
+  /** Send an owed choice to the player's phone (F-138), and the ones already sent. */
+  askPlayer?: (gap: ChoiceGap) => void;
+  asked?: string[];
   /** What the scene puts on everyone right now (F-086) — the same list for each card. */
   scene?: HolotableEffect[];
   /** The book's conditions to pick from, and how to set the list (F-056). Absent — read only. */
@@ -3607,7 +3620,7 @@ export function Card({
                 .join(' / '),
             ].join(' · ')}
       </p>
-      <ChoiceGaps gaps={sheet.choices ?? []} who={name(slug)} {...(writeChoice === undefined ? {} : { write: writeChoice })} />
+      <ChoiceGaps gaps={sheet.choices ?? []} who={name(slug)} asked={asked} {...(writeChoice === undefined ? {} : { write: writeChoice })} {...(askPlayer === undefined ? {} : { ask: askPlayer })} />
       <NextLevels gains={sheet.nextLevels ?? []} term={term} />
       {writeChoice !== undefined && (sheet.nextLevels ?? []).length > 0 && (
         <p className="level-up-link">

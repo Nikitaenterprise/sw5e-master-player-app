@@ -95,6 +95,9 @@ import {
   parseRawUndo,
   parseLevelCall,
   parseLevelDraft,
+  parseAsk,
+  parseAnswer,
+  type QuestionsMessage,
   type LevelCallMessage,
   type LevelUpChoice,
   type RawEvent,
@@ -117,6 +120,7 @@ import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, 
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 import { choiceChanges, levelUpChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
 import { LevelCall } from './levelCall.js';
+import { Questions } from './questions.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import { catalogRows } from './catalog.js';
@@ -236,6 +240,8 @@ export async function start(
   for (const said of reconcileRaw(charactersDir, rawLines)) console.log(`  ${said}`);
   // A level called at the table (F-137), picked up from the log after a restart.
   const levelCall = new LevelCall(log, log.readAll().levels);
+  // Questions sent to one phone about a past level's choice (F-138).
+  const questions = new Questions(log, log.readAll().questions);
   const state = new State(log, charactersDir, companionsDir);
   // Handouts (F-071): from every session played, so last session's letter is still there.
   const handouts: HandoutLine[] = log.readAll().handouts;
@@ -293,6 +299,14 @@ export async function start(
   const broadcastLevelCall = (): void => {
     for (const c of connected.values()) send(c.socket, levelCallFor(c));
   };
+  /** The open questions one screen may see: the GM — all; a phone — its own (F-138). */
+  const questionsFor = (c: { role: string; character?: string }): QuestionsMessage => {
+    const open = questions.list((character, text) => (sheets[character]?.choices ?? []).some((g) => g.text === text));
+    return { type: 'questions', questions: c.role === 'gm' ? open : open.filter((q) => q.character === c.character) };
+  };
+  const broadcastQuestions = (): void => {
+    for (const c of connected.values()) send(c.socket, questionsFor(c));
+  };
   const characterFileChanged = (slug: string): void => {
     sheets[slug] = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug));
     const plans = computeRestPlans(ROOT, charactersDir)[slug];
@@ -303,6 +317,7 @@ export async function start(
     matchHomebrew();
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
     broadcastLevelCall();
+    broadcastQuestions();
   };
   const broadcastSceneNotes = (): void => {
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'scene-notes', notes: sceneNotes() });
@@ -718,6 +733,7 @@ export async function start(
         if (hello.role === 'gm') send(socket, { type: 'scene-notes', notes: sceneNotes() });
         if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
         send(socket, levelCallFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
+        send(socket, questionsFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
         send(socket, { type: 'briefs', briefs, exhaustion });
@@ -1477,6 +1493,63 @@ export async function start(
           if (problems.length > 0) send(socket, { type: 'refused', reason: problems.join('; ') });
         }
         broadcastLevelCall();
+        return;
+      }
+
+      if (kind === 'ask') {
+        if (who.role !== 'gm') {
+          send(socket, { type: 'refused', reason: 'питає майстер' });
+          return;
+        }
+        const asked = parseAsk(data);
+        if (typeof asked === 'string') {
+          send(socket, { type: 'refused', reason: asked });
+          return;
+        }
+        const gap = (sheets[asked.character]?.choices ?? []).find((g) => g.text === asked.gap);
+        if (gap?.write === undefined) {
+          send(socket, { type: 'refused', reason: 'такого пробілу немає, або його не вибрати одним дотиком' });
+          return;
+        }
+        if (questions.asked(asked.character, gap.text)) {
+          send(socket, { type: 'refused', reason: 'це вже спитано — чекай відповіді' });
+          return;
+        }
+        questions.ask(authorOf(), { character: asked.character, text: gap.text, choose: gap.choose, write: gap.write });
+        broadcastQuestions();
+        return;
+      }
+
+      if (kind === 'answer') {
+        const asked = parseAnswer(data);
+        if (typeof asked === 'string') {
+          send(socket, { type: 'refused', reason: asked });
+          return;
+        }
+        const question = questions.get(asked.question);
+        if (question === undefined || who.role !== 'player' || who.character !== question.character) {
+          send(socket, { type: 'refused', reason: 'такого питання тобі немає' });
+          return;
+        }
+        if (!question.write.abilities.includes(asked.ability)) {
+          send(socket, { type: 'refused', reason: 'такого варіанта в питанні немає' });
+          return;
+        }
+        const raw = rawOf(question.character);
+        const choice = question.write.kind === 'feat-ability'
+          ? { kind: 'feat-ability' as const, feat: question.write.feat ?? '', ability: asked.ability }
+          : { kind: 'species-ability' as const, ability: asked.ability };
+        const planned = raw === null ? { refused: 'файл персонажа не читається' } : choiceChanges(raw as unknown as Record<string, unknown>, compendium, choice);
+        const written = 'refused' in planned
+          ? planned
+          : writeRaw(charactersDir, log, question.character, planned.changes, planned.text, authorOf());
+        if ('refused' in written) {
+          send(socket, { type: 'refused', reason: written.refused });
+          return;
+        }
+        rawLines.push(written);
+        questions.end(authorOf(), question.id, 'answered');
+        characterFileChanged(question.character);
         return;
       }
 

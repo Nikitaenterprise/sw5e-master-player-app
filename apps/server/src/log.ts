@@ -6,7 +6,7 @@
 // gives that simple a guarantee for the same price.
 import { appendFileSync, openSync, fsyncSync, closeSync, readFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isCombatEvent, isHandout, isNpcEvent, isLevelLine, isRawEvent, isSceneEvent, isShipCrewEvent, isShipEvent, type CombatEvent, type GameEvent, type HandoutLine, type LogLine, type NpcEvent, type LevelLine, type RawEvent, type SceneEvent, type ShipCrewEvent, type ShipEvent } from '@holotable/protocol';
+import { isCombatEvent, isHandout, isNpcEvent, isLevelLine, isQuestionLine, isRawEvent, isSceneEvent, isShipCrewEvent, isShipEvent, type CombatEvent, type GameEvent, type HandoutLine, type LogLine, type NpcEvent, type LevelLine, type QuestionLine, type RawEvent, type SceneEvent, type ShipCrewEvent, type ShipEvent } from '@holotable/protocol';
 
 /**
  * What a log file holds. State changes and combat lines live in the same file, in the
@@ -31,6 +31,8 @@ export interface LogContents {
   raws: RawEvent[];
   /** A level called at the table (F-137). */
   levels: LevelLine[];
+  /** Questions sent to one phone (F-138). */
+  questions: QuestionLine[];
   corruptLines: number;
 }
 
@@ -125,6 +127,7 @@ export class Log {
     const crew: ShipCrewEvent[] = [];
     const raws: RawEvent[] = [];
     const levels: LevelLine[] = [];
+    const questions: QuestionLine[] = [];
     let corruptLines = 0;
     for (const n of Log.numbers(this.dir).filter((k) => k <= this.currentNumber)) {
       const part = Log.readFile(Log.fileFor(this.dir, n));
@@ -137,13 +140,14 @@ export class Log {
       crew.push(...part.crew);
       raws.push(...part.raws);
       levels.push(...part.levels);
+      questions.push(...part.questions);
       corruptLines += part.corruptLines;
     }
-    return { events, combat, handouts, npcs, scene, ships, crew, raws, levels, corruptLines };
+    return { events, combat, handouts, npcs, scene, ships, crew, raws, levels, questions, corruptLines };
   }
 
   private static readFile(file: string): LogContents {
-    if (!existsSync(file)) return { events: [], combat: [], handouts: [], npcs: [], scene: [], ships: [], crew: [], raws: [], levels: [], corruptLines: 0 };
+    if (!existsSync(file)) return { events: [], combat: [], handouts: [], npcs: [], scene: [], ships: [], crew: [], raws: [], levels: [], questions: [], corruptLines: 0 };
     const lines = readFileSync(file, 'utf8').split('\n').filter((r) => r.trim() !== '');
     const events: GameEvent[] = [];
     const combat: CombatEvent[] = [];
@@ -154,6 +158,7 @@ export class Log {
     const crew: ShipCrewEvent[] = [];
     const raws: RawEvent[] = [];
     const levels: LevelLine[] = [];
+    const questions: QuestionLine[] = [];
     let corrupt = 0;
     for (const line of lines) {
       let parsed: LogLine;
@@ -177,8 +182,9 @@ export class Log {
       else if (isShipCrewEvent(parsed)) crew.push(parsed);
       else if (isRawEvent(parsed)) raws.push(parsed);
       else if (isLevelLine(parsed)) levels.push(parsed);
+      else if (isQuestionLine(parsed)) questions.push(parsed);
       else if (parsed.type === 'state.changed') events.push(parsed);
     }
-    return { events, combat, handouts, npcs, scene, ships, crew, raws, levels, corruptLines: corrupt };
+    return { events, combat, handouts, npcs, scene, ships, crew, raws, levels, questions, corruptLines: corrupt };
   }
 }
