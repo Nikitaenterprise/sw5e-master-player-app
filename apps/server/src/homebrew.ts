@@ -6,7 +6,7 @@
 // simply give nothing until it is fixed.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { checkHomebrewItem, itemKey as key, type HomebrewDef, type HomebrewItem } from '@holotable/protocol';
+import { checkHomebrewItem, itemKey as key, type HomebrewDef, type HomebrewItem, type ItemThrow } from '@holotable/protocol';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 
 /** An item's effects as the file states them: everything but the id and the source. */
@@ -14,7 +14,12 @@ export type ItemEffect = HomebrewItem['effects'][number];
 
 export interface Homebrew {
   /** By the item's name, trimmed and lower-cased (docs/ПАСТКИ-ДАНИХ.md, trap 12). */
-  items: Map<string, { name: string; note: string; consumable: boolean; effects: ItemEffect[]; slot?: string }>;
+  items: Map<string, {
+    name: string; note: string; consumable: boolean; effects: ItemEffect[];
+    slot?: string;
+    /** Thrown at the enemy rather than used on oneself (F-149). */
+    throw?: ItemThrow;
+  }>;
   problems: string[];
 }
 
@@ -48,20 +53,29 @@ export function loadHomebrew(stateDir: string): Homebrew {
 }
 
 /** The character's items that the homebrew file knows: from both lists of equipment. */
-export function itemsOf(raw: RawCharacter, homebrew: Homebrew): HomebrewItem[] {
+export function itemsOf(raw: RawCharacter, homebrew: Homebrew, given: string[] = []): HomebrewItem[] {
   const out: HomebrewItem[] = [];
-  const all = [...(raw.equipment ?? []), ...(raw.customEquipment ?? [])] as { name: string; quantity?: unknown }[];
+  // What the GM handed over mid-session (F-104) is carried too, even though no sheet
+  // mentions it: a grenade given out in the fight is still a grenade (F-149).
+  const all = [
+    ...(raw.equipment ?? []),
+    ...(raw.customEquipment ?? []),
+    ...given.map((name) => ({ name, quantity: 0 })),
+  ] as { name: string; quantity?: unknown }[];
+  const seen = new Set<string>();
   for (const item of all) {
     const known = homebrew.items.get(key(item.name));
-    if (known === undefined) continue;
+    if (known === undefined || seen.has(key(item.name))) continue;
+    seen.add(key(item.name));
     const quantity = Number(item.quantity ?? 1);
     out.push({
-      name: item.name.trim(),
+      name: known.name,
       quantity: Number.isFinite(quantity) ? quantity : 1,
       note: known.note,
       consumable: known.consumable,
       effects: known.effects,
       ...(known.slot === undefined ? {} : { slot: known.slot }),
+      ...(known.throw === undefined ? {} : { throw: known.throw }),
     });
   }
   return out;
@@ -70,8 +84,12 @@ export function itemsOf(raw: RawCharacter, homebrew: Homebrew): HomebrewItem[] {
 /** The file's items by their names as written, for the editor (F-068). */
 export function homebrewDefs(homebrew: Homebrew): Record<string, HomebrewDef> {
   const out: Record<string, HomebrewDef> = {};
-  for (const { name, note, consumable, effects, slot } of homebrew.items.values()) {
-    out[name] = { note, consumable, effects, ...(slot === undefined ? {} : { slot }) };
+  for (const { name, note, consumable, effects, slot, throw: thrown } of homebrew.items.values()) {
+    out[name] = {
+      note, consumable, effects,
+      ...(slot === undefined ? {} : { slot }),
+      ...(thrown === undefined ? {} : { throw: thrown }),
+    };
   }
   return out;
 }
@@ -108,10 +126,13 @@ export function saveHomebrewItem(stateDir: string, name: string, def: HomebrewDe
   // The same item may be spelled differently in the file: replace it, not add a twin.
   for (const existing of Object.keys(items)) if (key(existing) === key(name)) delete items[existing];
   if (def !== null) {
-    const slot = def.slot === undefined ? {} : { slot: def.slot };
+    const extra = {
+      ...(def.slot === undefined ? {} : { slot: def.slot }),
+      ...(def.throw === undefined ? {} : { throw: def.throw }),
+    };
     items[name] = def.consumable
-      ? { note: def.note, effects: def.effects, ...slot }
-      : { note: def.note, consumable: false, effects: def.effects, ...slot };
+      ? { note: def.note, effects: def.effects, ...extra }
+      : { note: def.note, consumable: false, effects: def.effects, ...extra };
   }
   const sorted = Object.fromEntries(Object.entries(items).sort(([a], [b]) => a.localeCompare(b, 'uk')));
   mkdirSync(dirname(file), { recursive: true });

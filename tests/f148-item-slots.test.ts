@@ -36,7 +36,7 @@ describe('F-148 слоти спорядження', () => {
     expect(typeof checked, 'предмет без ефектів, але зі слотом — дозволений').not.toBe('string');
     expect((checked as HomebrewDef).slot).toBe('head');
     expect(checkHomebrewItem('Візор', { note: '', effects: [] }), 'ні ефекту, ні слота — ні')
-      .toBe('у предмета немає ні ефекту, ні слота');
+      .toBe('у предмета немає ні ефекту, ні слота, ні кидка');
     expect(String(checkHomebrewItem('Візор', { effects: [], slot: 'ніс' }))).toContain('slot');
     // Both hands and both forearms are apart: that is the whole point of the feature.
     expect(SLOTS.map((slot) => slot.key)).toEqual([

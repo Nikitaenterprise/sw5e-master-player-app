@@ -53,6 +53,7 @@ import {
   itemKey,
   itemsLeft,
   parseUseItem,
+  parseThrowItem,
   parseHomebrewSet,
   parseUseFeature,
   parseHandoutSend,
@@ -589,7 +590,15 @@ export async function start(
   const homebrewItems: Record<string, ReturnType<typeof itemsOf>> = Object.create(null) as Record<string, ReturnType<typeof itemsOf>>;
   const matchHomebrew = (): void => {
     for (const slug of Object.keys(raws)) {
-      homebrewItems[slug] = itemsOf(withScenarioGrants(raws[slug] as RawCharacter, slug, scenarioData.scenario), homebrew);
+      // Items the GM handed this character (F-104) count as carried, so a grenade given
+      // out mid-fight can be thrown the same evening (F-149).
+      const added = (state.one(slug)?.holotableItemsAdded ?? {}) as Record<string, number>;
+      const given = Object.entries(added).filter(([, count]) => count > 0).map(([name]) => name);
+      homebrewItems[slug] = itemsOf(
+        withScenarioGrants(raws[slug] as RawCharacter, slug, scenarioData.scenario),
+        homebrew,
+        given,
+      );
     }
   };
   matchHomebrew();
@@ -645,6 +654,12 @@ export async function start(
     if (event.changes.some((c) => c.field === 'holotableEffects') && sheets[event.character] !== undefined) {
       sheets[event.character] = sheetOf(event.character);
       broadcastAll({ type: 'sheets', sheets });
+    }
+    // A thing the GM handed over may be one the homebrew file knows (F-104, F-149):
+    // the screens must see it as carried before anyone reaches for it.
+    if (event.changes.some((c) => c.field === 'holotableItemsAdded')) {
+      matchHomebrew();
+      broadcastAll({ type: 'homebrew', items: homebrewItems, problems: homebrew.problems });
     }
   };
 
@@ -1088,6 +1103,72 @@ export async function start(
       }
 
       // Enemies from the bestiary (F-055): the GM's alone to bring in, hurt and send off.
+      // A thing thrown at the enemy (F-149): a grenade, a detonator. The player spends
+      // it like any other consumable (F-098, F-104) and types the sum they rolled; the
+      // app carries that number and the item's own line to the GM, who decides who it
+      // caught. Nothing is worked out here and nobody takes damage by itself (ADR 0007).
+      if (kind === 'throw-item') {
+        const thrown = parseThrowItem(data);
+        if (typeof thrown === 'string') {
+          send(socket, { type: 'refused', reason: thrown });
+          return;
+        }
+        if (who.role === 'player' && who.character !== thrown.character) {
+          send(socket, { type: 'refused', reason: 'кидає власник предмета або майстер' });
+          return;
+        }
+        // The description comes from the file, not from the sheet: a grenade the GM
+        // handed over mid-fight (F-104) is not on anyone's sheet yet, and it still flies.
+        const known = homebrew.items.get(itemKey(thrown.item));
+        if (known?.throw === undefined) {
+          send(socket, { type: 'refused', reason: `«${thrown.item}» не кидають — у предмета немає опису кидка` });
+          return;
+        }
+        const now = state.one(thrown.character);
+        if (now === undefined) {
+          send(socket, { type: 'refused', reason: 'немає такого персонажа' });
+          return;
+        }
+        const usedNow = (now.holotableItemsUsed ?? {}) as Record<string, number>;
+        const addedNow = (now.holotableItemsAdded ?? {}) as Record<string, number>;
+        const row = inventoryOf(sheets[thrown.character]?.equipment ?? [], homebrewItems[thrown.character] ?? [], addedNow, usedNow)
+          .find((one) => one.key === itemKey(thrown.item));
+        if (row === undefined || row.left === 0) {
+          send(socket, { type: 'refused', reason: `«${known.name}» закінчився` });
+          return;
+        }
+        const written = combat.throwItem(authorOf(), thrown.character, known.name, thrown.total, known.throw);
+        if (typeof written === 'string') {
+          send(socket, { type: 'refused', reason: written });
+          return;
+        }
+        // The fight knows about it; now it leaves the inventory, like every consumable.
+        const spent = state.apply(
+          thrown.character,
+          { holotableItemsUsed: { ...usedNow, [row.key]: (usedNow[row.key] ?? 0) + 1 } },
+          authorOf(),
+          `кинуто «${known.name}»: ${String(thrown.total)}`,
+        );
+        if (typeof spent !== 'string') publish(spent);
+        broadcastCombat();
+        return;
+      }
+
+      // The GM has dealt with the throw: the note comes off the table (F-149).
+      if (kind === 'throw-done') {
+        if (who.role !== 'gm') {
+          send(socket, { type: 'refused', reason: 'кидок закриває майстер' });
+          return;
+        }
+        const done = combat.throwDone(authorOf());
+        if (typeof done === 'string') {
+          send(socket, { type: 'refused', reason: done });
+          return;
+        }
+        broadcastCombat();
+        return;
+      }
+
       if (kind === 'enemies-add' || kind === 'enemy-damage' || kind === 'enemy-remove'
         || kind === 'enemy-conditions' || kind === 'enemy-effects' || kind === 'enemy-ships-add') {
         if (who.role !== 'gm') {

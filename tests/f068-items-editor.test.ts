@@ -68,7 +68,7 @@ describe('F-068 · редактор предметів', () => {
     expect(checkHomebrewItem('Порада', { effects: [{ target: 'armorClass', bonus: 1, until: 'fight' }] }), 'без примітки — витратний')
       .toEqual({ note: '', consumable: true, effects: [{ target: 'armorClass', bonus: 1, until: 'fight' }] });
     // Since F-148 an item may earn its place by its slot alone, so the wording changed.
-    expect(checkHomebrewItem('Порада', { ...ADVICE, effects: [] })).toBe('у предмета немає ні ефекту, ні слота');
+    expect(checkHomebrewItem('Порада', { ...ADVICE, effects: [] })).toBe('у предмета немає ні ефекту, ні слота, ні кидка');
     expect(checkHomebrewItem('Порада', { ...ADVICE, effects: [{ target: 'armorClass', bonus: 1, until: 'rounds' }] }))
       .toBe('скільки раундів діє ефект — ціле число від 1 до 100');
     expect(checkHomebrewItem(' ', ADVICE)).toBe('назва предмета — від 1 до 120 знаків');

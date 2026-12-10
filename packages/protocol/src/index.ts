@@ -135,6 +135,8 @@ export type ToServer =
   | GlossarySet
   | GlossarySearch
   | GenerateEncounter
+  | ThrowItem
+  | ThrowDone
   | CombatStart
   | CombatRoll
   | CombatTurn
@@ -529,6 +531,33 @@ export interface SlotRow {
   conflict: boolean;
 }
 
+/**
+ * A thing that is thrown at the enemy (F-149): a grenade, a detonator, a thermal
+ * charge. Everything here is what the GM reads out at the table — the app rolls
+ * nothing (ADR 0007) and works nothing out: the player throws the dice, says the
+ * number, the GM decides who it reaches.
+ */
+export interface ItemThrow {
+  /** As the book writes it: "3d6", "5d6 kinetic" — shown, never rolled. */
+  damage: string;
+  /** Optional: a saving throw against it, as the GM will call for it. */
+  save?: { ability: string; dc: number };
+  /** Optional: how far it goes, in the owner's own words, as he types it. */
+  area?: string;
+}
+
+/** One throw, as every screen sees it until the GM is done with it (F-149). */
+export interface ThrownItem {
+  character: string;
+  item: string;
+  round: number;
+  /** The sum the person worked out and typed: the only number there is (ADR 0007). */
+  total: number;
+  damage: string;
+  save?: { ability: string; dc: number };
+  area?: string;
+}
+
 export interface HomebrewItem {
   name: string;
   quantity: number;
@@ -539,6 +568,8 @@ export interface HomebrewItem {
   effects: Omit<HolotableEffect, 'id' | 'source' | 'endsAtRound' | 'endsOnTurnOf'>[];
   /** Which slot this one takes when worn or held (F-148). Absent: it takes none. */
   slot?: string;
+  /** Thrown at the enemy rather than used on oneself (F-149). */
+  throw?: ItemThrow;
 }
 
 /** One homebrew item as the owner's file holds it, under its name (F-066, F-068). */
@@ -548,6 +579,8 @@ export interface HomebrewDef {
   effects: HomebrewItem['effects'];
   /** Which slot this one takes when worn or held (F-148). */
   slot?: string;
+  /** Thrown at the enemy rather than used on oneself (F-149). */
+  throw?: ItemThrow;
 }
 
 /**
@@ -567,9 +600,32 @@ export function checkHomebrewItem(name: string, raw: unknown): HomebrewDef | str
   if (slot !== undefined && (typeof slot !== 'string' || !SLOTS.some((one) => one.key === slot))) {
     return `«slot» — один зі слотів: ${SLOTS.map((one) => one.key).join(', ')}`;
   }
-  // An item may earn its place by the slot it takes alone: a visor that only sits on
-  // the head still has to be somewhere.
-  if ((effects as unknown[]).length === 0 && slot === undefined) return 'у предмета немає ні ефекту, ні слота';
+  const thrown = o['throw'];
+  if (thrown !== undefined) {
+    if (typeof thrown !== 'object' || thrown === null || Array.isArray(thrown)) return '«throw» — обʼєкт';
+    const t = thrown as Record<string, unknown>;
+    if (typeof t['damage'] !== 'string' || t['damage'].trim() === '' || t['damage'].length > 60) {
+      return 'шкода кидка — текст до 60 знаків, як у книзі: «3d6 energy»';
+    }
+    if (t['area'] !== undefined && (typeof t['area'] !== 'string' || t['area'].length > 60)) {
+      return 'радіус — текст до 60 знаків';
+    }
+    const save = t['save'];
+    if (save !== undefined) {
+      if (typeof save !== 'object' || save === null || Array.isArray(save)) return '«save» — обʼєкт';
+      const sv = save as Record<string, unknown>;
+      if (typeof sv['ability'] !== 'string' || ABILITY_UK[sv['ability']] === undefined) {
+        return `характеристика рятівного кидка — одна з: ${Object.keys(ABILITY_UK).join(', ')}`;
+      }
+      const dc = sv['dc'];
+      if (typeof dc !== 'number' || !Number.isInteger(dc) || dc < 1 || dc > 30) return 'DC рятівного кидка — ціле від 1 до 30';
+    }
+  }
+  // An item may earn its place by the slot it takes or by being thrown: a grenade
+  // gives nobody a bonus, and a visor only sits on the head.
+  if ((effects as unknown[]).length === 0 && slot === undefined && thrown === undefined) {
+    return 'у предмета немає ні ефекту, ні слота, ні кидка';
+  }
   if (o['consumable'] !== undefined && typeof o['consumable'] !== 'boolean') return '«consumable» — true або false';
   if (o['note'] !== undefined && (typeof o['note'] !== 'string' || o['note'].length > 400)) return 'примітка — текст до 400 знаків';
   return {
@@ -583,7 +639,32 @@ export function checkHomebrewItem(name: string, raw: unknown): HomebrewDef | str
       ...(until === 'rounds' && rounds !== undefined ? { rounds } : {}),
     })),
     ...(typeof slot === 'string' ? { slot } : {}),
+    ...(thrown === undefined ? {} : { throw: thrown as ItemThrow }),
   };
+}
+
+/** Player → server: a thing thrown at the enemy, with the sum the person rolled (F-149). */
+export interface ThrowItem {
+  type: 'throw-item';
+  character: string;
+  item: string;
+  total: number;
+}
+
+export function parseThrowItem(data: unknown): ThrowItem | string {
+  if (typeof data !== 'object' || data === null) return 'повідомлення не обʼєкт';
+  const o = data as Record<string, unknown>;
+  if (o['type'] !== 'throw-item') return 'не кидок предмета';
+  if (typeof o['character'] !== 'string' || o['character'] === '') return 'не вказано персонажа';
+  if (typeof o['item'] !== 'string' || o['item'].trim() === '' || o['item'].length > 120) return 'не вказано предмета';
+  const problem = checkDeclaredTotal(o['total']);
+  if (problem !== null) return problem;
+  return { type: 'throw-item', character: o['character'], item: o['item'].trim(), total: o['total'] as number };
+}
+
+/** GM → server: the throw is dealt with; take the note off the table (F-149). */
+export interface ThrowDone {
+  type: 'throw-done';
 }
 
 /** GM → server: write one item into the homebrew file, or delete it with `def: null` (F-068). */
@@ -2045,6 +2126,8 @@ export interface CombatState {
    * it hits. Both numbers, as everywhere a die is rolled (ADR 0007).
    */
   lastAttack?: LastAttack;
+  /** The last thing thrown at the enemy, until the GM is done with it (F-149). */
+  lastThrow?: ThrownItem;
 }
 
 /** One attack roll from a phone: what came up, what the person made of it, and our sum. */
@@ -2209,7 +2292,9 @@ export type CombatEventType =
   // F-057: an attack typed on the "your turn" screen.
   | 'combat.attack'
   // F-124: enemy ships come into a space fight; a ship's state after a hit.
-  | 'combat.enemy-ships-added' | 'combat.enemy-ship';
+  | 'combat.enemy-ships-added' | 'combat.enemy-ship'
+  // F-149: a thing thrown at the enemy, and the GM saying he is done with it.
+  | 'combat.thrown' | 'combat.throw-done';
 
 /**
  * A combat line of the log (ADR 0002), living in the same file as the state lines and
@@ -2249,6 +2334,13 @@ export interface CombatEvent {
   to?: number;
   /** combat.attack: the attack's name on the sheet. */
   weapon?: string;
+  /** combat.thrown: what was thrown, and the sum the person typed (F-149). */
+  item?: string;
+  total?: number;
+  /** combat.thrown: the item's own line, copied so the log reads without the file. */
+  throwDamage?: string;
+  throwSave?: { ability: string; dc: number };
+  throwArea?: string;
   /** combat.enemy-conditions: the list before and after. */
   conditionsFrom?: string[];
   conditionsTo?: string[];

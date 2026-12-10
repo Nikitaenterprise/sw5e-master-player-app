@@ -38,6 +38,7 @@ import {
   type HolotableEffect,
   type LastAttack,
   type SheetSummary,
+  type ThrownItem,
   type WhoCounts,
 } from '@holotable/protocol';
 import type { Log } from './log.js';
@@ -66,6 +67,9 @@ export class CombatTracker {
     ship?: { name: string; size: EnemyShipSize; tier: number; state: ShipState };
   }>();
 
+  /** The last thing thrown, until the GM says he is done with it (F-149). */
+  private thrown: ThrownItem | null = null;
+
   constructor(
     private readonly log: Log,
     private readonly sheets: Record<string, SheetSummary>,
@@ -87,6 +91,7 @@ export class CombatTracker {
       turn: this.turn,
       ...(this.space ? { space: true } : {}),
       ...(this.attack === null ? {} : { lastAttack: this.lastAttackView(this.attack) }),
+      ...(this.thrown === null ? {} : { lastThrow: this.thrown }),
       order: initiativeOrder([
         ...this.characters.map((slug) => this.fighterOf(slug)),
         ...[...this.enemies.keys()].map((id) => this.enemyOf(id)),
@@ -171,6 +176,36 @@ export class CombatTracker {
       type: 'combat.attack', author, character, weapon, roll, round: this.round,
       ...(said === undefined ? {} : { said }),
     });
+  }
+
+  /**
+   * A thing thrown at the enemy (F-149): a grenade, a detonator. The app rolls nothing
+   * and reaches nobody — it carries the number the player typed to the GM's screen,
+   * with the item's own line beside it, and the GM decides who it caught.
+   */
+  throwItem(
+    author: Author,
+    character: string,
+    item: string,
+    total: number,
+    about: { damage: string; save?: { ability: string; dc: number }; area?: string },
+  ): CombatEvent | string {
+    if (!this.fighting) return 'бою немає';
+    if (!this.characters.includes(character)) return 'цього персонажа немає в бою';
+    const problem = checkDeclaredTotal(total);
+    if (problem !== null) return problem;
+    return this.write({
+      type: 'combat.thrown', author, character, item, total, round: this.round,
+      throwDamage: about.damage,
+      ...(about.save === undefined ? {} : { throwSave: about.save }),
+      ...(about.area === undefined ? {} : { throwArea: about.area }),
+    });
+  }
+
+  /** The GM has dealt with the throw: the note comes off the table (F-149). */
+  throwDone(author: Author): CombatEvent | string {
+    if (this.thrown === null) return 'кидка на столі немає';
+    return this.write({ type: 'combat.throw-done', author });
   }
 
   /** "Turn over" from the phone (F-057): only the one whose turn it is, or the GM. */
@@ -515,8 +550,22 @@ export class CombatTracker {
           };
         }
         break;
+      case 'combat.thrown':
+        if (event.character !== undefined && event.item !== undefined && event.total !== undefined) {
+          this.thrown = {
+            character: event.character, item: event.item, total: event.total,
+            round: event.round ?? this.round, damage: event.throwDamage ?? '',
+            ...(event.throwSave === undefined ? {} : { save: event.throwSave }),
+            ...(event.throwArea === undefined ? {} : { area: event.throwArea }),
+          };
+        }
+        break;
+      case 'combat.throw-done':
+        this.thrown = null;
+        break;
       case 'combat.started':
         this.attack = null;
+        this.thrown = null;
         this.fighting = true;
         this.space = event.space === true;
         this.characters = [...(event.characters ?? [])];

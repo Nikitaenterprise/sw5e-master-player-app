@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, WhoCounts } from '@holotable/protocol';
+import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -435,6 +435,7 @@ export function GmScreen({
             setEnemyConditions={(enemy, list) => controls.current?.setEnemyConditions(enemy, list)}
             setEnemyEffects={(enemy, list) => controls.current?.setEnemyEffects(enemy, list)}
             conditionChoices={conditionChoices}
+            throwDone={() => controls.current?.throwDone()}
             generate={(difficulty, options) => controls.current?.generateEncounter(difficulty, options)}
             proposal={snapshot.encounter}
           />
@@ -918,6 +919,11 @@ export function PhoneScreen({
                 use={(item) => controls.current?.useItem(character, item.name, true)}
               />
             )}
+            <Throwables
+              items={withAdded(snapshot.homebrew[character] ?? [], state)}
+              {...(state.holotableItemsUsed === undefined ? {} : { used: state.holotableItemsUsed })}
+              throwItem={(item, total) => controls.current?.throwItem(character, item, total)}
+            />
             <ul className="inventory">
               {inventoryOf(sheet?.equipment ?? [], snapshot.homebrew[character] ?? [], state.holotableItemsAdded, state.holotableItemsUsed)
                 .filter((row) => row.left > 0 && row.homebrew === undefined)
@@ -2614,6 +2620,7 @@ export function CombatBoard({
   conditionChoices,
   party,
   rest,
+  throwDone,
   generate,
   proposal,
 }: {
@@ -2635,6 +2642,8 @@ export function CombatBoard({
   /** Effects on enemies (F-084): a number or advantage/disadvantage, with a duration. */
   setEnemyEffects?: (enemy: string, list: HolotableEffect[]) => void;
   conditionChoices?: string[];
+  /** The GM is done with the throw on the table (F-149). */
+  throwDone?: () => void;
   /** Ask for enemies that fit a fight of this difficulty (F-079). */
   generate?: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string; challenge?: boolean }) => void;
   /** What the server proposed last time, with the budget it came from. */
@@ -2703,6 +2712,14 @@ export function CombatBoard({
             ))}
           </ol>
           {combat.lastAttack !== undefined && <LastAttackLine attack={combat.lastAttack} />}
+          {combat.lastThrow !== undefined && (
+            <ThrowLine
+              thrown={combat.lastThrow}
+              enemies={combat.order.filter((fighter) => fighter.kind === 'enemy')}
+              {...(damageEnemy === undefined ? {} : { damage: damageEnemy })}
+              {...(throwDone === undefined ? {} : { done: throwDone })}
+            />
+          )}
           <div className="buttons combat-end">
             <button type="button" onClick={() => setEnding(true)}>
               Завершити бій
@@ -2956,6 +2973,51 @@ function ActingCard({ fighter }: { fighter: Fighter | null }): JSX.Element {
  * The last attack typed on a phone, on the GM's board (F-057): the person's number big,
  * the sheet's beside it, and ≠ when they differ — the GM decides, as with initiative.
  */
+/**
+ * The throw on the table (F-149): what the player threw, the sum they said, and the
+ * item's own line. The GM presses the number on each enemy it caught — full, or half
+ * for a save — and then says he is done. The app never decides who it reached.
+ */
+function ThrowLine(
+  { thrown, enemies, damage, done }:
+  {
+    thrown: ThrownItem;
+    enemies: Fighter[];
+    damage?: (enemy: string, amount: number) => void;
+    done?: () => void;
+  },
+): JSX.Element {
+  const half = Math.floor(thrown.total / 2);
+  return (
+    <div className="thrown">
+      <p className="thrown-what">
+        <b>{name(thrown.character)}</b> кинув {thrown.item}: <b>{thrown.total}</b>
+        <small>
+          {' '}
+          {thrown.damage}
+          {thrown.save !== undefined && ` · ${ABILITY_UK[thrown.save.ability] ?? thrown.save.ability} DC ${thrown.save.dc}`}
+          {thrown.area !== undefined && thrown.area !== '' && ` · ${thrown.area}`}
+        </small>
+      </p>
+      {damage !== undefined && enemies.length > 0 && (
+        <ul className="thrown-targets">
+          {enemies.map((enemy) => (
+            <li key={enemy.id}>
+              <span className="name">{enemy.name}</span>
+              <button type="button" onClick={() => damage(enemy.id, thrown.total)}>{thrown.total}</button>
+              <button type="button" onClick={() => damage(enemy.id, half)}>
+                половина {half}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {enemies.length === 0 && <p className="hint">У бою поки немає ворогів — додай їх, тоді роздай шкоду.</p>}
+      {done !== undefined && <button type="button" className="thrown-done" onClick={done}>готово</button>}
+    </div>
+  );
+}
+
 function LastAttackLine({ attack }: { attack: LastAttack }): JSX.Element {
   const term = useTerm();
   const counted = attack.said ?? attack.total;
@@ -3061,6 +3123,63 @@ const TURN_GROUPS: [TurnAction['group'], string][] = [
  * up and what they made of it, and no to-hit bonus sits next to the field — remembering
  * it is theirs. The damage dice stay: which die to throw is what the app is for.
  */
+/**
+ * Things that are thrown at the enemy (F-149): a grenade, a detonator. The screen shows
+ * what the item says — the dice, the save, how far it reaches — and takes the sum the
+ * person worked out themselves (ADR 0007). It rolls nothing and hurts nobody: the GM
+ * on the other screen decides who it caught.
+ */
+export function Throwables(
+  { items, used, throwItem }:
+  { items: HomebrewItem[]; used?: StateValue; throwItem: (item: string, total: number) => void },
+): JSX.Element | null {
+  const [sums, setSums] = useState<Record<string, string>>({});
+  const can = items.filter((item) => item.throw !== undefined && itemsLeft(item, used) > 0);
+  if (can.length === 0) return null;
+  return (
+    <div className="throwables">
+      <h3>Кинути</h3>
+      {can.map((item) => {
+        const about = item.throw as NonNullable<HomebrewItem['throw']>;
+        const typed = sums[item.name] ?? '';
+        const total = Number(typed);
+        const ready = typed.trim() !== '' && Number.isInteger(total);
+        return (
+          <form
+            key={item.name}
+            className="throwable"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!ready) return;
+              throwItem(item.name, total);
+              setSums({ ...sums, [item.name]: '' });
+            }}
+          >
+            <span className="throwable-what">
+              <b>{item.name}</b>
+              <small className="left"> лишилось {itemsLeft(item, used)}</small>
+              <small>
+                {' '}
+                {about.damage}
+                {about.save !== undefined && ` · ${ABILITY_UK[about.save.ability] ?? about.save.ability} DC ${about.save.dc}`}
+                {about.area !== undefined && about.area !== '' && ` · ${about.area}`}
+              </small>
+            </span>
+            <input
+              type="number"
+              value={typed}
+              onChange={(event) => setSums({ ...sums, [item.name]: event.target.value })}
+              placeholder="скільки випало"
+              aria-label={`Сума кидка: ${item.name}`}
+            />
+            <button type="submit" disabled={!ready}>кинути</button>
+          </form>
+        );
+      })}
+    </div>
+  );
+}
+
 export function MyTurn({
   combat,
   character,
