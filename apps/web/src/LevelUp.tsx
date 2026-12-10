@@ -9,7 +9,7 @@
 // The hit die is rolled by a person and typed in (ADR 0007); "take the average" is a
 // button of its own, the book's other way.
 import { useEffect, useState, type JSX } from 'react';
-import { levelUpMissing, type LevelCallEntry, type LevelUpChoice, type LevelUpPlan, type RawChoice, type SheetSummary, type TermKind } from '@holotable/protocol';
+import { companionLevelMissing, levelUpMissing, type CompanionLevelChoice, type CompanionLevelPlan, type CompanionSummary, type LevelCallEntry, type LevelUpChoice, type LevelUpPlan, type RawChoice, type SheetSummary, type TermKind } from '@holotable/protocol';
 
 const ABILITIES: [string, string][] = [
   ['Strength', 'Сила'], ['Dexterity', 'Спритність'], ['Constitution', 'Статура'],
@@ -25,12 +25,15 @@ export function LevelUpPage({
   sheet,
   term,
   write,
+  companion,
 }: {
   who: string;
   name: string;
   sheet: SheetSummary | undefined;
   term: (kind: TermKind, english: string) => string;
   write: (choice: RawChoice) => void;
+  /** The character's companion: its level may want filling after the owner's (F-139). */
+  companion?: CompanionSummary;
 }): JSX.Element {
   const [plan, setPlan] = useState<LevelUpPlan | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,6 +54,12 @@ export function LevelUpPage({
       <p><a href="/?as=gm">← до екрана майстра</a></p>
       {sent !== null && level !== undefined && sent === `${level}` && (
         <p className="saved">Записано в лист: {name} тепер {level} рівня. Відкотити — у «Що сталося» на екрані майстра.</p>
+      )}
+      {companion?.canLevel === true && (
+        <p className="level-companion">
+          У {name} є компаньйон {companion.name} (рівень {companion.level ?? '?'}).{' '}
+          <a href={`/?as=gm&view=level&who=${encodeURIComponent(companion.slug)}&companion=1`}>Заповнити й дроїда →</a>
+        </p>
       )}
       {problem !== null && <p className="refusal">{problem}</p>}
       {plan === null ? (
@@ -367,5 +376,148 @@ export function LevelCallDesk({
         <button type="button" onClick={() => { if (window.confirm('Скасувати оголошений рівень? У листи нічого не запишеться.')) cancel(); }}>Скасувати</button>
       </div>
     </section>
+  );
+}
+
+/**
+ * A companion's next level (F-139): /?as=gm&view=level&who=<companion>&companion=1. The
+ * book's companion table says what the level asks for — the hit die always, an increase,
+ * the companion class, a new trait — and the level is written into the companion's own
+ * file the F-135 way.
+ */
+export function CompanionLevelPage({
+  who,
+  write,
+  done,
+}: {
+  who: string;
+  write: (choice: RawChoice) => void;
+  /** The companion's level now, as the server last sent it: when it moves, the write landed. */
+  done?: number;
+}): JSX.Element {
+  const [data, setData] = useState<{ plan: CompanionLevelPlan; name: string; ownerName: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sent, setSent] = useState<number | null>(null);
+  useEffect(() => {
+    fetch(`/api/companion-level?who=${encodeURIComponent(who)}`)
+      .then(async (r) => {
+        const body = await r.json() as { plan?: CompanionLevelPlan; name?: string; ownerName?: string; error?: string };
+        if (body.plan === undefined) { setData(null); setProblem(body.error ?? 'сервер не дав плану рівня'); }
+        else { setData({ plan: body.plan, name: body.name ?? who, ownerName: body.ownerName ?? '' }); setProblem(null); }
+      })
+      .catch((e: unknown) => setProblem(String((e as Error).message ?? e)));
+  }, [who, done]);
+  return (
+    <section className="level-up">
+      <p><a href="/?as=gm">← до екрана майстра</a></p>
+      {sent !== null && done !== undefined && done >= sent && (
+        <p className="saved">Записано в лист компаньйона. Відкотити — у «Що сталося» на екрані майстра.</p>
+      )}
+      {problem !== null && <p className={sent === null ? 'refusal' : 'hint'}>{problem}</p>}
+      {data !== null && (
+        <CompanionLevelForm
+          key={`${who}-${data.plan.level}`}
+          plan={data.plan}
+          name={data.name}
+          ownerName={data.ownerName}
+          confirm={(choice) => {
+            setSent(data.plan.level);
+            write(choice);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** The companion's level form — pure on its inputs, so a test can draw it. */
+export function CompanionLevelForm({
+  plan,
+  name,
+  ownerName,
+  confirm,
+  initial = {},
+}: {
+  plan: CompanionLevelPlan;
+  name: string;
+  ownerName: string;
+  confirm: (choice: CompanionLevelChoice) => void;
+  initial?: Partial<CompanionLevelChoice>;
+}): JSX.Element {
+  const faces = plan.hitDie.faces;
+  const [hp, setHp] = useState<string>(initial.hitPoints === undefined ? '' : String(initial.hitPoints));
+  const [abilities, setAbilities] = useState<Record<string, number>>(initial.improvement?.abilities ?? {});
+  const [companionClass, setCompanionClass] = useState(initial.companionClass ?? '');
+  const [trait, setTrait] = useState(initial.trait ?? '');
+  const choice: CompanionLevelChoice = {
+    kind: 'companion-level',
+    hitPoints: Number(hp),
+    ...(plan.improvement ? { improvement: { abilities } } : {}),
+    ...(plan.companionClass && companionClass.trim() !== '' ? { companionClass: companionClass.trim() } : {}),
+    ...(plan.trait && trait.trim() !== '' ? { trait: trait.trim() } : {}),
+  };
+  const missing = companionLevelMissing(plan, choice);
+  const total = Object.values(abilities).reduce((s, v) => s + v, 0);
+  return (
+    <div className="level-form">
+      <h2>{name}: рівень {plan.mode === 'override' ? `${plan.level - 1} → ${plan.level}` : `${plan.level} (бракує кидка)`}</h2>
+      <p className="hint">
+        {plan.mode === 'override'
+          ? `Рівень дроїда вписано в його лист руками, і він головніший за правило; ${ownerName} — ${plan.ownerLevel} рівня, тож дроїд може рости до нього.`
+          : `За книгою рівень компаньйона дорівнює рівню господаря (${ownerName}, ${plan.ownerLevel}); бракує лише кидка ХП за ${plan.level} рівень.`}
+      </p>
+      {plan.features.length > 0 && (
+        <section>
+          <h3>Що дає рівень</h3>
+          <ul>{plan.features.map((f) => <li key={f}>{f}</li>)}</ul>
+        </section>
+      )}
+      <section>
+        <h3>Хіти: кубик d{faces}</h3>
+        <p className="hint">Кинь d{faces} і впиши, що випало. Модифікатор Статури додасть рушій.</p>
+        <div className="add">
+          <input type="number" min={1} max={faces} value={hp} onChange={(e) => setHp(e.target.value)} aria-label={`Що випало на d${faces}`} placeholder={`d${faces}`} />
+          <button type="button" onClick={() => setHp(String(plan.hitDie.average))}>взяти середнє ({plan.hitDie.average})</button>
+        </div>
+      </section>
+      {plan.improvement && (
+        <section>
+          <h3>Приріст характеристик: +2 разом</h3>
+          <div className="level-abilities">
+            {ABILITIES.map(([key, uk]) => {
+              const add = abilities[key] ?? 0;
+              const score = plan.abilityScores[key] ?? 0;
+              return (
+                <div key={key} className="level-ability">
+                  <span>{uk}</span>
+                  <b>{score}{add > 0 ? ` → ${score + add}` : ''}</b>
+                  <button type="button" disabled={add === 0} onClick={() => setAbilities({ ...abilities, [key]: add - 1 })} aria-label={`${uk} −1`}>−</button>
+                  <button type="button" disabled={total >= 2 || score + add >= 20} onClick={() => setAbilities({ ...abilities, [key]: add + 1 })} aria-label={`${uk} +1`}>+</button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {plan.companionClass && (
+        <section>
+          <h3>Клас компаньйона</h3>
+          <input className="level-filter" value={companionClass} onChange={(e) => setCompanionClass(e.target.value)} placeholder="назва з книги" aria-label="Клас компаньйона" />
+        </section>
+      )}
+      {plan.trait && (
+        <section>
+          <h3>Нова риса</h3>
+          <input className="level-filter" list="companion-traits" value={trait} onChange={(e) => setTrait(e.target.value)} placeholder="назва з книги" aria-label="Нова риса" />
+          <datalist id="companion-traits">{plan.traitHints.map((t) => <option key={t} value={t} />)}</datalist>
+        </section>
+      )}
+      <section className="level-confirm">
+        {missing.length > 0 && <ul className="level-missing">{missing.map((m) => <li key={m}>Бракує: {m}</li>)}</ul>}
+        <button type="button" disabled={missing.length > 0} onClick={() => confirm(choice)}>
+          Підтвердити: {name} → {plan.level} рівень
+        </button>
+      </section>
+    </div>
   );
 }

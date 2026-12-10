@@ -118,8 +118,9 @@ import { CrewStations } from './crew.js';
 import { loadScenario, withScenarioGrants, withScenarioItems } from './scenario.js';
 import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, saveHomebrewItem } from './homebrew.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
-import { choiceChanges, levelUpChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
+import { choiceChanges, companionLevelChanges, companionPlanFor, levelUpChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
 import { LevelCall } from './levelCall.js';
+import type { RawCompanion } from '../../../packages/engine/src/index.js';
 import { Questions } from './questions.js';
 import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
@@ -237,7 +238,7 @@ export async function start(
   // Choices written into the characters' files (F-135). Before anything reads a file: a
   // write the log holds but a power cut kept out of the file goes in now.
   const rawLines = log.readAll().raws;
-  for (const said of reconcileRaw(charactersDir, rawLines)) console.log(`  ${said}`);
+  for (const said of [...reconcileRaw(charactersDir, rawLines), ...reconcileRaw(companionsDir, rawLines)]) console.log(`  ${said}`);
   // A level called at the table (F-137), picked up from the log after a restart.
   const levelCall = new LevelCall(log, log.readAll().levels);
   // Questions sent to one phone about a past level's choice (F-138).
@@ -315,9 +316,20 @@ export async function start(
     // The raw sheet the homebrew items are matched against is the file's, so it is read again.
     raws[slug] = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
     matchHomebrew();
-    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
+    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
     broadcastLevelCall();
     broadcastQuestions();
+    refreshCompanions();
+  };
+  /**
+   * A companion's numbers follow its owner's level and its own file (F-139): worked out
+   * again, in the same object every screen holds, and sent to everyone.
+   */
+  const refreshCompanions = (): void => {
+    const fresh = computeCompanions(sheets, companionsDir);
+    for (const slug of Object.keys(companions)) if (fresh[slug] === undefined) delete companions[slug];
+    Object.assign(companions, fresh);
+    broadcastAll({ type: 'companions', companions, rules: companionRuleText });
   };
   const broadcastSceneNotes = (): void => {
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'scene-notes', notes: sceneNotes() });
@@ -576,6 +588,32 @@ export async function start(
     // The test-session scenario for the demo page (F-087). Outside the demo there is none.
     // What a level-up asks for (F-136): the engine's plan for one character's class. Book
     // data and the character's own choices, read-only; the write goes over the socket.
+    // A companion's next level (F-139): the plan for the GM's screen, read-only.
+    if (url.pathname === '/api/companion-level') {
+      const who = url.searchParams.get('who') ?? '';
+      const answer = (code: number, body: unknown): void => {
+        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
+        response.end(JSON.stringify(body));
+      };
+      const summary = companions[who];
+      const owner = summary === undefined ? undefined : sheets[summary.owner];
+      if (summary === undefined || owner === undefined) {
+        answer(404, { error: 'такого компаньйона немає' });
+        return;
+      }
+      let raw: RawCompanion;
+      try {
+        raw = JSON.parse(readFileSync(join(companionsDir, `${who}.json`), 'utf8')) as RawCompanion;
+      } catch {
+        answer(500, { error: 'файл компаньйона не читається' });
+        return;
+      }
+      const plan = companionPlanFor(raw, owner.details.level, owner.name, compendium);
+      answer(plan === null ? 404 : 200, plan === null
+        ? { error: `рівень ${raw.name} уже дорівнює рівню господаря — заповнювати нічого` }
+        : { plan, name: raw.name, ownerName: owner.name });
+      return;
+    }
     if (url.pathname === '/api/level') {
       const who = url.searchParams.get('who') ?? '';
       const index = Number(url.searchParams.get('class') ?? '0');
@@ -731,7 +769,7 @@ export async function start(
         send(socket, { type: 'npcs', npcs: npcs.view(hello.role === 'gm' ? 'gm' : 'player') });
         send(socket, { type: 'weather', weather: weatherFor(hello.role) });
         if (hello.role === 'gm') send(socket, { type: 'scene-notes', notes: sceneNotes() });
-        if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines) });
+        if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
         send(socket, levelCallFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, questionsFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, { type: 'sheets', sheets });
@@ -1590,6 +1628,33 @@ export async function start(
             send(socket, { type: 'refused', reason: asked });
             return;
           }
+          if (asked.choice.kind === 'companion-level') {
+            const summary = companions[asked.character];
+            const owner = summary === undefined ? undefined : sheets[summary.owner];
+            if (summary === undefined || owner === undefined) {
+              send(socket, { type: 'refused', reason: 'такого компаньйона немає' });
+              return;
+            }
+            let rawCompanion: RawCompanion;
+            try {
+              rawCompanion = JSON.parse(readFileSync(join(companionsDir, `${asked.character}.json`), 'utf8')) as RawCompanion;
+            } catch {
+              send(socket, { type: 'refused', reason: 'файл компаньйона не читається' });
+              return;
+            }
+            const planned = companionLevelChanges(rawCompanion, owner.details.level, owner.name, compendium, asked.choice);
+            const done = 'refused' in planned
+              ? planned
+              : writeRaw(companionsDir, log, asked.character, planned.changes, planned.text, authorOf());
+            if ('refused' in done) {
+              send(socket, { type: 'refused', reason: done.refused });
+              return;
+            }
+            rawLines.push(done);
+            refreshCompanions();
+            for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
+            return;
+          }
           if (sheets[asked.character] === undefined) {
             send(socket, { type: 'refused', reason: 'такого персонажа немає' });
             return;
@@ -1613,14 +1678,22 @@ export async function start(
             send(socket, { type: 'refused', reason: asked });
             return;
           }
-          written = undoRaw(charactersDir, log, rawLines, asked.event, authorOf());
+          // A companion's line lives in the companions' folder (F-139).
+          const line = rawLines.find((r) => r.id === asked.event);
+          const ofCompanion = line !== undefined && companions[line.character] !== undefined;
+          written = undoRaw(ofCompanion ? companionsDir : charactersDir, log, rawLines, asked.event, authorOf());
         }
         if ('refused' in written) {
           send(socket, { type: 'refused', reason: written.refused });
           return;
         }
         rawLines.push(written);
-        characterFileChanged(written.character);
+        if (companions[written.character] !== undefined) {
+          refreshCompanions();
+          for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, (slug) => companions[slug]?.name) });
+        } else {
+          characterFileChanged(written.character);
+        }
         return;
       }
 

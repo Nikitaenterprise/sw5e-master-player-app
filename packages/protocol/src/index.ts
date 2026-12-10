@@ -1399,6 +1399,9 @@ export interface CompanionSummary {
   name: string;
   /** Slug of the owner's character. */
   owner: string;
+  /** The companion's level (F-139), and whether the next one has choices to fill. */
+  level?: number;
+  canLevel?: boolean;
   maxHitPoints: number;
   armorClass: number;
   initiative: number;
@@ -3645,7 +3648,39 @@ export type RawChoice =
   /** One more level in a class, with every choice that level takes (F-136). */
   | LevelUpChoice
   /** A feat's "+1 of your choice" (F-138), kept in our own namespace of the sheet. */
-  | { kind: 'feat-ability'; feat: string; ability: string };
+  | { kind: 'feat-ability'; feat: string; ability: string }
+  /** A companion's next level (F-139). */
+  | CompanionLevelChoice;
+
+/** A companion's next level (F-139): written into its own file, our format. */
+export interface CompanionLevelChoice {
+  kind: 'companion-level';
+  /** What the companion's hit die showed (ADR 0007), or its average. */
+  hitPoints: number;
+  improvement?: { abilities: Record<string, number> };
+  companionClass?: string;
+  trait?: string;
+}
+
+/** What a companion's next level asks for (F-139), from the book's companion table. */
+export interface CompanionLevelPlan {
+  /** The level it becomes. */
+  level: number;
+  /** override — the sheet's own level goes one up; owner — it follows its owner, only rolls are owed. */
+  mode: 'override' | 'owner';
+  ownerLevel: number;
+  hitDie: { faces: number; average: number };
+  /** What the table gives at that level, as the book names it. */
+  features: string[];
+  abilityScores: Record<string, number>;
+  improvement: boolean;
+  companionClass: boolean;
+  trait: boolean;
+  /** Traits the book lists for this kind of companion, as hints. */
+  traitHints: string[];
+  /** Choices of this level the app cannot make yet — the level then waits for a hand edit. */
+  unsupported: string[];
+}
 
 /** The choices one level-up takes, as the GM's screen sends them (F-136). */
 export interface LevelUpChoice {
@@ -3697,6 +3732,8 @@ export interface RawNote {
   id: string;
   at: number;
   character: string;
+  /** Whose file it is, as the table says it — a companion's name too (F-139). */
+  name?: string;
   text: string;
   isUndo: boolean;
   undone: boolean;
@@ -3720,6 +3757,29 @@ export function parseRawChoice(data: unknown): RawChoiceMessage | string {
   if (choice['kind'] === 'species-ability') {
     if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
     return { type: 'raw-choice', character: o['character'], choice: { kind: 'species-ability', ability: choice['ability'] } };
+  }
+  if (choice['kind'] === 'companion-level') {
+    const hp = choice['hitPoints'];
+    if (typeof hp !== 'number' || !Number.isInteger(hp) || hp < 1 || hp > 20) return 'ХП: ціле число з кубика';
+    const out: CompanionLevelChoice = { kind: 'companion-level', hitPoints: hp };
+    for (const key of ['companionClass', 'trait'] as const) {
+      const v = choice[key];
+      if (v === undefined) continue;
+      if (typeof v !== 'string' || v.trim() === '' || v.length > 80) return 'назву не прочитати';
+      out[key] = v.trim();
+    }
+    const imp = choice['improvement'] as Record<string, unknown> | undefined;
+    if (imp !== undefined) {
+      const raw = typeof imp === 'object' && imp !== null ? imp['abilities'] : undefined;
+      if (typeof raw !== 'object' || raw === null) return 'приріст не прочитати';
+      const abilities: Record<string, number> = {};
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (!ABILITY_KEYS.includes(k) || typeof v !== 'number' || !Number.isInteger(v)) return 'приріст не прочитати';
+        abilities[k] = v;
+      }
+      out.improvement = { abilities };
+    }
+    return { type: 'raw-choice', character: o['character'], choice: out };
   }
   if (choice['kind'] === 'feat-ability') {
     if (typeof choice['ability'] !== 'string' || !ABILITY_KEYS.includes(choice['ability'])) return 'такої характеристики немає';
@@ -3932,4 +3992,24 @@ export function parseAnswer(data: unknown): AnswerQuestion | string {
   if (typeof o['question'] !== 'string' || o['question'] === '' || o['question'].length > 80) return 'не названо питання';
   if (typeof o['ability'] !== 'string' || !ABILITY_KEYS.includes(o['ability'])) return 'такої характеристики немає';
   return { type: 'answer', question: o['question'], ability: o['ability'] };
+}
+
+/** What a companion's level still lacks (F-139) — the button and the server say the same. */
+export function companionLevelMissing(plan: CompanionLevelPlan, choice: CompanionLevelChoice): string[] {
+  const out: string[] = plan.unsupported.map((u) => `${u}: застосунок ще не вміє — впиши в лист дроїда руками`);
+  const faces = plan.hitDie.faces;
+  if (!Number.isInteger(choice.hitPoints) || choice.hitPoints < 1 || choice.hitPoints > faces) {
+    out.push(`ХП: впиши, що випало на d${faces} (від 1 до ${faces}), або візьми середнє`);
+  }
+  if (plan.improvement) {
+    const entries = Object.entries(choice.improvement?.abilities ?? {}).filter(([, v]) => v !== 0);
+    const sum = entries.reduce((s, [, v]) => s + v, 0);
+    if (sum !== 2 || entries.some(([k, v]) => !ABILITY_KEYS.includes(k) || v < 1 || v > 2)) {
+      out.push('приріст: рівно +2 разом — дві характеристики по +1 або одна +2');
+    }
+    for (const [k, v] of entries) if ((plan.abilityScores[k] ?? 0) + v > 20) out.push(`${k}: не більше 20`);
+  } else if (choice.improvement !== undefined) out.push('цей рівень приросту не дає');
+  if (plan.companionClass && (choice.companionClass ?? '').trim() === '') out.push('клас компаньйона: впиши назву з книги');
+  if (plan.trait && (choice.trait ?? '').trim() === '') out.push('нова риса: впиши назву з книги');
+  return out;
 }

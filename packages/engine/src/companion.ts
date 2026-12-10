@@ -261,3 +261,82 @@ export function computeCompanion(
 }
 
 export { NATURES as COMPANION_NATURES };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// A companion's next level (F-139).
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The companion table of the book (Customization Options, Companions): where a level
+ * takes a choice. Hit dice come every level; an improvement at 4, 8, 12, 16 and 19; the
+ * companion class at 3; a new trait at 5, 9, 13 and 17. The rest the app does not write
+ * yet — expertise at 6 and 14, a feat at 10, class features and the capstone — and says so.
+ */
+const IMPROVEMENT_LEVELS = [4, 8, 12, 16, 19];
+const CLASS_LEVEL = 3;
+const TRAIT_LEVELS = [5, 9, 13, 17];
+const UNSUPPORTED: Record<number, string> = {
+  6: 'експертиза', 14: 'експертиза', 10: 'Companion Freedom і риса',
+  7: 'фіча класу компаньйона', 11: 'фіча класу компаньйона', 15: 'фіча класу компаньйона', 18: 'фіча класу компаньйона',
+  20: 'Companion Capstone',
+};
+
+export interface CompanionLevelPlan {
+  level: number;
+  mode: 'override' | 'owner';
+  ownerLevel: number;
+  hitDie: { faces: number; average: number };
+  features: string[];
+  abilityScores: Record<string, number>;
+  improvement: boolean;
+  companionClass: boolean;
+  trait: boolean;
+  traitHints: string[];
+  unsupported: string[];
+}
+
+/**
+ * What the companion's next level asks for, or null when there is nothing to fill.
+ *
+ * A level written on the owner's own sheet (`levelOverride`) stays the owner's word: the
+ * next level is that one plus one, offered while it is below the owner's. Without it the
+ * companion's level is the owner's by the book, so it grows by itself; what can still be
+ * owed then is a hit point roll for a level already reached, and only that is asked.
+ */
+export function companionLevelPlan(
+  raw: RawCompanion,
+  ownerLevel: number,
+  sheet: CompanionSheet,
+  book: { features?: (level: number) => string[]; traitHints?: string[] } = {},
+): CompanionLevelPlan | null {
+  const rules = NATURES[raw.nature];
+  if (rules === undefined) return null;
+  const rolls = raw.hitPointRolls ?? [];
+  const override = raw.levelOverride ?? null;
+  let level: number;
+  let mode: CompanionLevelPlan['mode'];
+  if (override !== null) {
+    if (override >= ownerLevel) return null;
+    level = override + 1;
+    mode = 'override';
+  } else {
+    if (rolls.length >= ownerLevel - 1) return null;
+    level = rolls.length + 2;
+    mode = 'owner';
+  }
+  if (level > 20) return null;
+  const grows = mode === 'override';
+  return {
+    level,
+    mode,
+    ownerLevel,
+    hitDie: { faces: rules.hitDieFaces, average: rules.hitPointsPerLevelAverage },
+    features: book.features?.(level) ?? [],
+    abilityScores: Object.fromEntries(Object.entries(sheet.abilities).map(([k, v]) => [k, v.score])),
+    improvement: grows && IMPROVEMENT_LEVELS.includes(level),
+    companionClass: grows && level === CLASS_LEVEL && (raw.companionClass ?? null) === null,
+    trait: grows && TRAIT_LEVELS.includes(level),
+    traitHints: book.traitHints ?? [],
+    unsupported: grows && UNSUPPORTED[level] !== undefined ? [UNSUPPORTED[level] as string] : [],
+  };
+}

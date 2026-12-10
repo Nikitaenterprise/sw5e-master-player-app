@@ -20,9 +20,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { levelUpMissing, type Author, type LevelUpChoice, type LevelUpPlan, type RawChange, type RawChoice, type RawEvent, type RawNote } from '@holotable/protocol';
+import { companionLevelMissing, levelUpMissing, type Author, type CompanionLevelChoice, type CompanionLevelPlan, type LevelUpChoice, type LevelUpPlan, type RawChange, type RawChoice, type RawEvent, type RawNote } from '@holotable/protocol';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
-import { computeSheet, levelUpPlan, listFeats } from '../../../packages/engine/src/index.js';
+import { companionLevelPlan, computeCompanion, computeSheet, levelUpPlan, listFeats, parseLevelTable, type RawCompanion } from '../../../packages/engine/src/index.js';
 import type { Compendium, SpeciesDoc } from '../../../packages/compendium/src/index.js';
 import type { Log } from './log.js';
 
@@ -181,10 +181,11 @@ export function reconcileRaw(dir: string, events: RawEvent[]): string[] {
 }
 
 /** The feed's lines about written choices, oldest first. */
-export function rawNotes(events: RawEvent[]): RawNote[] {
+export function rawNotes(events: RawEvent[], nameOf: (slug: string) => string | undefined = () => undefined): RawNote[] {
   const undone = new Set(events.flatMap((e) => (e.undoes === undefined ? [] : [e.undoes])));
   return events.map((e) => ({
     id: e.id, at: e.at, character: e.character, text: e.text,
+    ...(nameOf(e.character) === undefined ? {} : { name: nameOf(e.character) as string }),
     isUndo: e.undoes !== undefined, undone: undone.has(e.id),
   }));
 }
@@ -209,6 +210,7 @@ export function choiceChanges(
 ): { changes: RawChange[]; text: string } | { refused: string } {
   if (choice.kind === 'level-up') return levelUpChanges(raw as unknown as RawCharacter, compendium, choice);
   if (choice.kind === 'feat-ability') return featChanges(raw as unknown as RawCharacter, compendium, choice.feat, choice.ability);
+  if (choice.kind === 'companion-level') return { refused: 'рівень компаньйона пишеться в його власний лист' };
   const species = raw['species'] as { name?: string; abilityScoreImprovement?: Record<string, number>; abilityScoreImprovementSelectedOption?: number } | undefined;
   if (species?.name === undefined) return { refused: 'у листі немає виду' };
   const chosen = species.abilityScoreImprovement ?? {};
@@ -328,4 +330,73 @@ export function featChanges(
     }],
     text: `приріст риси ${feat}: +1 ${ABILITY_UK[ability] ?? ability}`,
   };
+}
+
+/** The companion table's features at a level, as the book writes them (Customization Options). */
+function companionBook(compendium: Compendium): { features: (level: number) => string[]; traitHints: string[] } {
+  const body = String(compendium.get('rule', 'ec-customization-options')?.['body'] ?? '');
+  const companions = body.slice(Math.max(0, body.search(/#+\s*Companions/i)));
+  const droidTraits = body.slice(Math.max(0, body.indexOf('### Droid Traits')));
+  const end = droidTraits.slice(4).search(/\n#{1,3} /);
+  const traitHints = (end === -1 ? droidTraits : droidTraits.slice(0, end + 4))
+    .split('\n').filter((l) => /^#### /.test(l)).map((l) => l.slice(5).trim());
+  return {
+    features: (level) => {
+      const row = parseLevelTable(companions, level, /Proficiency Bonus/i);
+      return (row?.['Features'] ?? '').split(',').map((f) => f.trim()).filter((f) => f !== '');
+    },
+    traitHints,
+  };
+}
+
+/** What the companion's next level asks for (F-139), with the book's names. */
+export function companionPlanFor(raw: RawCompanion, ownerLevel: number, ownerName: string, compendium: Compendium): CompanionLevelPlan | null {
+  return companionLevelPlan(raw, ownerLevel, computeCompanion(raw, ownerLevel, ownerName), companionBook(compendium));
+}
+
+/**
+ * A companion's next level (F-139), in its own file (our format — sw5e.com has none): one
+ * more level on the sheet's own level, the hit point roll, the increase, the companion
+ * class, a trait. A maximum the owner wrote by hand stays the owner's number and grows by
+ * the roll plus Constitution, rather than freezing the companion at its first level.
+ */
+export function companionLevelChanges(
+  raw: RawCompanion,
+  ownerLevel: number,
+  ownerName: string,
+  compendium: Compendium,
+  choice: CompanionLevelChoice,
+): { changes: RawChange[]; text: string } | { refused: string } {
+  const plan = companionPlanFor(raw, ownerLevel, ownerName, compendium);
+  if (plan === null) return { refused: `рівень компаньйона вже дорівнює рівню господаря (${ownerLevel})` };
+  const missing = companionLevelMissing(plan, choice);
+  if (missing.length > 0) return { refused: missing.join('; ') };
+  const sheet = computeCompanion(raw, ownerLevel, ownerName);
+  const changes: RawChange[] = [];
+  const said = [`ХП ${choice.hitPoints}`];
+  if (plan.mode === 'override') changes.push({ path: ['levelOverride'], from: raw.levelOverride, to: plan.level });
+  changes.push({ path: ['hitPointRolls'], from: raw.hitPointRolls, to: [...(raw.hitPointRolls ?? []), choice.hitPoints] });
+  const max = raw.hitPointsMaximumOverride ?? null;
+  if (max !== null) {
+    const grown = max + choice.hitPoints + sheet.abilities.Constitution.modifier;
+    changes.push({ path: ['hitPointsMaximumOverride'], from: max, to: grown });
+    said.push(`максимум ХП із листа ${max} → ${grown}`);
+  }
+  if (choice.improvement !== undefined) {
+    const before = raw.abilityScoreImprovement ?? {};
+    const after: Record<string, number> = { ...before };
+    for (const [k, v] of Object.entries(choice.improvement.abilities)) if (v > 0) after[k] = (after[k] ?? 0) + v;
+    changes.push({ path: ['abilityScoreImprovement'], from: raw.abilityScoreImprovement, to: after });
+    said.push(Object.entries(choice.improvement.abilities).filter(([, v]) => v > 0).map(([k, v]) => `+${v} ${ABILITY_UK[k] ?? k}`).join(', '));
+  }
+  if (choice.companionClass !== undefined && plan.companionClass) {
+    changes.push({ path: ['companionClass'], from: raw.companionClass, to: choice.companionClass });
+    said.push(`клас ${choice.companionClass}`);
+  }
+  if (choice.trait !== undefined && plan.trait) {
+    changes.push({ path: ['traits'], from: raw.traits, to: [...(raw.traits ?? []), choice.trait] });
+    said.push(`риса ${choice.trait}`);
+  }
+  const from = plan.mode === 'override' ? plan.level - 1 : `${plan.level - 1} (кидок)`;
+  return { changes, text: `${raw.name}: рівень ${from} → ${plan.level} · ${said.join(' · ')}` };
 }

@@ -1483,3 +1483,4 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .phone-question h2 { margin: 0 0 .3rem; color: var(--gold); }
 .phone-question p { margin: .3rem 0; }
 .choice-ask { font-size: .72rem; padding: .15rem .5rem; }
+.level-companion { padding: .5rem .7rem; border-left: 2px solid var(--gold); background: var(--tile); }

@@ -27,7 +27,7 @@ function loadCompendium(options: { root: string }): Compendium {
 // are imported by path. Giving them a package.json would mean a new link in
 // node_modules, which means the owner has to run ВСТАНОВИТИ.bat again before the app
 // starts — and "double-click to run" is a hard requirement, not a nicety.
-import { choiceGaps, nextLevel, computeCompanion, computeSheet, computeHandEdits, explainSheet, featureEffects, listFeats, restPlan, restTraits, type RawCompanion, type RestPlan, type RestKind } from '../../../packages/engine/src/index.js';
+import { choiceGaps, nextLevel, companionLevelPlan, computeCompanion, computeSheet, computeHandEdits, explainSheet, featureEffects, listFeats, restPlan, restTraits, type RawCompanion, type RestPlan, type RestKind } from '../../../packages/engine/src/index.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 
 const signedText = (n: number): string => (n >= 0 ? `+${n}` : String(n));
@@ -364,13 +364,14 @@ export function computeCompanions(
     const owner = sheets[raw.owner];
     if (owner === undefined) continue;
     const sheet = computeCompanion(raw, owner.details.level, owner.name);
-    // What the book alone would give, to tell which numbers the owner's sheet overrides.
-    const byBook = computeCompanion({ ...raw, levelOverride: null, hitPointsMaximumOverride: null }, owner.details.level, owner.name);
     const slug = basename(file, '.json');
     out[slug] = {
       slug,
       name: sheet.name,
       owner: raw.owner,
+      level: sheet.level,
+      // Something to fill for the next level (F-139): the GM's card offers it.
+      canLevel: companionLevelPlan(raw, owner.details.level, sheet) !== null,
       maxHitPoints: sheet.hitPoints.maximum,
       armorClass: sheet.armorClass,
       initiative: sheet.initiative,

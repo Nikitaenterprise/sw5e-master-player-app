@@ -25,7 +25,7 @@ import { HandoutDesk, Handouts } from './Handouts.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
-import { LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
+import { CompanionLevelPage, LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
@@ -115,13 +115,23 @@ export function App(): JSX.Element {
         </nav>
       )}
 
-      {levelingUp !== null ? (
+      {levelingUp !== null && new URLSearchParams(location.search).get('companion') === '1' ? (
+        <CompanionLevelPage
+          who={levelingUp}
+          write={(choice) => controls.current?.writeChoice(levelingUp, choice)}
+          {...(snapshot.companions[levelingUp]?.level === undefined ? {} : { done: snapshot.companions[levelingUp]?.level as number })}
+        />
+      ) : levelingUp !== null ? (
         <LevelUpPage
           who={levelingUp}
           name={name(levelingUp)}
           sheet={snapshot.sheets[levelingUp]}
           term={term}
           write={(choice) => controls.current?.writeChoice(levelingUp, choice)}
+          {...(() => {
+            const mine = Object.values(snapshot.companions).find((c) => c.owner === levelingUp);
+            return mine === undefined ? {} : { companion: mine };
+          })()}
         />
       ) : gm && !editingGlossary && !editingItems ? (
         <GmScreen snapshot={snapshot} controls={controls} conditionChoices={conditionChoices} {...tabFromUrl(GM_TABS.map(([id]) => id))} />
@@ -3266,7 +3276,7 @@ export function Feed({
         <ul className="raw-notes">
           {[...rawNotes].slice(-6).reverse().map((note) => (
             <li key={note.id} className={note.undone ? 'undone' : undefined}>
-              <span className="who">{name(note.character)}</span> {note.text}
+              <span className="who">{note.name ?? name(note.character)}</span> {note.text}
               {note.isUndo && <i className="mark"> ↩ відкат</i>}
               <small> · у листі · {whenText(note.at, now)}</small>
               {undoRaw !== undefined && !note.isUndo && !note.undone && (
@@ -3792,6 +3802,14 @@ export function Card({
         </p>
       )}
       {companion !== undefined && <CompanionBlock {...companion} />}
+      {companion !== undefined && writeChoice !== undefined && companion.summary.canLevel === true && (
+        <p className="level-up-link">
+          <a className="button-like" href={`/?as=gm&view=level&who=${encodeURIComponent(companion.summary.slug)}&companion=1`}>
+            Рівень {companion.summary.name}
+            <small>рівень {companion.summary.level ?? '?'} — є що заповнити</small>
+          </a>
+        </p>
+      )}
       <Effects
         list={(Array.isArray(state.holotableEffects) ? state.holotableEffects : []) as HolotableEffect[]}
         weapons={sheet.attacks}

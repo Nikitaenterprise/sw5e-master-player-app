@@ -509,7 +509,7 @@ export { nextLevel, choiceGaps, proficiencyAt, levelUpPlan, ARCHETYPE_LEVEL, typ
 export { restPlan, recoveries, restSummary, restTraits } from './rest.js';
 export type { RestKind, RestPlan, Recovery } from './rest.js';
 export type { ArmorClassResult, ArmorPiece } from './armorClass.js';
-export { computeCompanion, COMPANION_PROFICIENCY, COMPANION_NATURES } from './companion.js';
+export { computeCompanion, companionLevelPlan, COMPANION_PROFICIENCY, COMPANION_NATURES, type CompanionLevelPlan } from './companion.js';
 export type {
   RawCompanion, CompanionSheet, CompanionNature, CompanionAbility, CompanionSkill,
 } from './companion.js';
