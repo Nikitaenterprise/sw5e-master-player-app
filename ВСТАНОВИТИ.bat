@@ -1,6 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+if exist "%~dp0.node26\node.exe" set "PATH=%~dp0.node26;%PATH%"
 where node >nul 2>nul
 if errorlevel 1 (
   echo.
