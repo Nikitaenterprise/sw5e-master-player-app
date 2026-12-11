@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+  type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -285,6 +285,7 @@ function InventoryOf({
   return (
     <div className="ds-panel">
       <h3 className="ds-label">{who}</h3>
+      <p className="credits-line">Кредити: <b>{creditsOf(sheet?.credits ?? 0, state)}</b></p>
       <Worn slots={sheet?.slots ?? []} />
       <ul className="inventory">
         {rows.map((r) => (
@@ -350,6 +351,13 @@ export function GmScreen({
     const added = countMap(snapshot.characters[slug]?.holotableItemsAdded);
     controls.current?.sendChange(slug, { holotableItemsAdded: { ...added, [thing]: (added[thing] ?? 0) + n } }, `майстер дав: ${thing} ×${String(n)}`);
   };
+  const creditsNow = (slug: string): number => creditsOf(snapshot.sheets[slug]?.credits ?? 0, snapshot.characters[slug] ?? {});
+  const changeCredits = (slug: string, delta: number): void => {
+    const state = snapshot.characters[slug] ?? {};
+    const field = delta > 0 ? 'holotableCreditsGiven' : 'holotableCreditsTaken';
+    const was = typeof state[field] === 'number' ? (state[field] as number) : 0;
+    controls.current?.sendChange(slug, { [field]: was + Math.abs(delta) }, delta > 0 ? `майстер дав: ${String(delta)} кредитів` : `майстер забрав: ${String(-delta)} кредитів`);
+  };
   const takeThing = (slug: string, key: string, thing: string, n: number): void => {
     const used = countMap(snapshot.characters[slug]?.holotableItemsUsed);
     controls.current?.sendChange(slug, { holotableItemsUsed: { ...used, [key]: (used[key] ?? 0) + n } }, `майстер забрав: ${thing} ×${String(n)}`);
@@ -366,6 +374,7 @@ export function GmScreen({
           inventoryOf={inventoryNow}
           give={giveThing}
           take={takeThing}
+          credits={{ of: creditsNow, change: changeCredits }}
           close={() => setGiving(null)}
         />
       )}
@@ -958,6 +967,7 @@ export function PhoneScreen({
               {...(state.holotableItemsUsed === undefined ? {} : { used: state.holotableItemsUsed })}
               throwItem={(item, total) => controls.current?.throwItem(character, item, total)}
             />
+            <p className="credits-line">Кредити: <b>{creditsOf(sheet?.credits ?? 0, state)}</b></p>
             <ul className="inventory">
               {inventoryOf(sheet?.equipment ?? [], snapshot.homebrew[character] ?? [], state.holotableItemsAdded, state.holotableItemsUsed)
                 .filter((row) => row.left > 0 && row.homebrew === undefined)

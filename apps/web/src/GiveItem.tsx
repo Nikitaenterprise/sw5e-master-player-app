@@ -61,6 +61,7 @@ export function GiveItem({
   inventoryOf,
   give,
   take,
+  credits,
   close,
 }: {
   /** Who can receive: slug and the name the table uses. */
@@ -76,6 +77,8 @@ export function GiveItem({
   inventoryOf: (slug: string) => InventoryRow[];
   give: (slug: string, thing: string, count: number) => void;
   take: (slug: string, key: string, thing: string, count: number) => void;
+  /** A character's credits now, and giving (positive) or taking (negative) some (F-159). */
+  credits?: { of: (slug: string) => number; change: (slug: string, delta: number) => void };
   close: () => void;
 }): JSX.Element {
   const term = useTerm();
@@ -85,6 +88,7 @@ export function GiveItem({
   const [who, setWho] = useState(fixed ?? party[0]?.slug ?? '');
   const [count, setCount] = useState('1');
   const [given, setGiven] = useState<string | null>(null);
+  const [sum, setSum] = useState('');
 
   useEffect(() => {
     if (initialBooks !== undefined) return;
@@ -166,6 +170,22 @@ export function GiveItem({
           </div>
         )}
         {given !== null && <p className="give-done">Видано — {given}</p>}
+
+        {credits !== undefined && who !== '' && (() => {
+          const now = credits.of(who);
+          const amount = Math.max(0, Math.floor(Number(sum) || 0));
+          return (
+            <div className="give-credits">
+              <h3>Кредити: <b>{now}</b></h3>
+              <label className="roll-field">
+                <span>Сума</span>
+                <input type="number" min={1} value={sum} onChange={(ev) => setSum(ev.target.value)} placeholder="100" />
+              </label>
+              <button type="button" disabled={amount === 0} onClick={() => { credits.change(who, amount); setSum(''); }}>видати</button>
+              <button type="button" disabled={amount === 0 || amount > now} onClick={() => { credits.change(who, -amount); setSum(''); }}>забрати</button>
+            </div>
+          );
+        })()}
 
         {carried.length > 0 && (
           <>

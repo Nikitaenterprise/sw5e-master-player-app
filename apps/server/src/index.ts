@@ -90,6 +90,7 @@ import {
   rebase,
   parseGlossarySet,
   HISTORY_LIMIT,
+  creditsOf,
   inventoryOf,
   parseCombatStart,
   parseEnemyShipsAdd,
@@ -2301,6 +2302,11 @@ export async function start(
           refuse('речі додає майстер');
           return;
         }
+        // Credits too: the GM gives and takes them (F-159).
+        if (intent.changes.holotableCreditsGiven !== undefined || intent.changes.holotableCreditsTaken !== undefined) {
+          refuse('кредити видає й забирає майстер');
+          return;
+        }
         // Alignment is the GM's call, for deeds and powers (F-115, the book's variant rule).
         if (intent.changes.holotableAlignment !== undefined) {
           refuse('схильність виставляє майстер');
@@ -2320,6 +2326,18 @@ export async function start(
         intent.base === undefined || current === undefined
           ? intent.changes
           : rebase(current, intent.base, intent.changes);
+
+      // Nobody takes credits a character does not have (F-159).
+      if (changes.holotableCreditsTaken !== undefined || changes.holotableCreditsGiven !== undefined) {
+        const after = { ...(current ?? {}), ...changes };
+        const sheetCredits = sheets[intent.character]?.credits ?? 0;
+        const given = typeof after.holotableCreditsGiven === 'number' ? after.holotableCreditsGiven : 0;
+        const taken = typeof after.holotableCreditsTaken === 'number' ? after.holotableCreditsTaken : 0;
+        if (sheetCredits + given - taken < 0) {
+          refuse(`стільки кредитів немає: у персонажа ${String(creditsOf(sheetCredits, current ?? {}))}`);
+          return;
+        }
+      }
 
       // Below zero there is nothing (F-095): damage past the maximum is cut off, so a
       // character at 0 stays at 0 and the sheet never shows a negative number.

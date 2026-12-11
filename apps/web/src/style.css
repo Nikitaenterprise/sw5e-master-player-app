@@ -1562,3 +1562,9 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .give-chosen p { display: flex; align-items: center; gap: 10px; margin: 0; }
 .give-done { color: var(--accent); margin: 0; }
 .give-open { align-self: flex-start; }
+/* Credits (F-159): a line on the things tab, and give/take in the window. */
+.credits-line { margin: 0; }
+.credits-line b { font: 700 15px/1 var(--f-num); color: var(--num); }
+.give-credits { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.give-credits h3 { flex-basis: 100%; margin: 0; }
+.give-credits input[type="number"] { width: 7rem; }

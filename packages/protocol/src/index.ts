@@ -279,6 +279,10 @@ export const STATE_FIELDS = [
   // The character's alignment (F-115), the book's Force Alignment score: Light is
   // positive, Dark negative, from -100 to 100. Set by the GM only.
   'holotableAlignment',
+  // Credits the GM gave and took at the table (F-159), each counted up from zero. The
+  // balance is the sheet's own credits (as sw5e.com wrote them) plus given minus taken.
+  'holotableCreditsGiven',
+  'holotableCreditsTaken',
 ] as const;
 
 /** The reference's lists for the GM's tabs (F-122). */
@@ -1041,6 +1045,8 @@ export interface SheetSummary {
   restTraits?: { name: string; text: string }[];
   /** The sheet's equipment, book items and the player's own, as sw5e.com wrote it (F-104). */
   equipment: { name: string; quantity: number; equipped?: boolean }[];
+  /** Credits as sw5e.com wrote them (F-159); what the GM gave and took is in the state. */
+  credits: number;
   /** What is worn and held, slot by slot (F-148). Computed, never stored (ADR 0003). */
   slots: SlotRow[];
   /** What the character can do on a turn, by the kind of action it takes (F-107). */
@@ -1732,6 +1738,12 @@ export function parseIntent(data: unknown): Intent | string {
   return result;
 }
 
+/** A character's credits now (F-159): the sheet's, plus what the GM gave, minus what he took. */
+export function creditsOf(sheetCredits: number, state: CharacterState): number {
+  const n = (v: StateValue | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  return Math.max(0, sheetCredits + n(state.holotableCreditsGiven) - n(state.holotableCreditsTaken));
+}
+
 /** Validates state fields and their values. Returns the checked fields or why not. */
 function checkFields(changes: Record<string, unknown>): CharacterState | string {
   const checked: CharacterState = {};
@@ -1765,6 +1777,9 @@ function checkFields(changes: Record<string, unknown>): CharacterState | string 
       if (typeof value !== 'number' || !Number.isInteger(value) || Math.abs(value) > ALIGNMENT_LIMIT) {
         return 'схильність — ціле число від Dark 100 до Light 100';
       }
+      checked[field] = value;
+    } else if (field === 'holotableCreditsGiven' || field === 'holotableCreditsTaken') {
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return 'кредити — ціле невідʼємне число';
       checked[field] = value;
     } else {
       if (typeof value !== 'number' || !Number.isFinite(value)) {

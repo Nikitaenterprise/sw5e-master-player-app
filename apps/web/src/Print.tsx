@@ -9,7 +9,7 @@
 // sheets, so each one carries the state at the moment of printing.
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import {
-  showTerm, usedOf, type CharacterProfile, type CharacterState, type CompanionPrint, type PrintData,
+  creditsOf, showTerm, usedOf, type CharacterProfile, type CharacterState, type CompanionPrint, type PrintData,
   type PrintEntry, type SheetDescriptions,
   type SheetSummary, type TermKind, type TermMode,
 } from '@holotable/protocol';
@@ -693,7 +693,7 @@ export function PrintSheet({
           </div>
 
           <div>
-            <h2>Спорядження · {profile.credits} кредитів</h2>
+            <h2>Спорядження · {creditsOf(sheet.credits, state)} кредитів</h2>
             <table className="paper-table gear">
               <thead><tr><th>Річ</th><th>К-сть</th><th>При собі</th><th>&nbsp;</th></tr></thead>
               <tbody>

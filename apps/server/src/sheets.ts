@@ -303,6 +303,7 @@ function summarize(
     ...(features.length === 0 ? {} : { featureEffects: features }),
     ...(restTraits(raw).length === 0 ? {} : { restTraits: restTraits(raw) }),
     equipment: equipmentOf(raw),
+    credits: typeof (raw as { credits?: unknown }).credits === 'number' ? Math.max(0, Math.floor((raw as { credits: number }).credits)) : 0,
     slots: slotsOf(raw, compendium, slotOf),
     turnActions: turnActionsOf(sheet, why, compendium),
     handEdits: computeHandEdits(raw, sheet).map((e) => ({ key: e.key, text: e.text, verdict: e.verdict })),
