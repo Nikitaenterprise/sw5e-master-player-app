@@ -47,6 +47,9 @@ describe('F-158 · видати й забрати річ', () => {
     expect(findThings('люл', homebrew, books, shown)[0]).toMatchObject({ name: 'Люлька', from: 'хомбрю' });
     expect(findThings('стим', homebrew, books, shown)[0]?.from, 'хомбрю — першим').toBe('хомбрю');
     expect(findThings('m', homebrew, books, shown), 'одна літера — ще не пошук').toEqual([]);
+    // A book full of crystals must not push the table's own crystal off the list.
+    const crystal = { 'Фокусирующий Кристал бластера': { note: 'руками', consumable: false, effects: [] } };
+    expect(findThings('кристал', crystal, books, shown)[0]?.name, 'хомбрю — першим, хоч книга й починається з цього слова').toBe('Фокусирующий Кристал бластера');
     expect(findThings('граната', homebrew, books, shown).length, 'не більше восьми').toBeLessThanOrEqual(8);
   });
 
@@ -83,6 +86,9 @@ describe('F-158 · видати й забрати річ', () => {
     const medpac = books.filter((row) => row.name === 'Medpac');
     expect(render(createElement(Catalog, { of: 'items', initialRows: medpac }))).toContain(`${terms['item.medpac'] ?? '?'} (Medpac) `);
     expect(render(createElement(Catalog, { of: 'items', initialRows: medpac }))).not.toContain('(Medpac) (Medpac)');
+    // A weapon in the catalogue is named by its weapon word, not left in English.
+    const blade = books.filter((row) => row.name === 'Vibroblade');
+    expect(render(createElement(Catalog, { of: 'items', initialRows: blade }))).toContain(`${terms['weapon.vibroblade'] ?? '?'} (Vibroblade)`);
   });
 
   it('на телефоні в «Речах» видане — словом глосарію', () => {

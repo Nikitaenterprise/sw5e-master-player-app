@@ -144,7 +144,10 @@ export function Catalog({
     const kind = TERM_KIND[row.type];
     if (kind === undefined) return '';
     // One word: the link already says the English after it (F-158 found it said twice).
-    const shownName = bare(term)(kind, row.name);
+    // A piece of equipment is a weapon or an item; the glossary keeps the two apart.
+    const one = bare(term);
+    const asItem = one(kind, row.name);
+    const shownName = kind === 'item' && asItem === row.name ? one('weapon', row.name) : asItem;
     return shownName === row.name ? '' : shownName;
   };
   const found = rows === null ? [] : filterRows(rows, prefs.q, prefs.filters, uk);

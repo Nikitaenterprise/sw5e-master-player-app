@@ -42,14 +42,16 @@ export function findThings(
   };
   for (const name of Object.keys(homebrew)) push(name, 'хомбрю');
   for (const row of books) push(row.name, 'книга');
-  // The name itself first, then names that start with it, then the rest.
+  // Homebrew first, always: the table's own things are few, and a book full of "Crystal …"
+  // must not push Nigra's crystal off the list. Within each: the name itself, then names
+  // that start with it, then the rest.
   const rank = (t: Thing): number => {
     const words = [t.name.toLowerCase(), t.shown.toLowerCase()];
     if (words.some((w) => w === wanted)) return 0;
     if (words.some((w) => w.startsWith(wanted))) return 1;
     return 2;
   };
-  return out.sort((a, b) => rank(a) - rank(b) || Number(a.from === 'книга') - Number(b.from === 'книга')).slice(0, SHOWN);
+  return out.sort((a, b) => Number(a.from === 'книга') - Number(b.from === 'книга') || rank(a) - rank(b)).slice(0, SHOWN);
 }
 
 export function GiveItem({
