@@ -201,17 +201,17 @@ export function ShipSheet({
                       {own === undefined ? (
                         elsewhere.length === 0
                           ? <span className="paper-note"> · листа посади немає</span>
-                          : <span className="paper-note"> · листа посади на цю станцію немає (у листі: {elsewhere.join(', ')})</span>
+                          : <span className="paper-note"> · листа посади на цю станцію немає (у листі: {elsewhere.map((d) => term('deployment', d)).join(', ')})</span>
                       ) : (
                         <span className="paper-note"> · ранг {own.rank}{own.specialty ? ' · спеціальність' : ''}</span>
                       )}
                       {tired > 0 && <span className="paper-note"> · виснаження {tired}</span>}
                     </p>
                     {own !== undefined && own.techniques.length > 0 && (
-                      <p className="paper-legend">Прийоми: {own.techniques.join(' · ')}</p>
+                      <p className="paper-legend">Прийоми: {own.techniques.map((t) => term('technique', t)).join(' · ')}</p>
                     )}
                     {own !== undefined && own.ventures.length > 0 && (
-                      <p className="paper-legend">Авантюри: {own.ventures.join(' · ')}</p>
+                      <p className="paper-legend">Авантюри: {own.ventures.map((v) => term('venture', v)).join(' · ')}</p>
                     )}
                   </div>
                 );
