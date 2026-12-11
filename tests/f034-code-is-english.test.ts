@@ -8,10 +8,15 @@
 // What is allowed to stay Cyrillic inside code: text shown to people (strings and
 // JSX), proper nouns (character names), and references to real Ukrainian file names
 // such as ЗАПУСТИТИ.bat or docs/ПРОЦЕС.md.
-import { describe, it, expect } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { describe, it, expect, afterAll } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, extname } from 'node:path';
-import ts from 'typescript';
+// TypeScript 7 is written in Go: its parser answers through the compiler process, and the
+// comment helpers work on the text. Both live under "unstable" until the API settles.
+import { API } from 'typescript/unstable/sync';
+import { getLeadingCommentRanges, getTrailingCommentRanges } from 'typescript/unstable/ast/scanner';
+import { isIdentifier } from 'typescript/unstable/ast/is';
 
 const root = join(import.meta.dirname, '..');
 const CODE_DIRS = ['apps', 'packages', 'tests', 'tools'];
@@ -40,7 +45,45 @@ function walk(dir: string): string[] {
 const files = CODE_DIRS.flatMap((d) => walk(join(root, d)));
 const sources = files.filter((f) => ['.ts', '.tsx', '.mjs'].includes(extname(f)));
 
-/** Strips what may legitimately be Cyrillic, leaving only suspect prose. */
+/** A parsed file as the compiler gives it: its text and its tree. */
+interface Parsed { text: string; root: TreeNode }
+interface TreeNode { pos: number; end: number; forEachChild(visit: (node: TreeNode) => void): void }
+
+/**
+ * Parses files with the real TypeScript parser, all in one program: every source of the
+ * repository, the inline scripts of the HTML pages and the test's own samples (written to
+ * a scratch folder). The program is a throwaway tsconfig that lists exactly these files,
+ * so a file outside the main tsconfig (an .mjs tool) is read the same way.
+ */
+const scratch = mkdtempSync(join(tmpdir(), 'holotable-f034-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+function parse(paths: string[]): Map<string, Parsed> {
+  writeFileSync(join(scratch, 'tsconfig.json'), JSON.stringify({
+    compilerOptions: { allowJs: true, jsx: 'preserve', noEmit: true, skipLibCheck: true, types: [], noResolve: true },
+    files: paths,
+  }));
+  const api = new API({ cwd: scratch });
+  try {
+    const project = api.updateSnapshot({ openProjects: [join(scratch, 'tsconfig.json')] }).getProjects()[0];
+    const out = new Map<string, Parsed>();
+    for (const path of paths) {
+      const file = project?.program.getSourceFile(path) as unknown as (TreeNode & { text: string }) | undefined;
+      if (file !== undefined) out.set(path, { text: file.text, root: file });
+    }
+    return out;
+  } finally {
+    api.close();
+  }
+}
+
+/** A sample of code, put in the scratch folder so the parser can read it. */
+let samples = 0;
+function sampleFile(code: string, ext: string): string {
+  const path = join(scratch, `sample-${String(samples++)}${ext}`);
+  writeFileSync(path, code);
+  return path;
+}
+
 /**
  * Every comment in a file, wherever it sits.
  *
@@ -48,24 +91,46 @@ const sources = files.filter((f) => ['.ts', '.tsx', '.mjs'].includes(extname(f))
  * except the file header, so Ukrainian comments inside function bodies sailed through
  * for several features. The parser knows where every comment is attached, so ask it.
  */
-function commentRanges(text: string): ts.CommentRange[] {
-  const src = ts.createSourceFile('x.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const seen = new Map<number, ts.CommentRange>();
-  const add = (ranges: ts.CommentRange[] | undefined): void => {
+function commentRanges({ text, root: tree }: Parsed): { pos: number; end: number }[] {
+  const seen = new Map<number, { pos: number; end: number }>();
+  const add = (ranges: readonly { pos: number; end: number }[] | undefined): void => {
     for (const range of ranges ?? []) seen.set(range.pos, range);
   };
-  const visit = (node: ts.Node): void => {
-    if (node.pos !== node.end || ts.isSourceFile(node)) {
-      add(ts.getLeadingCommentRanges(text, node.pos));
-      add(ts.getTrailingCommentRanges(text, node.end));
+  const visit = (node: TreeNode): void => {
+    const leading = getLeadingCommentRanges(text, node.pos);
+    add(leading);
+    add(getTrailingCommentRanges(text, node.end));
+    // A comment alone inside braces — an empty block, `{/* … */}` in JSX — belongs to no
+    // node; it sits right after the brace the node starts with, so look there as well.
+    const start = (leading?.at(-1)?.end ?? node.pos) + (/^\s*/.exec(text.slice(leading?.at(-1)?.end ?? node.pos))?.[0].length ?? 0);
+    if (text[start] === '{') {
+      // On the brace's own line a comment counts as trailing, on the next lines as leading.
+      add(getTrailingCommentRanges(text, start + 1));
+      add(getLeadingCommentRanges(text, start + 1));
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  visit(src);
+  visit(tree);
   // The very end of the file is attached to nothing, so look there too.
-  add(ts.getLeadingCommentRanges(text, src.endOfFileToken.pos));
+  add(getLeadingCommentRanges(text, tree.end));
   return [...seen.values()].sort((a, b) => a.pos - b.pos);
 }
+
+/** Every identifier written in Cyrillic, with the line it is on. */
+function cyrillicIdentifiers({ text, root: tree }: Parsed): { name: string; line: number }[] {
+  const out: { name: string; line: number }[] = [];
+  const visit = (node: TreeNode): void => {
+    if (isIdentifier(node as never) && CYRILLIC.test((node as unknown as { text: string }).text)) {
+      const name = (node as unknown as { text: string }).text;
+      out.push({ name, line: text.slice(0, node.end - name.length).split('\n').length });
+    }
+    node.forEachChild(visit);
+  };
+  visit(tree);
+  return out;
+}
+
+const parsed = parse(sources);
 
 function stripAllowed(text: string): string {
   let rest = text.replace(FILE_REFERENCE, ' ');
@@ -80,21 +145,10 @@ describe('F-034 · код англійською', () => {
   });
 
   it('жоден ідентифікатор у коді не містить кирилиці', () => {
+    expect(parsed.size, 'парсер прочитав кожен файл коду').toBe(sources.length);
     const bad: string[] = [];
     for (const file of sources) {
-      const text = readFileSync(file, 'utf8');
-      const src = ts.createSourceFile(
-        file, text, ts.ScriptTarget.Latest, true,
-        file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-      );
-      const walkNode = (node: ts.Node): void => {
-        if (ts.isIdentifier(node) && CYRILLIC.test(node.text)) {
-          const line = src.getLineAndCharacterOfPosition(node.getStart(src)).line + 1;
-          bad.push(`${relative(root, file)}:${line} — ${node.text}`);
-        }
-        ts.forEachChild(node, walkNode);
-      };
-      walkNode(src);
+      for (const { name, line } of cyrillicIdentifiers(parsed.get(file) as Parsed)) bad.push(`${relative(root, file)}:${String(line)} — ${name}`);
     }
     expect(bad, `імена змінних, функцій і типів мусять бути англійськими:\n${bad.join('\n')}`)
       .toEqual([]);
@@ -103,8 +157,9 @@ describe('F-034 · код англійською', () => {
   it('коментарі англійською, крім власних назв та імен файлів', () => {
     const bad: string[] = [];
     for (const file of sources) {
-      const text = readFileSync(file, 'utf8');
-      for (const { pos, end } of commentRanges(text)) {
+      const source = parsed.get(file) as Parsed;
+      const text = source.text;
+      for (const { pos, end } of commentRanges(source)) {
         const comment = text.slice(pos, end);
         if (!CYRILLIC.test(stripAllowed(comment))) continue;
         const line = text.slice(0, pos).split('\n').length;
@@ -126,26 +181,46 @@ describe('F-034 · код англійською', () => {
       '  }',
       '}',
     ].join('\n');
-    const found = commentRanges(sample).map(({ pos, end }) => sample.slice(pos, end));
+    const path = sampleFile(sample, '.ts');
+    const found = commentRanges(parse([path]).get(path) as Parsed).map(({ pos, end }) => sample.slice(pos, end));
     expect(found.some((c) => CYRILLIC.test(c)), 'коментар у вкладеному блоці мусить знайтись')
       .toBe(true);
   });
 
+  it('сторож бачить коментар у порожніх дужках JSX і після регулярного виразу', () => {
+    // Both escaped the guard on TypeScript 6 too: a comment alone in `{/* … */}` is
+    // attached to no node, and a regex or a template with quotes in it must not swallow
+    // the comment that follows.
+    const sample = [
+      "export const pattern = /'\\/\\/[\"`]/g;",
+      "export const line = (x: number): string => `a ${String(x)} '// b`;",
+      'export function Probe(): JSX.Element {',
+      '  // перший український коментар',
+      '  return (',
+      '    <p title="don\'t // not a comment">',
+      "      Текст з апострофом don't і http://адреса",
+      '      {/* другий український коментар */}',
+      '    </p>',
+      '  );',
+      '}',
+    ].join('\n');
+    const path = sampleFile(sample, '.tsx');
+    const found = commentRanges(parse([path]).get(path) as Parsed).map(({ pos, end }) => sample.slice(pos, end));
+    expect(found).toEqual(['// перший український коментар', '/* другий український коментар */']);
+  });
+
   it('вбудований JavaScript у HTML теж англійською', () => {
-    const bad: string[] = [];
+    const blocks: { page: string; path: string }[] = [];
     for (const file of files.filter((f) => extname(f) === '.html')) {
       const html = readFileSync(file, 'utf8');
       for (const block of html.match(/<script>([\s\S]*?)<\/script>/g) ?? []) {
-        const code = block.replace(/<\/?script>/g, '');
-        const src = ts.createSourceFile('inline.js', code, ts.ScriptTarget.Latest, true);
-        const walkNode = (node: ts.Node): void => {
-          if (ts.isIdentifier(node) && CYRILLIC.test(node.text)) {
-            bad.push(`${relative(root, file)} — ${node.text}`);
-          }
-          ts.forEachChild(node, walkNode);
-        };
-        walkNode(src);
+        blocks.push({ page: file, path: sampleFile(block.replace(/<\/?script>/g, ''), '.js') });
       }
+    }
+    const read = parse(blocks.map((b) => b.path));
+    const bad: string[] = [];
+    for (const { page, path } of blocks) {
+      for (const { name } of cyrillicIdentifiers(read.get(path) as Parsed)) bad.push(`${relative(root, page)} — ${name}`);
     }
     expect(bad, `імена у вбудованому скрипті мусять бути англійськими:\n${bad.join('\n')}`)
       .toEqual([]);
