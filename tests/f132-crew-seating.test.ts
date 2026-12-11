@@ -56,15 +56,15 @@ describe('F-132 розсадка екіпажу: аркуш станції й с
 
   it('шапка: станція, хто сидить, ранг, корабель і головна дія', () => {
     const t = text(station(card('Gunner')));
-    expect(t).toMatch(/Gunner Станція корабля Алістер Хто сидить 1 · спеціальність Ранг Мандрівна Зоря Корабель Fire Головна дія/);
-    expect(text(station(card('Pilot')))).toContain('Helm Головна дія');
+    expect(t).toMatch(/Навідник \(Gunner\) Станція корабля Алістер Хто сидить 1 · спеціальність Ранг Мандрівна Зоря Корабель Вогонь \(Fire\) Головна дія/);
+    expect(text(station(card('Pilot')))).toContain('Штурвал (Helm) Головна дія');
   });
 
   it('головна дія — текстом книги, решта дій — коротко, без повтору головної', () => {
     const t = text(station(card('Gunner')));
     const fire = actions.find((a) => a.name === 'Fire');
     expect(fire).toBeDefined();
-    expect(t).toContain('Головна дія — Fire');
+    expect(t).toContain('Головна дія — Вогонь (Fire)');
     const others = t.slice(t.indexOf('Інші дії в бою'));
     expect(others, 'Fire не повторюється серед інших').not.toMatch(/\bFire\b(?! — це звичайна атака)/);
     for (const name of ['Boost', 'Detect', 'Helm', 'Patch']) expect(others).toContain(name);

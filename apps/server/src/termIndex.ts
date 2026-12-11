@@ -13,8 +13,16 @@ import { shipActionCards } from './roles.js';
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
 /** Headings of a rule's text, or its bold run-in names, as the books list them. */
-function fromRule(compendium: Compendium, key: string, pattern: RegExp): string[] {
-  const body = String(compendium.get('rule', key)?.['body'] ?? '');
+function fromRule(compendium: Compendium, key: string, pattern: RegExp, section?: string): string[] {
+  let body = String(compendium.get('rule', key)?.['body'] ?? '');
+  if (section !== undefined) {
+    // Only the text under that heading, up to the next heading.
+    const start = body.search(new RegExp(`^#+ ${section}\\s*$`, 'm'));
+    body = start < 0 ? '' : body.slice(start);
+    const lineEnd = body.indexOf('\n');
+    const next = lineEnd < 0 ? -1 : body.slice(lineEnd).search(/^#+ /m);
+    if (next >= 0) body = body.slice(0, lineEnd + next);
+  }
   return [...body.matchAll(pattern)].map((m) => String(m[1]));
 }
 
@@ -45,7 +53,9 @@ export function buildTermCatalog(
   for (const a of ABILITIES) know('ability', a, true);
   for (const s of skills) know('skill', s, true);
   for (const c of fromRule(compendium, 'phb-appendix-a-conditions', /^#### (.+)$/gm)) know('condition', c);
-  for (const d of fromRule(compendium, 'phb-combat', /\*\*\*([A-Z][a-z]+)\.\*\*\*/g)) know('damage', d);
+  // Damage types are the bold run-ins of that one subsection; the chapter has others
+  // (Squares, Speed, Corners… of the grid rules), and those are not damage (F-053).
+  for (const d of fromRule(compendium, 'phb-combat', /\*\*\*([A-Z][a-z]+)\.\*\*\*/g, 'Damage Types')) know('damage', d);
   for (const p of compendium.all('weapon-property')) know('property', String(p.name));
   const byType: [TermKind, Parameters<Compendium['all']>[0]][] = [
     ['species', 'species'], ['class', 'class'], ['archetype', 'archetype'], ['power', 'power'],

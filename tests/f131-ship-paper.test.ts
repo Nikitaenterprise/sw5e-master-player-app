@@ -98,7 +98,7 @@ describe('F-131 лист корабля на A4 у новому вигляді',
 
   it('зброя таблицею: повне влучання навідника, шкода, дистанція, кріплення', () => {
     const t = text(html());
-    expect(t).toMatch(/Laser cannon \+3 1d10 \+ 1 енергетична 1000\/4000/);
+    expect(t).toMatch(/Лазерна гармата \(Laser cannon\) \+3 1d10 \+ 1 енергетична 1000\/4000/);
     expect(t).toContain('турельна · primary');
     expect(t).toContain('нерухома · primary');
   });

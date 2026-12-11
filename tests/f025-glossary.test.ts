@@ -47,7 +47,7 @@ describe('F-025 · терміни українською', () => {
   it('глосарій — читабельний файл: ключі латиницею, слова непорожні', () => {
     expect(Object.keys(terms).length).toBeGreaterThan(130);
     for (const [key, word] of Object.entries(terms)) {
-      expect(key, key).toMatch(/^[a-z]+\.[a-z0-9-]+$/);
+      expect(key, key).toMatch(/^[a-z]+(-[a-z]+)*\.[a-z0-9-]+$/);
       expect(word.trim(), key).not.toBe('');
     }
     // The examples from docs/ПЛАН-ФАЗ-І-ВИМОГИ.md use exactly these keys.

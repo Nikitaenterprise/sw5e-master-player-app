@@ -201,7 +201,7 @@ describe('F-031 · лист корабля на екрані', () => {
     const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(text).toMatch(/Максимум корпусу 38 5d8/);
     expect(text).toContain(`+${BOOK_ATTACK}`);
-    expect(text).toContain('Алістер — Gunner');
+    expect(text).toContain('Алістер — Навідник (Gunner)');
     // The page is reachable: `?as=ship` must route to this page and nothing else.
     const main = readFileSync(join(root, 'apps', 'web', 'src', 'main.tsx'), 'utf8');
     expect(main, '?as=ship відкриває лист корабля').toMatch(/page === 'ship' \? <ShipSheetPage \/>/);

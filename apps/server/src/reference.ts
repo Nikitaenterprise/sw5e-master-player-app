@@ -85,10 +85,25 @@ export function searchReference(
   };
 
   // Terms first, in either language: a word the table uses should land on its page.
+  // With the whole compendium in Ukrainian (F-053) a short word sits inside many longer
+  // names (the word for "wound" is inside the word for "grenade launcher"), so the name
+  // itself comes first, then names that start with it, then names with a word that
+  // starts with it, and only then the rest.
+  const ranked: { row: GlossaryRow; rank: number }[] = [];
   for (const row of terms) {
-    const uk = glossary[row.key];
-    const matches = (uk !== undefined && normalizeName(uk).includes(q)) || normalizeName(row.english).startsWith(q);
-    if (!matches) continue;
+    const uk = normalizeName(glossary[row.key] ?? '');
+    const english = normalizeName(row.english);
+    let rank: number;
+    if (uk === q || english === q) rank = 0;
+    else if (uk.startsWith(q) || english.startsWith(q)) rank = 1;
+    else if (uk.split(/[\s(),/-]+/).some((word) => word.startsWith(q))) rank = 2;
+    else if (uk.includes(q)) rank = 3;
+    else continue;
+    ranked.push({ row, rank });
+  }
+  ranked.sort((a, b) => a.rank - b.rank);
+  for (const { row } of ranked) {
+    if (hits.length >= LIMIT) break;
     const hit = resolveTerm(compendium, row.kind, row.english, glossary);
     if (hit !== null && (only === undefined || hit.type === only)) add(hit);
   }
