@@ -1572,3 +1572,46 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .drop { opacity: .75; }
 .drop.sure { opacity: 1; border-color: var(--bad); color: var(--bad); }
 .feed-note { color: var(--muted); font-style: normal; }
+
+/* The story tab (F-161): the owner's own session files, GM only. Canon section 0:
+   cut corners, no rounding, colours only as tokens. */
+.story-files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.story-files button {
+  font: 600 13px/1.2 var(--f-body);
+  padding: 8px 12px;
+  min-height: 36px;
+  color: var(--muted);
+  background: var(--tile);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  clip-path: polygon(var(--cut-s) 0, 100% 0, 100% calc(100% - var(--cut-s)), calc(100% - var(--cut-s)) 100%, 0 100%, 0 var(--cut-s));
+}
+.story-files button.on { color: var(--text); border-color: var(--gold); background: linear-gradient(90deg, rgb(242 194 106 / .16), transparent); }
+.story-files button small { font-family: var(--f-num); opacity: .7; margin-left: 6px; }
+.story-where {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 10px 0; padding: 10px 12px;
+  background: var(--tile); border: 1px solid var(--border);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.story-where b { font: 600 16px/1.2 var(--f-head); color: var(--text); }
+.story-where button {
+  font: 600 14px/1 var(--f-body); padding: 9px 12px; min-height: 40px;
+  color: var(--text); background: none; border: 1px solid var(--border); cursor: pointer;
+}
+.story-where button:disabled { color: var(--muted); border-color: var(--tile-line); cursor: default; }
+.story-where small { margin-left: auto; font-family: var(--f-num); color: var(--muted); }
+.story-two { display: grid; grid-template-columns: minmax(170px, 230px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.story-rail { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 12px; max-height: 80dvh; overflow-y: auto; }
+.story-rail button {
+  font: 500 13.5px/1.35 var(--f-body);
+  text-align: left; padding: 8px 10px; min-height: 36px;
+  color: var(--muted); background: none; border: 0; cursor: pointer;
+}
+.story-rail button:hover { color: var(--text); background: var(--tile); }
+.story-rail button.on { color: var(--text); font-weight: 600; background: linear-gradient(90deg, rgb(242 194 106 / .16), transparent); box-shadow: inset 2px 0 0 var(--gold); }
+.story-body { max-width: 80ch; }
+@media (max-width: 900px) {
+  .story-two { grid-template-columns: 1fr; }
+  .story-rail { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; }
+}

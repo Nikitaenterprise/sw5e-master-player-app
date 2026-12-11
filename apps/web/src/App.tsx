@@ -32,6 +32,7 @@ import { RankPage, ShipLevelLinks, TierPage } from './ShipLevels.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
+import { Story } from './Story.js';
 import { GiveItem } from './GiveItem.js';
 import {
   collapse, valueText, authorText, subjectText, undoOf, undoNote, whenText, isMismatch, type FeedRow,
@@ -332,10 +333,10 @@ function InventoryOf({
 }
 
 /** The tabs of the GM's screen (F-102): the same names as on the phone, plus the table. */
-type GmView = 'party' | 'combat' | 'scene' | 'items' | 'ship' | 'handouts' | 'table' | 'bestiary' | 'gear' | 'powers';
+type GmView = 'party' | 'story' | 'combat' | 'scene' | 'items' | 'ship' | 'handouts' | 'table' | 'bestiary' | 'gear' | 'powers';
 
 const GM_TABS: [GmView, string][] = [
-  ['party', 'Партія'], ['combat', 'Бій'], ['scene', 'Сцена'], ['items', 'Речі'],
+  ['party', 'Партія'], ['story', 'Сюжет'], ['combat', 'Бій'], ['scene', 'Сцена'], ['items', 'Речі'],
   ['ship', 'Корабель'], ['handouts', 'Роздатки'], ['table', 'Стіл'],
   // The reference as tabs, with search and filters (F-122).
   ['bestiary', 'Бестіарій'], ['gear', 'Предмети'], ['powers', 'Сили й маневри'],
@@ -424,6 +425,8 @@ export function GmScreen({
             <i>›</i>
           </button>
         )}
+
+        {view === 'story' && <Story />}
 
         {view === 'party' && (
           <>

@@ -144,6 +144,7 @@ import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
 import { commitState } from './git.js';
+import { listStory, readStory, storyDir } from './story.js';
 import { loadGlossary, loadSummaries, saveGlossary } from './glossary.js';
 import { loadTable, saveTable } from './table.js';
 import { buildTermCatalog, buildTermIndex, searchCatalog, shipTerms } from './termIndex.js';
@@ -206,6 +207,11 @@ export interface Options {
   stateDir?: string;
   /** Ship sheets (F-060). Default: state/ships/ inside `stateDir`. */
   shipsDir?: string;
+  /**
+   * The owner's story folder (F-161). Default: beside the repository. Tests point it at
+   * a scratch folder, so no test ever reads the owner's own sessions.
+   */
+  storyDir?: string;
   /**
    * Demo mode (F-037): the four-screen demo writes into its own throwaway log and never
    * commits, so acceptance clicks do not take up real session numbers.
@@ -818,6 +824,28 @@ export async function start(
       }
       const plan = planFor(raw, compendium, index);
       answer(plan === null ? 404 : 200, plan === null ? { error: 'далі рівнів у цьому класі немає' } : { plan, unspent: raw.currentStats.unspentLevels ?? 0 });
+      return;
+    }
+    // The owner's story folder (F-161): read-only, and only from this very computer.
+    // The GM screen is loopback-only (guard.ts) and the phones are not, so the players
+    // cannot reach the story even by typing the address. Nothing read here is written
+    // down anywhere: the event log goes into git, and the story must stay out of it.
+    if (url.pathname === '/api/story' || url.pathname === '/api/story/file') {
+      if (!isLoopback(req.socket.remoteAddress)) {
+        response.writeHead(404).end();
+        return;
+      }
+      const answer = (code: number, body: unknown): void => {
+        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
+        response.end(JSON.stringify(body));
+      };
+      const dir = options.storyDir ?? storyDir(repoDir);
+      if (url.pathname === '/api/story') {
+        answer(200, listStory(dir));
+        return;
+      }
+      const got = readStory(dir, url.searchParams.get('name') ?? '');
+      answer('error' in got ? 404 : 200, got);
       return;
     }
     if (url.pathname === '/api/scenario') {
