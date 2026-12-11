@@ -16,3 +16,4 @@
 {"id":"0ba821e8-317f-4171-9db8-3f3d6b4ada64","at":1794838946224,"author":{"kind":"player","id":"727ad0be-cc40-4549-b1d2-3451970511e7","character":"krinzh-dor"},"type":"state.changed","character":"krinzh-dor","changes":[{"field":"forcePointsUsed","from":1,"to":0}]}
 {"id":"b025138a-929e-4277-b730-cb8119be3d79","at":1794838947734,"author":{"kind":"player","id":"727ad0be-cc40-4549-b1d2-3451970511e7","character":"krinzh-dor"},"type":"state.changed","character":"krinzh-dor","changes":[{"field":"techPointsUsed","from":0,"to":1}]}
 {"id":"a8a2300e-002d-484d-8b15-0891a843cd89","at":1794838948286,"author":{"kind":"player","id":"727ad0be-cc40-4549-b1d2-3451970511e7","character":"krinzh-dor"},"type":"state.changed","character":"krinzh-dor","changes":[{"field":"techPointsUsed","from":1,"to":0}]}
+{"id":"09f99077-4cb6-4108-98f7-aca86c46ec71","at":1797028805933,"type":"scene.weather","author":{"kind":"gm","id":"f252f3b4-377e-44f5-9cb0-147319e2ca6e"},"weather":"stina","was":null}
