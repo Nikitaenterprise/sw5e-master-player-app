@@ -7,7 +7,7 @@
 import type { Compendium, CompendiumDoc } from '@holotable/compendium';
 import { termKey, type PrintEntry, type SheetDescriptions, type SheetSummary, type TermKind } from '@holotable/protocol';
 import { plain } from './reference.js';
-import { FEATURE_TYPES } from './termIndex.js';
+import { classOptions, FEATURE_TYPES } from './termIndex.js';
 
 /** Feet as the books give them, with metres beside them, as on the sheet. */
 function distance(text: string): string {
@@ -184,10 +184,12 @@ export function describeSheet(
     }
   }
   // Written in by hand on sw5e.com: the name is all the archive knows about it.
+  const options = new Set(classOptions(compendium));
   // Often it is a book feature after all (a lightsaber form, a fighting style): then it
   // gets its glossary word like any other (F-154); a name the book does not know stays.
   for (const own of sheet.details.customFeatures) {
-    const known = FEATURE_TYPES.some((type) => compendium.get(type, own.replace(/’/g, "'")) !== undefined);
+    const plainName = own.replace(/’/g, "'").trim();
+    const known = FEATURE_TYPES.some((type) => compendium.get(type, plainName) !== undefined) || options.has(plainName);
     features.push({ name: own, ...(known ? { kind: 'feature' as const } : {}), from: 'вписано руками', facts: [], text: '' });
   }
 

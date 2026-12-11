@@ -745,13 +745,24 @@ export function PrintSheet({
 function Entries(
   { entries, term }: { entries: PrintEntry[]; term: (kind: TermKind, english: string) => string },
 ): JSX.Element {
+  // Where a feature comes from — "Berserker 1", "Cathar", a background — by its glossary
+  // word (F-157); anything else (a feat, a hand-written line) is already said in Ukrainian.
+  const source = (from: string): string => {
+    const m = /^(.*?)(?: (\d+))?$/.exec(from);
+    const name = m?.[1] ?? from;
+    for (const kind of ['class', 'archetype', 'species', 'background'] as const) {
+      const said = term(kind, name);
+      if (said !== name) return m?.[2] === undefined ? said : `${said} ${m[2]}`;
+    }
+    return from;
+  };
   return (
     <div className="sheet-cards">
       {entries.map((entry) => (
         <article className="sheet-card" key={`${entry.from}-${entry.name}`}>
           <h3>{entry.kind === undefined ? entry.name : term(entry.kind, entry.name)}</h3>
           <p className="sheet-card-facts">
-            {(entry.kind === 'power' ? entry.facts : [entry.from, ...entry.facts]).join(' · ')}
+            {(entry.kind === 'power' ? entry.facts : [source(entry.from), ...entry.facts]).join(' · ')}
           </p>
           {entry.summary !== undefined && entry.summary !== '' ? (
             <p className="sheet-card-text">{entry.summary}</p>

@@ -24,6 +24,21 @@ export const ALIGNMENTS = [
 /** The systems a ship's power dice sit in (F-156), as the book names them. */
 export const SHIP_SYSTEMS = ['Central', 'Comms', 'Engines', 'Sensors', 'Shields', 'Weapons'] as const;
 
+/**
+ * The options a class lists inside its own text (F-157): the consular's metamagic, the
+ * berserker's instincts, the sentinel's ideals, the operative's exploits… — `####`
+ * headings and bold run-ins of the class description. They have no documents of their own.
+ */
+export function classOptions(compendium: Compendium): string[] {
+  const names = new Set<string>();
+  for (const doc of compendium.all('class')) {
+    const body = String(doc['description'] ?? '');
+    for (const m of body.matchAll(/^#### (.+)$/gm)) names.add(String(m[1]).trim());
+    for (const m of body.matchAll(/^\*\*\*([^*]+?)\.\*\*\*/gm)) names.add(String(m[1]).trim());
+  }
+  return [...names];
+}
+
 /** The compendium types whose names are features of a character (F-154). */
 export const FEATURE_TYPES = ['feature', 'fighting-style', 'fighting-mastery', 'lightsaber-form', 'class-improvement'] as const;
 
@@ -86,6 +101,7 @@ export function buildTermCatalog(
   // Features (F-154): of classes, archetypes, species; the background's own; fighting
   // styles, masteries, lightsaber forms and class improvements.
   for (const type of FEATURE_TYPES) for (const doc of compendium.all(type)) know('feature', String(doc.name ?? ''));
+  for (const option of classOptions(compendium)) know('feature', option);
   for (const doc of compendium.all('background')) {
     const own = doc['feature'];
     if (typeof own === 'object' && own !== null && typeof (own as Record<string, unknown>)['name'] === 'string') {
