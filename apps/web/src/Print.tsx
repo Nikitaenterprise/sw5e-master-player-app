@@ -451,7 +451,7 @@ export function PrintSheet({
               <h2>Риси й здібності</h2>
               <div className="sheet-features">
                 {d.feats.map((f) => <FeatureRow key={f} name={term('feat', f)} refresh="риса" />)}
-                {d.customFeatures.map((f) => <FeatureRow key={f} name={f} refresh="здібність" />)}
+                {d.customFeatures.map((f) => <FeatureRow key={f} name={term('feature', f)} refresh="здібність" />)}
               </div>
             </>
           )}

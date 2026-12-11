@@ -1385,7 +1385,10 @@ export type TermKind =
   | 'item' | 'monster'
   // Ships (F-091): stations, sizes, ship weapons, the stations' techniques and ventures,
   // and the actions of a space fight.
-  | 'deployment' | 'starship-size' | 'starship-weapon' | 'technique' | 'venture' | 'ship-action';
+  | 'deployment' | 'starship-size' | 'starship-weapon' | 'technique' | 'venture' | 'ship-action'
+  // What a character has from a class, an archetype, the species or the background, and
+  // the fighting styles, masteries and lightsaber forms (F-154).
+  | 'feature';
 
 /** Glossary key of a term: "skill.sleight-of-hand", "maneuver.parry-improved". */
 export function termKey(kind: TermKind, english: string): string {

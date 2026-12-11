@@ -11,6 +11,7 @@
 // sections. Nothing is translated here beyond the labels and the document's name; the
 // rules text stays in English, as in the books.
 import { normalizeName, type Compendium, type CompendiumDoc, type ContentType } from '@holotable/compendium';
+import { FEATURE_TYPES } from './termIndex.js';
 import { anchorOf, termKey, ATTITUDE_RULE, type GlossaryRow, type RefDoc, type RefHit, type TermKind } from '@holotable/protocol';
 
 export const TYPE_LABELS: Record<string, string> = {
@@ -47,6 +48,7 @@ const KIND_TO_DOC: Partial<Record<TermKind, { type: ContentType; rule?: string }
   'starship-size': { type: 'starship-base-size' },
   'starship-weapon': { type: 'starship-equipment' },
   venture: { type: 'starship-venture' },
+  feature: { type: 'feature' },
 };
 
 /** The glossary kind a document type is named under, for its Ukrainian name. */
@@ -54,6 +56,7 @@ const DOC_TO_KIND: Partial<Record<string, TermKind>> = {
   'weapon-property': 'property', species: 'species', class: 'class', archetype: 'archetype', power: 'power',
   feat: 'feat', background: 'background', maneuver: 'maneuver', equipment: 'weapon',
   'enhanced-item': 'item', monster: 'monster',
+  feature: 'feature', 'fighting-style': 'feature', 'fighting-mastery': 'feature', 'lightsaber-form': 'feature', 'class-improvement': 'feature',
 };
 
 const MIN_QUERY = 2;
@@ -145,7 +148,9 @@ export function resolveTerm(
     return { type: 'rule', key: rule.key, name, typeLabel: kindLabel(kind), anchor: slug ?? anchorOf(name), ...named };
   }
   // An item is an enhanced item or a plain piece of equipment.
-  const doc = compendium.get(target.type, slug ?? name) ?? (kind === 'item' ? compendium.get('equipment', slug ?? name) : undefined);
+  const doc = kind === 'feature'
+    ? featureDoc(compendium, slug, name)
+    : compendium.get(target.type, slug ?? name) ?? (kind === 'item' ? compendium.get('equipment', slug ?? name) : undefined);
   if (doc !== undefined) return { type: doc.type, key: doc.key, name: doc.name, typeLabel: TYPE_LABELS[doc.type] ?? doc.type, ...named };
   const section = ruleSection(compendium, name);
   if (section === null) return null;
@@ -171,6 +176,30 @@ export function ruleSection(compendium: Compendium, english: string): { key: str
   }
   return null;
 }
+
+/**
+ * A feature's document (F-154). Their keys carry where they come from
+ * ("species-tusken-tusken-weaponry"), so a glossary slug does not find them; the name does.
+ * A fighting style, a mastery or a lightsaber form is looked for under its own type.
+ */
+function featureDoc(compendium: Compendium, slug: string | null, name: string): CompendiumDoc | undefined {
+  let english = name;
+  if (slug !== null) {
+    let names = FEATURE_NAMES.get(compendium);
+    if (names === undefined) {
+      names = new Map();
+      for (const type of FEATURE_TYPES) for (const doc of compendium.all(type)) names.set(termKey('feature', String(doc.name)).slice('feature.'.length), String(doc.name));
+      FEATURE_NAMES.set(compendium, names);
+    }
+    english = names.get(slug) ?? name;
+  }
+  for (const type of FEATURE_TYPES) {
+    const doc = compendium.get(type, english);
+    if (doc !== undefined) return doc;
+  }
+  return undefined;
+}
+const FEATURE_NAMES = new WeakMap<Compendium, Map<string, string>>();
 
 function kindLabel(kind: TermKind): string {
   return ({ condition: 'умова', skill: 'навичка', ability: 'характеристика', damage: 'тип шкоди' } as Record<string, string>)[kind] ?? 'правило';

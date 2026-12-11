@@ -7,6 +7,7 @@
 import type { Compendium, CompendiumDoc } from '@holotable/compendium';
 import { termKey, type PrintEntry, type SheetDescriptions, type SheetSummary, type TermKind } from '@holotable/protocol';
 import { plain } from './reference.js';
+import { FEATURE_TYPES } from './termIndex.js';
 
 /** Feet as the books give them, with metres beside them, as on the sheet. */
 function distance(text: string): string {
@@ -152,17 +153,17 @@ export function describeSheet(
   const features: PrintEntry[] = [];
   for (const cls of sheet.classes) {
     for (const doc of featuresOf(compendium, 'class', cls.name, cls.levels)) {
-      features.push({ name: doc.name, from: `${cls.name} ${levelOf(doc)}`, facts: [], text: bookText(doc), ...said('feature', doc.name) });
+      features.push({ name: doc.name, kind: 'feature', from: `${cls.name} ${levelOf(doc)}`, facts: [], text: bookText(doc), ...said('feature', doc.name) });
     }
     if (cls.archetype !== undefined) {
       for (const doc of featuresOf(compendium, 'archetype', cls.archetype, cls.levels)) {
-        features.push({ name: doc.name, from: `${cls.archetype} ${levelOf(doc)}`, facts: [], text: bookText(doc), ...said('feature', doc.name) });
+        features.push({ name: doc.name, kind: 'feature', from: `${cls.archetype} ${levelOf(doc)}`, facts: [], text: bookText(doc), ...said('feature', doc.name) });
       }
     }
   }
   if (sheet.species !== null) {
     for (const doc of featuresOf(compendium, 'species', sheet.species, 20)) {
-      features.push({ name: doc.name, from: sheet.species, facts: [], text: bookText(doc), ...said('feature', doc.name) });
+      features.push({ name: doc.name, kind: 'feature', from: sheet.species, facts: [], text: bookText(doc), ...said('feature', doc.name) });
     }
   }
   for (const feat of sheet.details.feats) {
@@ -175,6 +176,7 @@ export function describeSheet(
       const f = feature as Record<string, unknown>;
       features.push({
         name: typeof f['name'] === 'string' ? f['name'] : 'Передісторія',
+        ...(typeof f['name'] === 'string' ? { kind: 'feature' as const } : {}),
         from: sheet.details.background,
         facts: [],
         text: plain(typeof f['description'] === 'string' ? f['description'] : ''),
@@ -182,8 +184,11 @@ export function describeSheet(
     }
   }
   // Written in by hand on sw5e.com: the name is all the archive knows about it.
+  // Often it is a book feature after all (a lightsaber form, a fighting style): then it
+  // gets its glossary word like any other (F-154); a name the book does not know stays.
   for (const own of sheet.details.customFeatures) {
-    features.push({ name: own, from: 'вписано руками', facts: [], text: '' });
+    const known = FEATURE_TYPES.some((type) => compendium.get(type, own.replace(/’/g, "'")) !== undefined);
+    features.push({ name: own, ...(known ? { kind: 'feature' as const } : {}), from: 'вписано руками', facts: [], text: '' });
   }
 
   return { powers, maneuvers, features };

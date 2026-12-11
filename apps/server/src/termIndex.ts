@@ -12,6 +12,9 @@ import { shipActionCards } from './roles.js';
 
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
+/** The compendium types whose names are features of a character (F-154). */
+export const FEATURE_TYPES = ['feature', 'fighting-style', 'fighting-mastery', 'lightsaber-form', 'class-improvement'] as const;
+
 /** Headings of a rule's text, or its bold run-in names, as the books list them. */
 function fromRule(compendium: Compendium, key: string, pattern: RegExp, section?: string): string[] {
   let body = String(compendium.get('rule', key)?.['body'] ?? '');
@@ -66,6 +69,15 @@ export function buildTermCatalog(
   // Glossary level 2 (F-052): enhanced items and the bestiary.
   for (const doc of compendium.all('enhanced-item')) know('item', String(doc.name));
   for (const doc of compendium.all('monster')) know('monster', String(doc.name));
+  // Features (F-154): of classes, archetypes, species; the background's own; fighting
+  // styles, masteries, lightsaber forms and class improvements.
+  for (const type of FEATURE_TYPES) for (const doc of compendium.all(type)) know('feature', String(doc.name ?? ''));
+  for (const doc of compendium.all('background')) {
+    const own = doc['feature'];
+    if (typeof own === 'object' && own !== null && typeof (own as Record<string, unknown>)['name'] === 'string') {
+      know('feature', String((own as Record<string, unknown>)['name']));
+    }
+  }
   // Ships (F-091): the six stations, the sizes, the ship weapons, the ventures, the actions.
   for (const doc of compendium.all('starship-deployment')) know('deployment', String(doc.name));
   for (const doc of compendium.all('starship-base-size')) know('starship-size', String(doc.name));
