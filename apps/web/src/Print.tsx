@@ -288,7 +288,7 @@ export function CompanionSheet({
           <Pill value={signed(c.initiative)} label="Ініціатива" />
           <Panel label="Швидкість і чуття" plain>
             <b>{feet(c.speed)}</b>
-            {c.languages.length > 0 && <div className="paper-legend">Мови: {c.languages.join(', ')}</div>}
+            {c.languages.length > 0 && <div className="paper-legend">Мови: {c.languages.map((l) => term('language', l)).join(', ')}</div>}
             {c.tool !== null && <div className="paper-legend">Вбудоване приладдя: {term('item', c.tool)}</div>}
           </Panel>
           <Vital label="Максимум ХП" value={`${c.maxHitPoints}${mark(c.fromSheet.maxHitPoints)}`} write={false}>
@@ -363,6 +363,11 @@ export function PrintSheet({
     const asItem = term('item', english);
     return asItem === english ? term('weapon', english) : asItem;
   };
+  /** A proficiency is a tool or a weapon by name, or a whole category ("Simple blasters"). */
+  const proficiencyName = (english: string): string => {
+    const asThing = itemName(english);
+    return asThing === english ? term('proficiency', english) : asThing;
+  };
   const d = sheet.details;
   // A hand edit on a number is marked, as on the GM card (F-043): paper must not hide it.
   const edited = (key: string): string =>
@@ -390,7 +395,7 @@ export function PrintSheet({
           { label: 'Клас і рівень', value: classLine },
           { label: 'Вид', value: sheet.species === null ? '—' : term('species', sheet.species) },
           { label: 'Передісторія', value: d.background === null ? '—' : term('background', d.background) },
-          { label: 'Світогляд', value: d.alignment ?? '—' },
+          { label: 'Світогляд', value: d.alignment === null ? '—' : term('alignment', d.alignment) },
         ]}
       />
 
@@ -466,7 +471,7 @@ export function PrintSheet({
             {d.speed.other.map((o) => (
               <div key={o.kind} className="paper-legend">{MOVE[o.kind] ?? o.kind} {feet(o.feet)}</div>
             ))}
-            {d.languages.length > 0 && <div className="paper-legend">Мови: {d.languages.join(', ')}</div>}
+            {d.languages.length > 0 && <div className="paper-legend">Мови: {d.languages.map((l) => term('language', l)).join(', ')}</div>}
           </Panel>
           <Vital label="Максимум ХП" value={`${sheet.maxHitPoints}${edited('hitPoints')}`} write={false}>
             <div className="paper-legend">
@@ -678,10 +683,10 @@ export function PrintSheet({
               <>
                 <h2>Володіння й мови</h2>
                 {profile.proficiencies.map((group) => (
-                  <p className="sheet-trait" key={group.label}><span>{group.label}</span>{group.names.join(', ')}</p>
+                  <p className="sheet-trait" key={group.label}><span>{group.label}</span>{group.names.map(proficiencyName).join(', ')}</p>
                 ))}
                 {profile.languages.length > 0 && (
-                  <p className="sheet-trait"><span>Мови</span>{[...new Set([...d.languages, ...profile.languages])].join(', ')}</p>
+                  <p className="sheet-trait"><span>Мови</span>{[...new Set([...d.languages, ...profile.languages])].map((l) => term('language', l)).join(', ')}</p>
                 )}
               </>
             )}

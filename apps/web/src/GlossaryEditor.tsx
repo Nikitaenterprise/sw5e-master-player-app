@@ -30,6 +30,9 @@ export const KIND_LABELS: Record<TermKind, string> = {
   venture: 'авантюра',
   'ship-action': 'дія в космічному бою',
   feature: 'здібність',
+  language: 'мова',
+  alignment: 'світогляд',
+  proficiency: 'володіння',
 };
 
 /** Rows in the order the GM needs them: untranslated terms from the sheets first. */

@@ -12,6 +12,15 @@ import { shipActionCards } from './roles.js';
 
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
+/**
+ * The alignments a sheet from sw5e.com can carry (F-155): the builder's list, light to
+ * dark. The books have no list of their own, so it is written down here.
+ */
+export const ALIGNMENTS = [
+  'Lawful Light', 'Neutral Light', 'Chaotic Light', 'Lawful Balanced', 'Balanced Neutral', 'Chaotic Balanced',
+  'Lawful Dark', 'Neutral Dark', 'Chaotic Dark',
+] as const;
+
 /** The compendium types whose names are features of a character (F-154). */
 export const FEATURE_TYPES = ['feature', 'fighting-style', 'fighting-mastery', 'lightsaber-form', 'class-improvement'] as const;
 
@@ -48,6 +57,8 @@ export function buildTermCatalog(
     const clean = name.trim();
     if (clean === '') return;
     const key = termKey(kind, clean);
+    // A name with no Latin letters is already in someone's own language: nothing to key it by.
+    if (key === `${kind}.`) return;
     if (!english.has(key)) english.set(key, { kind, english: clean });
     if (sheet) onSheets.add(key);
   };
@@ -78,6 +89,26 @@ export function buildTermCatalog(
       know('feature', String((own as Record<string, unknown>)['name']));
     }
   }
+  // The rest of a sheet (F-155): every species' native language; the alignments of the
+  // sw5e.com character builder; the weapon and armour proficiencies the classes give.
+  for (const doc of compendium.all('species')) {
+    for (const language of String(doc['nativeLanguage'] ?? '').split(',')) {
+      if (/^[A-Z][A-Za-z'’ -]{1,30}$/.test(language.trim()) && !/ (via|based) /.test(language)) know('language', language.trim());
+    }
+  }
+  for (const alignment of ALIGNMENTS) know('alignment', alignment);
+  for (const doc of compendium.all('class')) {
+    const given = doc['proficiencies'] as Record<string, unknown> | undefined;
+    for (const field of ['weapons', 'armor']) {
+      for (const part of String(given?.[field] ?? '').split(/,\s*|\s+and\s+/)) {
+        const name = part.trim().replace(/^and\s+/, '');
+        // Only the categories themselves; the long ones ("… that lack the auto property") are sentences.
+        if (/^(all|simple|martial|light|medium|heavy) (blasters|vibroweapons|lightweapons|armor)$|^shields$/i.test(name)) {
+          know('proficiency', name.charAt(0).toUpperCase() + name.slice(1));
+        }
+      }
+    }
+  }
   // Ships (F-091): the six stations, the sizes, the ship weapons, the ventures, the actions.
   for (const doc of compendium.all('starship-deployment')) know('deployment', String(doc.name));
   for (const doc of compendium.all('starship-base-size')) know('starship-size', String(doc.name));
@@ -101,6 +132,10 @@ export function buildTermCatalog(
     for (const c of s.details.casting) for (const p of [...c.powers, ...c.customPowers]) know('power', p, true);
     for (const f of s.details.feats) know('feat', f, true);
     if (s.details.background !== null) know('background', s.details.background, true);
+    // Languages and alignment have no page in the reference, so they are not "from the
+    // sheets" in the sense of F-049…F-051; the glossary still holds their words (F-155).
+    for (const language of s.details.languages) know('language', language);
+    if (s.details.alignment !== null) know('alignment', s.details.alignment);
   }
 
   for (const term of ship) know(term.kind, term.name, true);

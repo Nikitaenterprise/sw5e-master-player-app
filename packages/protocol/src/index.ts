@@ -1388,7 +1388,9 @@ export type TermKind =
   | 'deployment' | 'starship-size' | 'starship-weapon' | 'technique' | 'venture' | 'ship-action'
   // What a character has from a class, an archetype, the species or the background, and
   // the fighting styles, masteries and lightsaber forms (F-154).
-  | 'feature';
+  | 'feature'
+  // The rest of a printed sheet (F-155): languages, alignment, weapon and armour proficiencies.
+  | 'language' | 'alignment' | 'proficiency';
 
 /** Glossary key of a term: "skill.sleight-of-hand", "maneuver.parry-improved". */
 export function termKey(kind: TermKind, english: string): string {
