@@ -16,14 +16,14 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type EncounterProposal, ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+  type EncounterProposal, type EnemyShipSize, ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
 import { GlossaryEditor } from './GlossaryEditor.js';
 import { ItemsEditor } from './ItemsEditor.js';
 import { HandoutDesk, Handouts } from './Handouts.js';
-import { ShipPanel, ShipStrip, SpaceFight, StationTurn } from './Ship.js';
+import { ShipPanel, ShipStrip, SpaceFight, StationTurn, SIZE_UK } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
 import { WeaponPartsLine } from './Parts.js';
@@ -498,6 +498,14 @@ export function GmScreen({
                     damage: (enemy, amount) => controls.current?.damageEnemy(enemy, amount),
                     remove: (enemy) => controls.current?.removeEnemy(enemy),
                   }}
+                  generator={(
+                    <Generator
+                      generate={(difficulty, options) => controls.current?.generateEncounter(difficulty, options)}
+                      proposal={snapshot.encounter}
+                      add={() => undefined}
+                      space={{ addShips: (size, tier, count) => controls.current?.addEnemyShips(size, tier, count) }}
+                    />
+                  )}
                 />
                 <ShipPanel
                   summary={ship.summary}
@@ -2792,12 +2800,18 @@ const GOAL_WORDS: { key: string; word: string }[] = [
  * this party can take right now (F-078) — and says why.
  * Nothing is in the fight until the GM queues it: until then it is only a suggestion.
  */
-function Generator(
-  { generate, proposal, add }:
+export function Generator(
+  { generate, proposal: anyProposal, add, space }:
   {
-    generate: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string; challenge?: boolean }) => void;
+    generate: (difficulty: string, options?: { seed?: number; theme?: string; goal?: string; challenge?: boolean; space?: boolean }) => void;
     proposal: EncounterProposal | null;
     add: (monster: string, count: number, hp?: number) => void;
+    /**
+     * A space encounter (F-082): the party's ship against ships built from the book. No
+     * theme and no weak-spot switch — the gaps are the empty stations — and "into the
+     * queue" adds ships by size and tier, the way the space fight adds them by hand.
+     */
+    space?: { addShips: (size: EnemyShipSize, tier: number, count: number) => void };
   },
 ): JSX.Element {
   const term = useTerm();
@@ -2805,11 +2819,17 @@ function Generator(
   const [theme, setTheme] = useState('any');
   const [goal, setGoal] = useState('destroy');
   const [challenge, setChallenge] = useState(false);
+  // One proposal slot serves both: each screen shows only the kind it asked for.
+  const proposal = anyProposal !== null && (anyProposal.space !== undefined) === (space !== undefined) ? anyProposal : null;
   const encounter = proposal?.encounter ?? null;
+  const ask = (difficulty: string): void => {
+    setSent(false);
+    generate(difficulty, space === undefined ? { theme, goal, challenge } : { goal, space: true });
+  };
   return (
     <div className="combat-generate">
-      <h3>Згенерувати бій</h3>
-      <div className="generate-pick">
+      <h3>{space === undefined ? 'Згенерувати бій' : 'Згенерувати космічну зустріч'}</h3>
+      {space === undefined && <div className="generate-pick">
         <span className="generate-label">Хто</span>
         <div className="chips">
           {THEME_WORDS.map((one) => (
@@ -2823,7 +2843,7 @@ function Generator(
             </button>
           ))}
         </div>
-      </div>
+      </div>}
       <div className="generate-pick">
         <span className="generate-label">Перемога</span>
         <div className="chips">
@@ -2839,14 +2859,16 @@ function Generator(
           ))}
         </div>
       </div>
-      <label className="generate-challenge">
-        <input
-          type="checkbox"
-          checked={challenge}
-          onChange={(event) => { setChallenge(event.target.checked); }}
-        />
-        Дати виклик слабкому місцю партії
-      </label>
+      {space === undefined && (
+        <label className="generate-challenge">
+          <input
+            type="checkbox"
+            checked={challenge}
+            onChange={(event) => { setChallenge(event.target.checked); }}
+          />
+          Дати виклик слабкому місцю партії
+        </label>
+      )}
       {proposal !== null && proposal.gaps.length > 0 && (
         <ul className="generate-gaps">
           {proposal.gaps.map((gap) => <li key={gap.key}>{gap.uk}</li>)}
@@ -2858,7 +2880,7 @@ function Generator(
             key={level.key}
             type="button"
             className={proposal?.difficulty === level.key ? 'chosen' : ''}
-            onClick={() => { setSent(false); generate(level.key, { theme, goal, challenge }); }}
+            onClick={() => { ask(level.key); }}
           >
             {level.word}
             <small>{level.hint}</small>
@@ -2868,15 +2890,23 @@ function Generator(
       {proposal !== null && (
         <div className="proposal">
           {encounter === null ? (
-            <p className="hint">Під цей бюджет у бестіарії нічого не підійшло. Спробуй іншу складність.</p>
+            <p className="hint">
+              {space === undefined
+                ? 'Під цей бюджет у бестіарії нічого не підійшло. Спробуй іншу складність.'
+                : 'Під цей бюджет жоден корабель із книги не підійшов. Спробуй іншу складність.'}
+            </p>
           ) : (
             <>
               <ul className="proposal-list">
                 {encounter.groups.map((group) => (
                   <li key={group.key}>
-                    <b><TermLink kind="monster" english={group.name}>{term('monster', group.name)}</TermLink> × {group.count}</b>
+                    {group.ship === undefined ? (
+                      <b><TermLink kind="monster" english={group.name}>{term('monster', group.name)}</TermLink> × {group.count}</b>
+                    ) : (
+                      <b>Ворожий корабель · {SIZE_UK[group.ship.size] ?? group.ship.size} ({group.ship.size}) · тір {group.ship.tier} × {group.count}</b>
+                    )}
                     <small>
-                      CR {group.challenge} · {group.hitPointsEach} ХП · КБ {group.armorClass} ·{' '}
+                      {group.ship === undefined ? `CR ${group.challenge}` : 'корпус і щити'} · {group.hitPointsEach} ХП · КБ {group.armorClass} ·{' '}
                       {group.damagePerRoundEach} шкоди за раунд
                     </small>
                   </li>
@@ -2889,15 +2919,17 @@ function Generator(
                 <ul className="proposal-notes">
                   {[...encounter.notes, ...proposal.budget.notes].map((note) => <li key={note}>{note}</li>)}
                   <li>
-                    Партія: {proposal.party.standing} на ногах, {proposal.party.hitPointsNow} з{' '}
-                    {proposal.party.hitPointsMax} ХП, {proposal.party.damagePerRound} шкоди за раунд.
+                    {proposal.space === undefined
+                      ? `Партія: ${String(proposal.party.standing)} на ногах, ${String(proposal.party.hitPointsNow)} з ${String(proposal.party.hitPointsMax)} ХП, ${String(proposal.party.damagePerRound)} шкоди за раунд.`
+                      : `«${proposal.space.name}»: ${String(proposal.party.hitPointsNow)} з ${String(proposal.party.hitPointsMax)} корпусу й щитів, ${String(proposal.party.damagePerRound)} шкоди за раунд.`}
                   </li>
+                  {proposal.space !== undefined && proposal.party.explain.notes.map((note) => <li key={note}>{note}</li>)}
                 </ul>
               </details>
               <div className="buttons">
                 <button
                   type="button"
-                  onClick={() => { setSent(false); generate(proposal.difficulty, { theme, goal, challenge }); }}
+                  onClick={() => { ask(proposal.difficulty); }}
                 >
                   Ще раз
                 </button>
@@ -2905,7 +2937,10 @@ function Generator(
                   type="button"
                   className="next-turn"
                   onClick={() => {
-                    for (const group of encounter.groups) add(group.key, group.count);
+                    for (const group of encounter.groups) {
+                      if (group.ship !== undefined && space !== undefined) space.addShips(group.ship.size, group.ship.tier, group.count);
+                      else add(group.key, group.count);
+                    }
                     setSent(true);
                   }}
                 >

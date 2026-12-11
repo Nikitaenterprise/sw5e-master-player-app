@@ -8,7 +8,7 @@
 // from their phones; which station takes which action is the owner's call (step L-05 in
 // docs/ЩО-МУСИТЬ-ЛЮДИНА.md), so no
 // screen pretends to know it.
-import { useState, type JSX } from 'react';
+import { useState, type JSX, type ReactNode } from 'react';
 import {
   DEPLOYMENTS,
   ENEMY_SHIP_SIZES,
@@ -227,6 +227,7 @@ export function SpaceFight({
   end,
   turn,
   enemies,
+  generator,
 }: {
   summary: ShipSummary;
   combat: CombatState | null;
@@ -236,6 +237,8 @@ export function SpaceFight({
   turn: () => void;
   /** Enemy ships (F-124). Absent — the block is not shown. */
   enemies?: { add: (size: EnemyShipSize, tier: number, count: number, name?: string) => void; damage: (enemy: string, amount: number) => void; remove: (enemy: string) => void };
+  /** The space encounter generator (F-082), shown under the enemy ships. Absent — not shown. */
+  generator?: ReactNode;
 }): JSX.Element {
   const [acted, setActed] = useState<string[]>([]);
   const term = useTerm();
@@ -272,6 +275,7 @@ export function SpaceFight({
     <section className="space-fight on">
       <h3>Космічний бій · раунд {combat.round}</h3>
       {enemies !== undefined && <EnemyShips combat={combat} add={enemies.add} damage={enemies.damage} remove={enemies.remove} />}
+      {enemies !== undefined && generator}
       <ol className="space-steps">
         <li className={initiative === null ? 'now' : 'done'}>
           <b>1 · Ініціатива</b>
@@ -336,7 +340,7 @@ export function SpaceFight({
   );
 }
 
-const SIZE_UK: Record<string, string> = {
+export const SIZE_UK: Record<string, string> = {
   Tiny: 'крихітний', Small: 'малий', Medium: 'середній', Large: 'великий', Huge: 'величезний', Gargantuan: 'гігантський',
 };
 

@@ -65,6 +65,8 @@ export interface GenerateEncounter {
   goal?: string;
   /** Press the party's weak spot on purpose instead of avoiding it (F-081). */
   challenge?: boolean;
+  /** A space encounter (F-082): the party's ship against enemy ships, not creatures. */
+  space?: boolean;
 }
 
 /**
@@ -110,6 +112,8 @@ export interface EncounterProposal {
       armorClass: number;
       challenge: string;
       damagePerRoundEach: number;
+      /** In space (F-082): the size and tier to add it by — what "enemy-ships-add" takes. */
+      ship?: { size: EnemyShipSize; tier: number };
     }[];
     hitPoints: number;
     damagePerRound: number;
@@ -117,6 +121,8 @@ export interface EncounterProposal {
     why: string;
     notes: string[];
   } | null;
+  /** In space (F-082): whose ship stands for the party. Absent on the ground. */
+  space?: { ship: string; name: string };
 }
 
 export type ToServer =

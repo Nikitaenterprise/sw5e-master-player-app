@@ -135,6 +135,8 @@ import {
   partyProfile, encounterBudget, pickEnemies, monsterProfile, DIFFICULTIES,
   THEMES, GOALS, GOAL_SHAPE, GOAL_WIN, applyGoal, partyGaps, healingKit, GAP_UK,
   type Difficulty, type EnemyProfile, type Goal, type PartyKit,
+  shipPartyProfile, crewGaps, CREW_GAP_UK, enemyShipProfiles, fittingShips, inSpaceWords, parseShipKey,
+  type CrewSeat, type CrewGaps,
 } from '../../../packages/engine/src/index.js';
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
@@ -1502,6 +1504,66 @@ export async function start(
         const askedGoal = String((data as { goal?: unknown }).goal ?? 'destroy');
         const goal = (GOALS as readonly string[]).includes(askedGoal) ? askedGoal as Goal : 'destroy';
         const challenge = (data as { challenge?: unknown }).challenge === true;
+        // In space (F-082): the party's ship against ships built from the book, through the
+        // same budget and the same picker. The gaps are the empty stations.
+        if ((data as { space?: unknown }).space === true) {
+          const ours = Object.values(shipSummaries())[0];
+          if (ours === undefined) {
+            send(socket, { type: 'refused', reason: 'у партії немає корабля — космічній зустрічі нема з ким' });
+            return;
+          }
+          const crew: CrewSeat[] = ours.crew.map((seat) => ({
+            character: seat.character,
+            name: sheets[seat.character]?.name ?? seat.character,
+            deployment: seat.deployment,
+            proficiencyBonus: sheets[seat.character]?.proficiencyBonus ?? 2,
+          }));
+          const ship = shipPartyProfile(ours, ships.one(ours.slug) ?? {}, crew);
+          const holes = crewGaps(crew);
+          const spaceBudget = applyGoal(encounterBudget(ship, difficulty), goal);
+          const fleet = fittingShips(enemyShipProfiles(compendium, ours.armorClass, ours.tier), spaceBudget.enemyHitPoints);
+          const picked = pickEnemies(spaceBudget, ship, fleet, seed, {
+            crowd: GOAL_SHAPE[goal].crowd,
+          });
+          const found = picked === null ? null : inSpaceWords(picked, ours.name, ours.armorClass);
+          send(socket, {
+            type: 'encounter-proposal',
+            difficulty,
+            seed,
+            theme: 'any',
+            goal,
+            goalNote: GOAL_WIN[goal],
+            challenge: false,
+            gaps: (Object.keys(CREW_GAP_UK) as (keyof CrewGaps)[])
+              .filter((hole) => holes[hole])
+              .map((hole) => ({ key: hole, uk: CREW_GAP_UK[hole] })),
+            budget: {
+              rounds: spaceBudget.rounds,
+              enemyHitPoints: spaceBudget.enemyHitPoints,
+              enemyDamagePerRound: spaceBudget.enemyDamagePerRound,
+              hitPointsAtStake: spaceBudget.hitPointsAtStake,
+              notes: spaceBudget.notes,
+            },
+            party: {
+              standing: ship.standing,
+              hitPointsNow: ship.hitPointsNow,
+              hitPointsMax: ship.hitPointsMax,
+              damagePerRound: ship.damagePerRound,
+              armorClassAverage: ship.armorClassAverage,
+              freshness: ship.freshness,
+              explain: ship.explain,
+            },
+            encounter: found === null ? null : {
+              ...found,
+              groups: found.groups.map((group) => {
+                const size = parseShipKey(group.key);
+                return size === null ? group : { ...group, ship: size };
+              }),
+            },
+            space: { ship: ours.slug, name: ours.name },
+          });
+          return;
+        }
         const party = partyProfile(Object.values(sheets), (slug) => state.one(slug) ?? {}, kit());
         const gaps = partyGaps(party);
         const budget = applyGoal(encounterBudget(party, difficulty), goal);

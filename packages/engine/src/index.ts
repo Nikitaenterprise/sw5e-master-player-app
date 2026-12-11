@@ -523,6 +523,10 @@ export { monsterSaves, toMonsterAbility, type MonsterSave } from './monsters.js'
 export { computeShip, tableCell, SHIP_SYSTEMS, type ComputedShip, type ShipWeapon, type ShipSystem } from './ship.js';
 export { enemyShip } from './enemyShip.js';
 export {
+  SPACE_SIZES, ASSUMED_ENEMY_SHIP_ARMOR_CLASS, ENEMY_GUNNER_BONUS, CREW_GAP_UK, crewGaps, shipPartyProfile,
+  shipKey, parseShipKey, enemyShipProfiles, fittingShips, shotsOf, inSpaceWords, type CrewSeat, type CrewGaps, type ShipForBudget,
+} from './spaceEncounter.js';
+export {
   averageDamage, hitChance, fighterProfile, partyProfile, encounterBudget,
   DIFFICULTIES, DIFFICULTY_UK, DIFFICULTY_SHAPE, ASSUMED_ENEMY_ARMOR_CLASS,
   GOALS, GOAL_UK, GOAL_WIN, GOAL_SHAPE, applyGoal,
