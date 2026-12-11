@@ -54,6 +54,7 @@ import {
   itemKey,
   itemsLeft,
   parseUseItem,
+  parseDropItem,
   parseThrowItem,
   parseHomebrewSet,
   parseUseFeature,
@@ -1239,6 +1240,41 @@ export async function start(
       // Using a homebrew item (F-067): one less of it, and its effects on — in one event,
       // written together or not at all. The player uses their own; the GM may use anyone's,
       // or put an item's effects on without using one up.
+      if (kind === 'drop-item') {
+        const drop = parseDropItem(data);
+        if (typeof drop === 'string') {
+          send(socket, { type: 'refused', reason: drop });
+          return;
+        }
+        if (who.role === 'player' && who.character !== drop.character) {
+          send(socket, { type: 'refused', reason: 'викинути річ може лише її власник або майстер' });
+          return;
+        }
+        const now = state.one(drop.character);
+        if (now === undefined) {
+          send(socket, { type: 'refused', reason: 'немає такого персонажа' });
+          return;
+        }
+        const used = (now.holotableItemsUsed ?? {}) as Record<string, number>;
+        const row = inventoryOf(sheets[drop.character]?.equipment ?? [], homebrewItems[drop.character] ?? [], now.holotableItemsAdded, used)
+          .find((r) => r.key === itemKey(drop.item));
+        if (row === undefined || row.left === 0) {
+          send(socket, { type: 'refused', reason: `«${drop.item.trim()}» немає` });
+          return;
+        }
+        if (drop.count > row.left) {
+          send(socket, { type: 'refused', reason: `стільки «${row.name}» немає: є ${String(row.left)}` });
+          return;
+        }
+        const gone = state.apply(drop.character, { holotableItemsUsed: { ...used, [row.key]: (used[row.key] ?? 0) + drop.count } }, authorOf(), `викинуто «${row.name}» ×${String(drop.count)}`);
+        if (typeof gone === 'string') {
+          send(socket, { type: 'refused', reason: gone });
+          return;
+        }
+        publish(gone);
+        return;
+      }
+
       if (kind === 'use-item') {
         const use = parseUseItem(data);
         if (typeof use === 'string') {

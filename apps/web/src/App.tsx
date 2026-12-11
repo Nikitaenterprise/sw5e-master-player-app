@@ -183,6 +183,21 @@ export function App(): JSX.Element {
   );
 }
 
+/**
+ * "Throw away" (F-160), asked twice: the first press asks "sure?", the second throws one
+ * away. A thing gone by a slip of the finger is a thing the GM has to give back.
+ */
+export function DropButton({ name: thing, drop }: { name: string; drop: () => void }): JSX.Element {
+  const [sure, setSure] = useState(false);
+  return sure ? (
+    <button type="button" className="drop sure" onClick={() => { drop(); setSure(false); }} onBlur={() => setSure(false)}>
+      точно викинути?
+    </button>
+  ) : (
+    <button type="button" className="drop" aria-label={`Викинути ${thing}`} onClick={() => setSure(true)}>викинути</button>
+  );
+}
+
 /** A "thing → how many" map from the state, or an empty one. */
 function countMap(value: StateValue | undefined): Record<string, number> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, number>) : {};
@@ -960,6 +975,7 @@ export function PhoneScreen({
                 items={withAdded(snapshot.homebrew[character] ?? [], state)}
                 {...(state.holotableItemsUsed === undefined ? {} : { used: state.holotableItemsUsed })}
                 use={(item) => controls.current?.useItem(character, item.name, true)}
+                drop={(item) => controls.current?.dropItem(character, item.name)}
               />
             )}
             <Throwables
@@ -980,6 +996,7 @@ export function PhoneScreen({
                     ) : (
                       <button type="button" onClick={() => controls.current?.useItem(character, row.name, true)}>використати</button>
                     )}
+                    <DropButton name={row.name} drop={() => controls.current?.dropItem(character, row.name)} />
                   </li>
                 ))}
             </ul>
@@ -2021,6 +2038,7 @@ export function Effects({
   items = [],
   used,
   use,
+  drop,
   spend = true,
   weapons = [],
   targets,
@@ -2034,6 +2052,8 @@ export function Effects({
   used?: StateValue;
   /** Use an item — or, for the GM, put its effects on without using one up (F-067). */
   use?: (item: HomebrewItem) => void;
+  /** The player throws one of his items away (F-160). Absent — no button. */
+  drop?: (item: HomebrewItem) => void;
   /** Whether `use` uses one up: on the player's phone it does, on the GM's card it does not. */
   spend?: boolean;
   /** This character's weapons, so an effect can go on one of them by name (F-083). */
@@ -2083,6 +2103,7 @@ export function Effects({
                   {isOn(item) ? 'діє' : spend ? 'використати' : 'накласти'}
                 </button>
               )}
+              {drop !== undefined && <DropButton name={item.name} drop={() => drop(item)} />}
             </span>
           ))}
         </div>
@@ -3705,6 +3726,8 @@ export function Feed({
               <span className="who">{authorText(row.author, name)}</span>
               <span className="what">
                 {subjectText(row, LABELS[row.field], name)}
+                {/* Things and credits say what happened (F-160): thrown away, used, given. */}
+                {SAYS_WHAT.has(row.field) && row.note !== undefined && row.note !== '' && <i className="feed-note"> · {row.note}</i>}
                 {row.isUndo && <i className="mark"> ↩ відкат</i>}
                 {isMismatch(row) && (
                   <i className="mark differs" title={row.note}>
@@ -3727,6 +3750,9 @@ export function Feed({
     </section>
   );
 }
+
+/** Fields whose note says more than the numbers do (F-160): what was used, thrown, given. */
+const SAYS_WHAT = new Set(['holotableItemsUsed', 'holotableItemsAdded', 'holotableCreditsGiven', 'holotableCreditsTaken']);
 
 const ABILITY_SHORT: { key: string; label: string }[] = [
   { key: 'Strength', label: 'СИЛ' },

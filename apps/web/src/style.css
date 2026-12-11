@@ -1568,3 +1568,7 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .give-credits { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .give-credits h3 { flex-basis: 100%; margin: 0; }
 .give-credits input[type="number"] { width: 7rem; }
+/* Throw a thing away (F-160): quiet until asked, then plainly a warning. */
+.drop { opacity: .75; }
+.drop.sure { opacity: 1; border-color: var(--bad); color: var(--bad); }
+.feed-note { color: var(--muted); font-style: normal; }

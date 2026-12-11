@@ -158,6 +158,7 @@ export type ToServer =
   | TurnDone
   | DeathSave
   | UseItem
+  | DropItem
   | HomebrewSet
   | UseFeature
   | HandoutSend
@@ -817,6 +818,28 @@ export function parseUseItem(data: unknown): UseItem | string {
   if (typeof o['item'] !== 'string' || o['item'].trim() === '' || o['item'].length > 120) return 'не вказано предмета';
   if (o['spend'] !== undefined && typeof o['spend'] !== 'boolean') return '«витратити» — так або ні';
   return { type: 'use-item', character: o['character'], item: o['item'], ...(o['spend'] === undefined ? {} : { spend: o['spend'] }) };
+}
+
+/**
+ * Player or GM → server: throw a thing away (F-160). Counted as gone, like a used-up one,
+ * but nothing is put on. A player throws away only his own; giving is the GM's alone.
+ */
+export interface DropItem {
+  type: 'drop-item';
+  character: string;
+  item: string;
+  count: number;
+}
+
+export function parseDropItem(data: unknown): DropItem | string {
+  if (typeof data !== 'object' || data === null) return 'повідомлення не обʼєкт';
+  const o = data as Record<string, unknown>;
+  if (o['type'] !== 'drop-item') return 'не викидання речі';
+  if (typeof o['character'] !== 'string' || o['character'] === '') return 'не вказано персонажа';
+  if (typeof o['item'] !== 'string' || o['item'].trim() === '' || o['item'].length > 120) return 'не вказано речі';
+  const count = o['count'] ?? 1;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > 10_000) return 'скільки викинути — ціле число від 1';
+  return { type: 'drop-item', character: o['character'], item: o['item'], count };
 }
 
 /** Used-up items: a map from the item's key to how many, each a whole number from zero. */

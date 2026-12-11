@@ -271,6 +271,8 @@ export interface Controls {
   deathSave: (character: string, roll: number, said?: number) => void;
   /** Use a homebrew item; `spend: false` — the GM puts its effects on without using one up (F-067). */
   useItem: (character: string, item: string, spend: boolean) => void;
+  /** Throw away one of a thing (F-160): the player his own, the GM anyone's. */
+  dropItem: (character: string, item: string) => void;
   /** Send a handout to some players, or to all with an empty list. GM only (F-071). */
   sendHandout: (title: string, text: string, to: string[]) => void;
   /** Take a handout back from these players, or from everyone (F-105). */
@@ -711,6 +713,11 @@ export function connect(
     useItem: (whom, item, spend) => {
       if (socket?.readyState !== 1) return;
       const message: ToServer = { type: 'use-item', character: whom, item, spend };
+      socket.send(JSON.stringify(message));
+    },
+    dropItem: (whom, item) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'drop-item', character: whom, item, count: 1 };
       socket.send(JSON.stringify(message));
     },
     deathSave: (whom, roll, said) => {
