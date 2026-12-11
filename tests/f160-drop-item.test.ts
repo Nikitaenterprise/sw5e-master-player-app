@@ -15,7 +15,7 @@ import { parseDropItem, type FromServer, type GameEvent } from '../packages/prot
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
-import { Feed, PhoneScreen } from '../apps/web/src/App.js';
+import { DROP_ASK_MS, Effects, Feed, PhoneScreen } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -101,5 +101,16 @@ describe('F-160 · гравець викидає свою річ', () => {
     const html = renderToStaticMarkup(createElement(PhoneScreen, { character: 'sandra-vong', snapshot, controls: { current: null }, initialView: 'items' } as Parameters<typeof PhoneScreen>[0]));
     expect(html).toContain('aria-label="Викинути Datacard"');
     expect(html.match(/>викинути</g)?.length, 'по кнопці на кожну річ').toBe(sandra.equipment.length);
+  });
+
+  it('викинута річ, що не витрачається (браслет, частина зброї), зникає, а не стає «витраченою»', () => {
+    const bracelet = { name: 'Bracelet', quantity: 1, note: '+3 КБ', consumable: false, effects: [{ target: 'ac', bonus: 3, until: 'manual' as const }] };
+    const kept = renderToStaticMarkup(createElement(Effects, { list: [], items: [bracelet], use: () => undefined, drop: () => undefined }));
+    expect(kept).toContain('Bracelet');
+    expect(kept).toContain('aria-label="Викинути Bracelet"');
+    const thrown = renderToStaticMarkup(createElement(Effects, { list: [], items: [bracelet], used: { bracelet: 1 }, use: () => undefined, drop: () => undefined }));
+    expect(thrown).not.toContain('Bracelet');
+    expect(thrown).not.toContain('Витрачено');
+    expect(DROP_ASK_MS, '«точно?» саме скидається за кілька секунд — телефон не знімає фокус').toBeLessThanOrEqual(5000);
   });
 });

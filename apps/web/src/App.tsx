@@ -189,6 +189,13 @@ export function App(): JSX.Element {
  */
 export function DropButton({ name: thing, drop }: { name: string; drop: () => void }): JSX.Element {
   const [sure, setSure] = useState(false);
+  // A phone does not move focus on a tap, so "sure?" would wait for the next touch; it
+  // takes itself back after a few seconds instead.
+  useEffect(() => {
+    if (!sure) return undefined;
+    const back = setTimeout(() => setSure(false), DROP_ASK_MS);
+    return () => clearTimeout(back);
+  }, [sure]);
   return sure ? (
     <button type="button" className="drop sure" onClick={() => { drop(); setSure(false); }} onBlur={() => setSure(false)}>
       точно викинути?
@@ -197,6 +204,9 @@ export function DropButton({ name: thing, drop }: { name: string; drop: () => vo
     <button type="button" className="drop" aria-label={`Викинути ${thing}`} onClick={() => setSure(true)}>викинути</button>
   );
 }
+
+/** How long "sure?" waits for the second press (F-160). */
+export const DROP_ASK_MS = 4000;
 
 /** A "thing → how many" map from the state, or an empty one. */
 function countMap(value: StateValue | undefined): Record<string, number> {
@@ -2089,11 +2099,15 @@ export function Effects({
   // an effect it put on is still shown below with the other effects.
   const gone = (item: HomebrewItem): boolean => item.consumable && itemsLeft(item, used) === 0;
   const spentItems = items.filter(gone);
+  // A thing that is not used up but is no longer carried — thrown away or taken back
+  // (F-160) — is simply not there: it was never "spent".
+  const away = (item: HomebrewItem): boolean => !item.consumable && itemsLeft(item, used) === 0;
+  const carried = items.filter((item) => !gone(item) && !away(item));
   return (
     <div className="effects">
-      {items.length > spentItems.length && (
+      {carried.length > 0 && (
         <div className="homebrew-items">
-          {items.filter((item) => !gone(item)).map((item) => (
+          {carried.map((item) => (
             <span key={item.name} className="homebrew-item" title={item.effects.map((e) => effectText({ ...e, id: '', source: item.name }, skill, weaponName)).join('\n')}>
               {item.name}
               {item.consumable ? <small className="left"> лишилось {itemsLeft(item, used)}</small> : item.quantity !== 1 && <small> ×{item.quantity}</small>}
