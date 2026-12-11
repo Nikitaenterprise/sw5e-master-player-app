@@ -2034,7 +2034,7 @@ export function Effects({
               {item.name}
               {item.consumable ? <small className="left"> лишилось {itemsLeft(item, used)}</small> : item.quantity !== 1 && <small> ×{item.quantity}</small>}
               {item.note !== '' && <small className="item-note"> — {item.note}</small>}
-              {use !== undefined && (
+              {use !== undefined && item.effects.length > 0 && (
                 <button type="button" disabled={isOn(item)} onClick={() => use(item)}>
                   {isOn(item) ? 'діє' : spend ? 'використати' : 'накласти'}
                 </button>

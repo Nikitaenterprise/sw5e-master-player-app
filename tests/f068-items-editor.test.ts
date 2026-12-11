@@ -83,7 +83,7 @@ describe('F-068 · редактор предметів', () => {
     expect(saveHomebrewItem(dir, 'bracelet', { note: 'новий', consumable: false, effects: [{ target: 'armorClass', bonus: 2, until: 'fight' }] })).toBeNull();
     const after = JSON.parse(readFileSync(homebrewFile(dir), 'utf8')) as typeof before;
     expect(after._help).toBe(before._help);
-    expect(Object.keys(after.items).sort()).toEqual(['bracelet', 'Cigarettes', 'Tobacco', 'Порада', 'Стимулятор'].sort());
+    expect(Object.keys(after.items).sort()).toEqual(['bracelet', 'Cigarettes', 'Tobacco', 'Порада', 'Стимулятор', 'Фокусирующий Кристал бластера'].sort());
     expect(after.items['bracelet'], 'не витратний — так і записано').toMatchObject({ consumable: false });
     expect(after.items['Стимулятор']).toEqual(before.items['Стимулятор']);
     expect(loadHomebrew(dir).problems).toEqual([]);

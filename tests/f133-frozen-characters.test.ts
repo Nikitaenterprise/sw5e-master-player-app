@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { computeSummaries, computeCompanions } from '../apps/server/src/sheets.js';
 import { loadDeployments } from '../apps/server/src/deployments.js';
+import { loadModifications } from '../apps/server/src/parts.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -57,6 +58,8 @@ describe('F-133 тести на замороженій копії персона
     }
     expect(() => computeCompanions(sheets, join(LIVE, 'companions'))).not.toThrow();
     expect(() => loadDeployments(join(LIVE, 'deployments'), Object.keys(sheets))).not.toThrow();
+    // The parts in weapons (F-088, F-152): every file there reads without a problem.
+    for (const slug of Object.keys(sheets)) expect(loadModifications(join(LIVE, 'modifications'), slug).problem, slug).toBeNull();
   });
 
   it('підняття рівня в живому файлі нічого не ламає: персонаж читається, заморожена копія та сама', () => {

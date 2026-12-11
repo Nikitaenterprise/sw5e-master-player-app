@@ -1290,6 +1290,14 @@ export async function start(
           return;
         }
         const item = { ...homebrewItem, quantity: homebrewItem.quantity + addedOf(homebrewItem.name) };
+        // A thing with no effect has nothing to put on (F-152): a grenade is thrown, not
+        // used; a part works by hand, and its note says what to do instead.
+        if (item.effects.length === 0) {
+          const reason = item.throw !== undefined ? `«${item.name}» кидають — кнопка «кинути»`
+            : item.note !== '' ? `«${item.name}» діє руками: ${item.note}` : `«${item.name}» нічого не накладає`;
+          send(socket, { type: 'refused', reason });
+          return;
+        }
         if (spend && item.consumable && itemsLeft(item, used) === 0) {
           send(socket, { type: 'refused', reason: `«${item.name}» закінчився` });
           return;

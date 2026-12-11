@@ -52,7 +52,7 @@ describe('F-066 · хомбрю-предмети з ефектами', () => {
     const krinzh = itemsOf(raw('krinzh-dor'), homebrew).map((i) => [i.name, i.quantity]);
     expect(krinzh, '«Bracelet » з пробілом у кінці — той самий предмет').toEqual([['Tobacco', 7], ['Bracelet', 1]]);
     expect(itemsOf(raw('sandra-vong'), homebrew).map((i) => i.name)).toEqual(['Стимулятор', 'Cigarettes']);
-    expect(itemsOf(raw('nigra-4'), homebrew).map((i) => i.name)).toEqual(['Стимулятор']);
+    expect(itemsOf(raw('nigra-4'), homebrew).map((i) => i.name), 'кристал у бластері — теж хомбрю (F-152)').toEqual(['Стимулятор', 'Фокусирующий Кристал бластера']);
     expect(itemsOf(raw('alister'), homebrew)).toEqual([]);
     const stim = itemsOf(raw('nigra-4'), homebrew)[0] as HomebrewItem;
     expect(stim.effects).toEqual([{ target: 'ability:Dexterity', bonus: 2, until: 'rounds', rounds: 5 }]);

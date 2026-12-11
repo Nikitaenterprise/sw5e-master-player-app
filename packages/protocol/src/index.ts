@@ -622,8 +622,11 @@ export function checkHomebrewItem(name: string, raw: unknown): HomebrewDef | str
     }
   }
   // An item may earn its place by the slot it takes or by being thrown: a grenade
-  // gives nobody a bonus, and a visor only sits on the head.
-  if ((effects as unknown[]).length === 0 && slot === undefined && thrown === undefined) {
+  // gives nobody a bonus, and a visor only sits on the head. Or it stays and works by
+  // hand — a part in a weapon whose bonus the engine cannot count (F-152): its note
+  // says what to apply.
+  const byHand = o['consumable'] === false && typeof o['note'] === 'string' && o['note'].trim() !== '';
+  if ((effects as unknown[]).length === 0 && slot === undefined && thrown === undefined && !byHand) {
     return 'у предмета немає ні ефекту, ні слота, ні кидка';
   }
   if (o['consumable'] !== undefined && typeof o['consumable'] !== 'boolean') return '«consumable» — true або false';

@@ -1,0 +1,12 @@
+{
+  "character": "nigra-4",
+  "weapons": {
+    "Blaster pistol": [
+      "Фокусирующий Кристал бластера"
+    ]
+  },
+  "holotable": {
+    "format": "modifications",
+    "version": 1
+  }
+}
