@@ -63,7 +63,7 @@ describe('F-062 · друк листа корабля й карток', () => {
     expect(plan.seating).toBe(true);
     expect(plan.text).toContain('Один аркуш A4: лист корабля');
     expect(plan.text).toContain('далі схема «хто де сидить» і 5 аркушів станцій');
-  }, 30_000);
+  });
 
   it('«лише лист» не несе карток, «лише картки» не несуть листа', async () => {
     const got = await serverData();
@@ -77,7 +77,7 @@ describe('F-062 · друк листа корабля й карток', () => {
     expect(cards.cards).toHaveLength(5);
     expect(cards.seating).toBe(true);
     expect(cards.text).toBe('Розсадка: схема «хто де сидить» і 5 аркушів станцій — по одному на аркуш A4.');
-  }, 30_000);
+  });
 
   it('одна картка — та, що просили, з імʼям того, хто на станції', async () => {
     const got = await serverData();
@@ -92,7 +92,7 @@ describe('F-062 · друк листа корабля й карток', () => {
     const free = printPlan(got, '?card=Technician');
     expect(free.cards).toHaveLength(1);
     expect(free.text).toBe('Один аркуш A4: станція Technician.');
-  }, 30_000);
+  });
 
   it('станції, якої немає, не дають порожнього аркуша — її називають', async () => {
     const got = await serverData();
@@ -101,13 +101,13 @@ describe('F-062 · друк листа корабля й карток', () => {
     expect(none.cards).toHaveLength(0);
     expect(none.problem).toContain('станції «Кухар» немає');
     expect(none.problem, 'і сказано, які є').toContain('Pilot, Gunner');
-  }, 30_000);
+  });
 
   it('`?ship=` друкує той корабель, що просили, і нічого — коли слаґ чужий', async () => {
     const got = await serverData();
     expect(printPlan(got, '?ship=mandrivna-zorya&what=sheet').sheets).toHaveLength(1);
     expect(printPlan(got, '?ship=немає-такого&what=sheet').sheets).toHaveLength(0);
-  }, 30_000);
+  });
 
   it('на картках — та посадка, що зараз за столом, а не та, що в листі корабля', async () => {
     server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events() });
@@ -128,5 +128,5 @@ describe('F-062 · друк листа корабля й карток', () => {
     } finally {
       socket.terminate();
     }
-  }, 30_000);
+  });
 });

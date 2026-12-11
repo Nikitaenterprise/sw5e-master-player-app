@@ -169,7 +169,7 @@ describe('F-136 майстер піднімає рівень сам', () => {
     expect(onPhone?.classes?.[0]?.levels, 'і на телефоні Алістера').toBe(5);
     const notes = gm.filter((m) => m.type === 'raw-notes').at(-1) as { notes: { text: string }[] };
     expect(notes.notes.at(-1)?.text).toBe('рівень Sentinel 4 → 5: ХП 6 · сили: Force Jump, Slow');
-  }, 30_000);
+  });
 
   it('екран: усі вибори рівня, «Підтвердити» сіре з переліком того, чого бракує', () => {
     const p = plan(raw('alister'));

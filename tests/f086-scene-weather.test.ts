@@ -207,7 +207,7 @@ describe('F-086 · погода як ефект сцени', () => {
     expect(back.weather()?.now?.key).toBe('para');
     expect(back.sheet('sandra-vong')?.skills.find((k) => k.name === 'Perception')?.modifier)
       .toBe((perception('sandra-vong') as number) - 2);
-  }, 30_000);
+  });
 
   it('екрани: рядок погоди всюди, кнопки — лише в майстра, і «ефектів не вписано» сказано вголос', () => {
     const file = checkWeatherFile(SIMPLE);
@@ -298,7 +298,7 @@ describe('F-086 · погода як ефект сцени', () => {
     const back = await screen(server.port, { role: 'gm' });
     expect(back.weather()?.now).toBeNull();
     expect(notes(back), 'слід закритої сесії не тягнеться').toEqual([]);
-  }, 30_000);
+  });
 
   it('ефекти сцени — у списку ефектів кожного, і зняти їх можна лише погодою', () => {
     const file = checkWeatherFile(SIMPLE);

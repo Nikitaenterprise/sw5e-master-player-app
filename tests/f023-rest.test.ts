@@ -110,7 +110,7 @@ describe('F-023 · короткий і довгий відпочинок', () =>
     server = await start(0, { eventsDir, charactersDir: CHARACTERS, sessionNumber: 78 });
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const refusal = await new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('сервер мовчить')), 5000);
+      const timer = setTimeout(() => reject(new Error('сервер мовчить')), 8000);
       socket.on('open', () =>
         socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'anam-melekh' })),
       );

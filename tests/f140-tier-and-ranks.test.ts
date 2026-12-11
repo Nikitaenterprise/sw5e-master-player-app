@@ -151,11 +151,17 @@ describe('F-140 тір корабля й ранги посад екіпажу', 
     expect(JSON.parse(readFileSync(join(ships, 'mandrivna-zorya.json'), 'utf8')).tier).toBe(0);
     gm.close();
     alister.close();
-  }, 30_000);
+  });
 
   it('демо пише й корабель у свою копію', () => {
-    const options = demoOptions(root);
-    expect(options.shipsDir).toBe(join(root, '.cache', 'demo', 'ships'));
+    // A scratch repository of its own, as in F-135: the demo folder is wiped on every call (F-150).
+    const repo = mkdtempSync(join(tmpdir(), 'holotable-f140-demo-'));
+    const scratchState = join(repo, 'state');
+    cpSync(FROZEN, join(scratchState, 'characters'), { recursive: true });
+    cpSync(join(import.meta.dirname, 'fixtures', 'ships'), join(scratchState, 'ships'), { recursive: true });
+    const options = demoOptions(repo);
+    expect(options.shipsDir).toBe(join(repo, '.cache', 'demo', 'ships'));
+    expect(readFileSync(join(options.shipsDir as string, 'mandrivna-zorya.json'), 'utf8'), 'копія корабля на місці').toContain('"name"');
   });
 
   it('екрани: посилання на вкладці корабля, тір і ранг із переліком того, чого бракує', () => {

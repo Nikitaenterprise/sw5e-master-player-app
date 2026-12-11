@@ -136,7 +136,7 @@ describe('F-138 пробіли минулих рівнів: «запитати �
     await tick(500);
     expect(JSON.parse(readFileSync(join(exports, 'anam-melekh.json'), 'utf8')).holotable).toEqual({ version: 1, featIncreases: { 'Weapon Expert': 'Strength' } });
     anamAgain.close();
-  }, 40_000);
+  });
 
   it('екрани: у майстра «запитати гравця» й «спитано»; на телефоні — питання з варіантами', () => {
     const list = gaps(raw('nigra-4'));

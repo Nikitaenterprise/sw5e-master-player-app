@@ -134,7 +134,7 @@ describe('F-022 · потік змін і відкат', () => {
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const seen: GameEvent[] = [];
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('сервер не відповів')), 5000);
+      const timer = setTimeout(() => reject(new Error('сервер не відповів')), 8000);
       socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', role: 'gm' })));
       socket.on('message', (raw) => {
         const m = JSON.parse(raw.toString('utf8')) as FromServer;

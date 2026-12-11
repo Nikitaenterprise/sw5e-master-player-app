@@ -191,7 +191,7 @@ describe('F-045 · жодна натиснута зміна не губитьс�
     expect(server.state.one('sandra-vong')?.hitPointsLost).toBe(before + gmDelta + 10);
     // And the phone shows the same number as the server.
     await until(() => now().characters['sandra-vong']?.hitPointsLost === server?.state.one('sandra-vong')?.hitPointsLost);
-  }, 20_000);
+  });
 
   it('кнопка демо «обірвати wifi» лишає екран і його чергу', async () => {
     const o = options();

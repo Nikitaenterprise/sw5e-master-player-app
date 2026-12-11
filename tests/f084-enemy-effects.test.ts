@@ -271,7 +271,7 @@ describe('F-084 · ефекти й сейви на ворогах', () => {
     const back = await screen(server.port, { role: 'gm' });
     expect(back.foe()?.enemy?.effects.map((e) => e.id)).toEqual(['dark']);
     expect(back.foe()?.enemy?.saves.find((s) => s.ability === 'Wisdom')?.mode).toBe('disadvantage');
-  }, 30_000);
+  });
 
   it('екрани: сейви в рядку ворога, чип ефекту й форма — у майстра; у гравця нічого', () => {
     const t = withFoe();

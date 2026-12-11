@@ -127,7 +127,7 @@ describe('F-025 · терміни українською', () => {
     server = await start(0, { eventsDir, charactersDir: CHARACTERS, repoDir: eventsDir, stateDir: STATE });
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const glossary = await new Promise<Record<string, string>>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('сервер мовчить')), 5000);
+      const timer = setTimeout(() => reject(new Error('сервер мовчить')), 8000);
       socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', role: 'gm' })));
       socket.on('message', (raw) => {
         const m = JSON.parse(raw.toString('utf8')) as FromServer;

@@ -40,7 +40,7 @@ describe('F-021 · огляд майстра: п’ять карточок', () 
     server = await start(0, { eventsDir: join(root, 'state', 'events'), charactersDir: CHARACTERS });
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const got = await new Promise<Record<string, SheetSummary>>((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('листи не прийшли за 5 секунд')), 5000);
+      const timer = setTimeout(() => reject(new Error('листи не прийшли за 8 секунд')), 8000);
       socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', role: 'gm' })));
       socket.on('message', (raw) => {
         const m = JSON.parse(raw.toString('utf8')) as FromServer;

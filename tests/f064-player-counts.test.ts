@@ -273,5 +273,5 @@ describe('F-064 · гравець рахує сам (ADR 0007)', () => {
     const back = await screen(server.port, { role: 'gm' });
     expect(back.counts()['nigra-4'], 'перемикач пережив перезапуск').toBe('app');
     expect(back.combat(), 'і числа теж').toEqual(before);
-  }, 30_000);
+  });
 });

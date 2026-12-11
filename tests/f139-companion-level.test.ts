@@ -148,5 +148,5 @@ describe('F-139 рівень компаньйона (дроїда)', () => {
     writeFileSync(file, written);
     server = await start(0, options);
     expect(readFileSync(file, 'utf8'), 'після старту лист дроїда такий, як каже журнал').toBe(undone);
-  }, 30_000);
+  });
 });

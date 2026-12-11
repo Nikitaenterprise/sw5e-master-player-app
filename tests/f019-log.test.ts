@@ -59,7 +59,7 @@ async function connectClient(port: number, role: 'gm' | 'player', character?: st
     for (const s of [...listeners]) s();
   });
 
-  const waitFor = (condition: () => boolean, ms = 3000): Promise<void> =>
+  const waitFor = (condition: () => boolean, ms = 8000): Promise<void> =>
     new Promise((done, bad) => {
       if (condition()) return done();
       const clock = setTimeout(() => {

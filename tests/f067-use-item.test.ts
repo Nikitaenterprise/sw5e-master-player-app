@@ -107,6 +107,8 @@ describe('F-067 · «використати» предмет', () => {
 
     nigra.send({ type: 'use-item', character: 'nigra-4', item: 'стимулятор ' });
     await until(() => effectsOf('nigra-4').length === 1);
+    // The server has it; the GM's screen gets it a moment later — wait for that too (F-150).
+    await until(() => gm.got.some((m) => m.type === 'event' && m.event.note === 'використано: Стимулятор'));
     const used = gm.got.find((m) => m.type === 'event' && m.event.note === 'використано: Стимулятор');
     expect(used?.type === 'event' && used.event.changes.map((c) => c.field).sort(), 'одна подія — і витрачено, і ефект')
       .toEqual(['holotableEffects', 'holotableItemsUsed']);
@@ -149,7 +151,7 @@ describe('F-067 · «використати» предмет', () => {
     await server.close();
     server = await start(0, options);
     expect(server.state.one('nigra-4')?.holotableItemsUsed, 'витрачене — з журналу').toEqual({ 'стимулятор': 1 });
-  }, 30_000);
+  });
 
   it('телефон: «використати» з кількістю; коли діє — «діє»; закінчився — у «Витрачено» (F-098)', () => {
     const cig: HomebrewItem = { name: 'Cigarettes', quantity: 6, note: '', consumable: true, effects: [{ target: 'skill:Athletics', mode: 'disadvantage', until: 'manual' }] };

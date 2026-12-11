@@ -5,6 +5,7 @@
 // with the event log (F-019). For now the server proves the main thing: several
 // devices on the local network see the same thing in real time.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { connect, type Server as NetServer, type Socket } from 'node:net';
 import { readFile, stat } from 'node:fs/promises';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rmSync } from 'node:fs';
@@ -2315,6 +2316,13 @@ export async function start(
   });
 
   await new Promise<void>((done) => http.listen(port, done));
+  // Port 0: the kernel picks one, on every address at once. On macOS it can pick a port
+  // that another program holds on 127.0.0.1 only (PhpStorm keeps 63342 there), and then
+  // whoever knocks on 127.0.0.1 reaches that program, not us. Take another one (F-150).
+  for (let attempt = 0; port === 0 && attempt < 5 && !(await reachesItself(http, listeningPort(http))); attempt++) {
+    await new Promise<void>((done) => http.close(() => done()));
+    await new Promise<void>((done) => http.listen(0, done));
+  }
 
   // Port 0 means the kernel picked a free port; the tests need the real number.
   const address = http.address();
@@ -2329,10 +2337,47 @@ export async function start(
     },
     close: () =>
       new Promise<void>((done) => {
+        // Stop taking connections first: a screen that knocked while the sockets were
+        // already gone but the port still open got a page instead of a socket (F-150).
+        http.close(() => done());
         for (const { socket } of connected.values()) socket.terminate();
-        ws.close(() => http.close(() => done()));
+        ws.close();
       }),
   };
+}
+
+function listeningPort(server: NetServer): number {
+  const address = server.address();
+  return typeof address === 'object' && address !== null ? address.port : 0;
+}
+
+/** Whether a connection to 127.0.0.1 on this port arrives at this very server. */
+export function reachesItself(server: NetServer, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const arrived = new Set<number>();
+    const seen = (socket: Socket): void => {
+      if (socket.remotePort !== undefined) arrived.add(socket.remotePort);
+    };
+    server.on('connection', seen);
+    const probe = connect(port, '127.0.0.1');
+    const finish = (ok: boolean): void => {
+      clearTimeout(timer);
+      server.off('connection', seen);
+      probe.destroy();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), 2000);
+    probe.on('error', () => finish(false));
+    probe.on('connect', () => {
+      const started = Date.now();
+      const check = (): void => {
+        if (arrived.has(probe.localPort ?? -1)) finish(true);
+        else if (Date.now() - started > 1000) finish(false);
+        else setTimeout(check, 5);
+      };
+      check();
+    });
+  });
 }
 
 async function serveFile(

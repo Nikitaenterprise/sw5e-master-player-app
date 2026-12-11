@@ -302,7 +302,7 @@ describe('F-054 · бій: ініціатива і чий хід', () => {
     after.send({ type: 'combat-turn', direction: 'next' });
     await until(() => after.refusals().length === 1);
     expect(after.refusals()[0]).toBe('бою немає — спершу почни бій');
-  }, 30_000);
+  });
 
   it('F-009 сценарій 11: сервер убито посеред бою — черга, раунд і чий хід уціліли', async () => {
     const dir = scratch();

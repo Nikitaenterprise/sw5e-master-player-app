@@ -219,7 +219,7 @@ describe('F-072 · таймер погоди', () => {
     player.send({ type: 'weather-roll', why: 'move', value: 1 });
     await until(() => player.last('refused') !== undefined);
     expect(player.last('refused')?.reason).toBe('за погоду кидає майстер');
-  }, 30_000);
+  });
 
   it('живий сервер: черга стає сама, коли починається той раунд', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f072-round-'));
@@ -262,5 +262,5 @@ describe('F-072 · таймер погоди', () => {
     socket.send(JSON.stringify({ type: 'combat-end' }));
     await until(() => last('weather')?.weather?.queued == null);
     expect(last('scene-notes')?.notes.at(-1)?.text).toContain('черга скасована (кінець бою)');
-  }, 30_000);
+  });
 });

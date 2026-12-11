@@ -126,7 +126,7 @@ describe('F-057 · хід гравця на телефоні', () => {
 
     phone.send({ type: 'turn-done' });
     await until(() => master.combat()?.turn === 'alister');
-  }, 30_000);
+  });
 
   it('екран «Твій хід»: у режимі «гравець» біля поля немає бонусу влучання', () => {
     const { t } = fight();

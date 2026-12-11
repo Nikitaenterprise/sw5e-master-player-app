@@ -167,7 +167,7 @@ describe('F-009 · стенд на втрату даних', () => {
       s.now().connection.status === 'online' && JSON.stringify(s.now().characters) === truth()), 15_000);
     expect(server.state.one('sandra-vong')?.hitPointsLost).toBe(lost + 4);
     expect(server.state.one('nigra-4')?.exhaustion).toBe(2);
-  }, 30_000);
+  });
 
   it('відкат не губить подій, що були після', async () => {
     const dir = scratch();
@@ -196,5 +196,5 @@ describe('F-009 · стенд на втрату даних', () => {
     expect(server.state.one('nigra-4')?.conditions, 'чужа зміна на місці').toEqual(['Poisoned']);
     expect(logOf(dir).map((e) => e.changes[0]?.field), 'журнал лише дописаний')
       .toEqual(['hitPointsLost', 'conditions', 'conditions', 'hitPointsLost']);
-  }, 30_000);
+  });
 });

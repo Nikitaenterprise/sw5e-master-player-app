@@ -207,7 +207,7 @@ describe('F-031 · лист корабля на екрані', () => {
     expect(main, '?as=ship відкриває лист корабля').toMatch(/page === 'ship' \? <ShipSheetPage \/>/);
     const app = readFileSync(join(root, 'apps', 'web', 'src', 'App.tsx'), 'utf8');
     expect(app, 'і посилання на нього є на екрані').toContain('href="/?as=ship"');
-  }, 30_000);
+  });
 
   it('екіпаж: станція, ранг і що взято на ній', () => {
     const text = sheetHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -297,5 +297,5 @@ describe('F-031 · лист корабля на екрані', () => {
     // after `npm run build` — a test must not need a build someone else ran, and on a
     // clean clone this one asserted on a page that does not exist yet.
     expect(data.sheets['alister']?.proficiencyBonus, 'і лист навідника їде тим самим запитом').toBe(2);
-  }, 30_000);
+  });
 });

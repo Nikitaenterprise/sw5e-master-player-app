@@ -156,7 +156,7 @@ describe('F-065 · ефекти в рушії', () => {
     await until(() => (server?.state.one('nigra-4')?.holotableEffects as HolotableEffect[]).length === 1);
     s2.send(JSON.stringify({ type: 'rest', kind: 'long' }));
     await until(() => (server?.state.one('nigra-4')?.holotableEffects as HolotableEffect[]).length === 0);
-  }, 30_000);
+  });
 
   it('екрани: ефект на карточці, ▲ біля навички, форма для майстра, список у гравця', () => {
     const sheet = computeSummaries(root, CHARACTERS, (slug) => (slug === 'sandra-vong'

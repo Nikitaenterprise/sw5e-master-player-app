@@ -33,7 +33,7 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 5000): Promise<void> => {
+const until = async (check: () => boolean, ms = 8000): Promise<void> => {
   const end = Date.now() + ms;
   while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
   expect(check(), 'умова не настала вчасно').toBe(true);

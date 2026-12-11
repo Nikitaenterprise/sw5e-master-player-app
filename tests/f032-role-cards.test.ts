@@ -156,7 +156,7 @@ describe('F-032 · шість карток станцій', () => {
     } finally {
       await server.close();
     }
-  }, 20000);
+  });
 });
 
 // Added after the independent review of F-031: the same CSS leak it found on the ship's

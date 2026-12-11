@@ -192,13 +192,18 @@ describe('F-135 запис вибору в сирий файл: безпечно
     const undone = (again.got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets;
     expect(undone['nigra-4']?.choices?.some((g) => g.text.includes('Mon Calamari')), 'відкат повернув пробіл').toBe(true);
     again.close();
-  }, 30_000);
+  });
 
   it('демо пише у свою копію персонажів, не у файли власника', () => {
-    const options = demoOptions(root);
-    expect(options.charactersDir).toBe(join(root, '.cache', 'demo', 'characters', 'source-exports'));
+    // A scratch repository of its own: the demo folder is wiped on every call, and another
+    // test file doing the same at the same moment must not pull the floor from under it (F-150).
+    const repo = mkdtempSync(join(tmpdir(), 'holotable-f135-demo-'));
+    const scratchState = join(repo, 'state');
+    cpSync(FROZEN, join(scratchState, 'characters'), { recursive: true });
+    const options = demoOptions(repo);
+    expect(options.charactersDir).toBe(join(repo, '.cache', 'demo', 'characters', 'source-exports'));
     expect(existsSync(join(options.charactersDir as string, 'nigra-4.json'))).toBe(true);
-    expect(existsSync(join(root, '.cache', 'demo', 'characters', 'companions'))).toBe(true);
+    expect(existsSync(join(repo, '.cache', 'demo', 'characters', 'companions'))).toBe(true);
   });
 
   it('копії «як було» не їдуть у git разом зі state/', () => {

@@ -234,7 +234,7 @@ describe('F-083 · ефект на конкретну зброю чи вид а�
     const back = (got2.find((m) => m.type === 'sheets') as Extract<FromServer, { type: 'sheets' }>).sheets[NIGRA];
     expect(back?.attacks.find((a) => a.name === RIFLE)?.toHit).toBe(before.rifle + 1);
     expect(back?.attacks.find((a) => a.name === PISTOL)?.toHit).toBe(before.pistol);
-  }, 30_000);
+  });
 
   it('екрани: число й позначка — у рядку своєї зброї; телефон бачить те саме', () => {
     const list = [

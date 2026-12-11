@@ -129,7 +129,7 @@ describe('F-137 підняття рівня за столом', () => {
     expect(readFileSync(join(exports, 'sandra-vong.json'), 'utf8')).toContain('"levels":5');
     gm.close();
     sandraAgain.close();
-  }, 40_000);
+  });
 
   it('майстер скасовує — у листи нічого не пишеться', async () => {
     const { exports, events, dir } = copy();
@@ -147,7 +147,7 @@ describe('F-137 підняття рівня за столом', () => {
     expect(readFileSync(join(exports, 'alister.json'), 'utf8')).toContain('"levels":4');
     gm.close();
     alister.close();
-  }, 20_000);
+  });
 
   it('екрани: у майстра — оголосити й хто що вибрав; на телефоні — що надіслано', () => {
     const name = (s: string): string => ({ alister: 'Алістер', 'sandra-vong': 'Сандра Вонг' })[s] ?? s;

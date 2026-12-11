@@ -112,7 +112,7 @@ describe('F-141 гаряче оновлення під час сесії', () =>
     const late = await open({ type: 'hello', role: 'gm' });
     expect(late.got.find((m) => m.type === 'hot'), 'майстер, що прийшов пізніше, теж бачить червоний рядок').toEqual({ type: 'hot', reload: false, problem: 'клієнт не зібрався: App.tsx' });
     for (const s of [gm, phone, late]) s.close();
-  }, 30_000);
+  });
 
   it('без режиму оновлення ендпоінта немає зовсім', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f141-off-'));

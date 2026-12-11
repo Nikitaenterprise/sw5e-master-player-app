@@ -167,7 +167,7 @@ describe('F-061 · хто на якій станції', () => {
     const log = readFileSync(join(events, 'session-01.jsonl'), 'utf8');
     expect(log).toContain('"type":"ship.crew"');
     expect(log).toContain('"from":"alister"');
-  }, 30_000);
+  });
 
   it('картки для паперу теж беруть станції з журналу, а не з листа корабля', async () => {
     const events = mkdtempSync(join(tmpdir(), 'holotable-f061-print-'));
@@ -181,5 +181,5 @@ describe('F-061 · хто на якій станції', () => {
     const technician = data.roles?.find((c) => c.deployment === 'Technician');
     expect(technician?.name, 'на аркуші — та сама посадка, що за столом').toBe('Сандра Вонг');
     expect(data.roles?.find((c) => c.deployment === 'Operator')?.character, 'а стару станцію звільнено').toBeNull();
-  }, 30_000);
+  });
 });

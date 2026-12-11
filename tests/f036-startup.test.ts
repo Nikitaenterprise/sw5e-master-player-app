@@ -78,7 +78,7 @@ describe('F-036 · застосунок справді стартує', () => {
     } finally {
       server.stop();
     }
-  }, 40_000);
+  });
 
   it('внутрішні пакети підключені — саме це ламало запуск', () => {
     // The same thing the launchers now check before starting: whether node_modules

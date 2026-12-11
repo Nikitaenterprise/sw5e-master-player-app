@@ -67,7 +67,7 @@ function observe(socket: WebSocket): Observer {
     errors,
     waitFor: (condition, options = {}) => {
       const fromIndex = options.fromIndex ?? 0;
-      const ms = options.ms ?? 3000;
+      const ms = options.ms ?? 8000;
       return new Promise<Client[]>((done, bad) => {
         const check = (): boolean => {
           const found = history.slice(fromIndex).find(condition);

@@ -280,7 +280,7 @@ describe('F-085 · НПС у сцені', () => {
     const within = await screen(server.port, { role: 'gm' });
     expect(within.npcs(), 'у своїй сесії сцену прибрано, бо її закрили').toEqual([]);
     expect(within.notes().at(-1), 'а слід тієї сесії лишився').toBe('сцена скінчилась — НПС прибрано');
-  }, 30_000);
+  });
 
   it('імʼя й «чого хоче» пишуться при виході з поля, а не на кожну літеру', () => {
     // Every change is a line in the log and a line in the feed, so a name typed letter

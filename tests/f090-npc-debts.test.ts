@@ -156,7 +156,7 @@ describe('F-090 · НПС: зведення правок, відкат, хвіс
     first.send({ type: 'npc-set', npc: undo.npc });
     await until(() => (first.npc()?.gm?.modifiers ?? []).length === 0);
     expect(first.npc()?.gm?.attitude, 'відкат повернув саме той стан, що був у рядку').toBe('friendly');
-  }, 30_000);
+  });
 
   it('живий стіл: відкат «Сцена скінчилась» повертає всіх, як вони були', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'holotable-f090-clear-'));
@@ -182,7 +182,7 @@ describe('F-090 · НПС: зведення правок, відкат, хвіс
     expect(ronBack?.gm?.modifiers?.[0]?.id, 'разом із модифікаторами').toBe('m1');
     expect(ronBack?.gm?.shown, 'і з галочкою «видно гравцям»').toBe(true);
     expect(last.npcs.find((n) => n.id === 'guard')?.gm?.attitude).toBe('hostile');
-  }, 30_000);
+  });
 
   it('екрани: «відкотити» стоїть у рядку НПС, і лише коли є що повертати', () => {
     const t = scene();
