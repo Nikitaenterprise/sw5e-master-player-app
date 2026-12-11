@@ -11,6 +11,9 @@ export const TermContext = createContext<Term>((_kind, english) => english.trim(
 
 export const useTerm = (): Term => useContext(TermContext);
 
+/** One word for a term, without the English the "both" mode adds after it (F-156). */
+export const bare = (term: Term): Term => (kind, english) => term(kind, english).replace(/ \((?:[^()]|\([^()]*\))*\)$/, '');
+
 const STORAGE_KEY = 'holotable.termMode';
 const MODES: readonly TermMode[] = ['both', 'uk', 'en'];
 

@@ -99,7 +99,7 @@ describe('F-132 розсадка екіпажу: аркуш станції й с
     const t = text(station(card('Pilot')));
     expect(t).toContain('Здібності станції · ранг 1');
     expect(t).toContain('Break the Lock');
-    expect(t).toContain('Кубик живлення: Engines');
+    expect(t).toContain('Кубик живлення: Двигуни (Engines)');
     expect(t).toContain('Авантюри');
     expect(t).toContain('Slippery Pilot');
   });

@@ -10,7 +10,7 @@
 // screen pretends to know it.
 import { useState, type JSX, type ReactNode } from 'react';
 import {
-  DEPLOYMENTS,
+  checkText, DEPLOYMENTS,
   ENEMY_SHIP_SIZES,
   POWER_SPENT,
   SHIP_DAMAGE_TYPES,
@@ -33,7 +33,7 @@ import {
   type WhoCounts,
 } from '@holotable/protocol';
 import { name } from './characters.js';
-import { useTerm, type Term } from './terms.js';
+import { bare, useTerm, type Term } from './terms.js';
 
 const ABILITY_SHORT: Record<string, string> = {
   Strength: 'СИЛ', Dexterity: 'СПР', Constitution: 'СТА', Intelligence: 'ІНТ', Wisdom: 'МУД', Charisma: 'ХАР',
@@ -502,13 +502,15 @@ function GunRoll({ weapon, counts, fire }: { weapon: string; counts: WhoCounts; 
 
 /** One of the book's ship actions, folded: its text, the checks it states, its parts. */
 function ShipAction({ action, open = false }: { action: ShipActionCard; open?: boolean }): JSX.Element {
+  const term = useTerm();
+  const check = (c: string): string => checkText(c, bare(term));
   return (
     <details className="ship-action" open={open}>
       <summary>
-        <b>{action.name}</b>
-        {action.checks.length > 0 && <small> · {action.checks.join('; ')}</small>}
+        <b>{term('ship-action', action.name)}</b>
+        {action.checks.length > 0 && <small> · {action.checks.map(check).join('; ')}</small>}
       </summary>
-      {action.parts.length > 0 && <p className="hint">Варіанти: {action.parts.map((p) => p.name).join(', ')}</p>}
+      {action.parts.length > 0 && <p className="hint">Варіанти: {action.parts.map((p) => term('ship-action', p.name)).join(', ')}</p>}
       <p className="ship-action-text">{action.text}</p>
     </details>
   );
@@ -632,7 +634,7 @@ export function ShipPanel({
     <section className="ship-panel">
       <h2>Корабель — {summary.name}</h2>
       <p className="hint">
-        {[summary.model, summary.size, `тір ${summary.tier}`, summary.role].filter((x) => x !== undefined).join(' · ')}
+        {[summary.model, term('starship-size', summary.size), `тір ${summary.tier}`, summary.role === '' ? undefined : term('ship-role', summary.role)].filter((x) => x !== undefined).join(' · ')}
       </p>
       {status.length > 0 && <p className="ship-alarm">{status.join(' · ')}</p>}
       {fighting && (

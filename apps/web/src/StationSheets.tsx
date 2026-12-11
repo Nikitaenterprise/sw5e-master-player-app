@@ -8,12 +8,13 @@
 // the ship's part plus the bonus of whoever rolls it (SotG, docs/ЗВІРКА-КОРАБЛЯ.md).
 import type { JSX } from 'react';
 import {
-  type RoleCard, type RoleCardText, type SheetSummary, type ShipActionCard, type ShipSummary, showTerm,
+  checkText, type RoleCard, type RoleCardText, type SheetSummary, type ShipActionCard, type ShipSummary, showTerm,
   type TermKind, type TermMode,
 } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
 import { Panel, Pill, Sheet, SheetHeader, SkillRow, signed } from './paper.js';
 import { stationAction } from './Ship.js';
+import { bare } from './terms.js';
 
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
@@ -83,6 +84,11 @@ export function StationSheet({
   const narrow = (english: string): string => showTerm(glossary, mode === 'en' ? 'en' : 'uk', 'ability', english);
   // The station's own words through the glossary (F-091), like every other term.
   const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
+  const word = bare(term);
+  const check = (c: string): string => checkText(c, word);
+  const piece = (p: RoleCardText, kind: TermKind): RoleCardText => ({
+    ...p, name: term(kind, p.name), ...(p.powerDie === undefined ? {} : { powerDie: term('ship-system', p.powerDie) }),
+  });
   const main = stationAction(card.deployment);
   const mainCard = actions.find((a) => a.name === main);
   const others = actions.filter((a) => a.name !== main);
@@ -135,7 +141,7 @@ export function StationSheet({
       {mainCard !== undefined && (
         <section className="station-main">
           <h2>Головна дія — {term('ship-action', mainCard.name)}{mainCard.pilotOnly ? ' · лише пілот' : ''}</h2>
-          {mainCard.checks.length > 0 && <p className="paper-legend">Перевірка: {mainCard.checks.join(' або ')}</p>}
+          {mainCard.checks.length > 0 && <p className="paper-legend">Перевірка: {mainCard.checks.map(check).join(' або ')}</p>}
           {mainCard.summary !== undefined
             ? <p className="station-summary">{mainCard.summary}</p>
             : <Markdown text={bookText(mainCard.text)} />}
@@ -146,7 +152,7 @@ export function StationSheet({
         {card.rankFeatures.length > 0 && (
           <>
             <h2>Здібності станції{card.rank === null ? '' : ` · ранг ${card.rank}`}</h2>
-            {card.rankFeatures.map((f) => <Piece key={f.name} piece={f} />)}
+            {card.rankFeatures.map((f) => <Piece key={f.name} piece={piece(f, 'feature')} />)}
           </>
         )}
         {card.character !== null && card.techniques.length === 0 && card.ventures.length === 0 && (
@@ -154,14 +160,14 @@ export function StationSheet({
         )}
         {card.techniques.length > 0 && (
           <>
-            <h2>{card.word} — узяте</h2>
-            {card.techniques.map((t) => <Piece key={t.name} piece={{ ...t, name: term('technique', t.name) }} />)}
+            <h2>{term('feature', card.word)} — узяте</h2>
+            {card.techniques.map((t) => <Piece key={t.name} piece={piece(t, 'technique')} />)}
           </>
         )}
         {card.ventures.length > 0 && (
           <>
             <h2>Авантюри</h2>
-            {card.ventures.map((v) => <Piece key={v.name} piece={{ ...v, name: term('venture', v.name) }} />)}
+            {card.ventures.map((v) => <Piece key={v.name} piece={piece(v, 'venture')} />)}
           </>
         )}
       </div>
@@ -174,11 +180,11 @@ export function StationSheet({
               <b>{term('ship-action', a.name)}</b>
               {a.pilotOnly && <span className="paper-note"> · лише пілот</span>}
               {/* The Ukrainian line already names the check; the book's words would say it twice. */}
-              {a.summary === undefined && a.checks.length > 0 && <span className="paper-note"> · {a.checks.join(' або ')}</span>}
+              {a.summary === undefined && a.checks.length > 0 && <span className="paper-note"> · {a.checks.map(check).join(' або ')}</span>}
               {a.summary !== undefined && <span className="station-action-summary"> — {a.summary}</span>}
               {a.parts.length > 0 && (
                 <span className="paper-note">
-                  {' '}· {a.parts.map((part) => `${part.name}${part.checks.length > 0 ? ` (${part.checks.join(' або ')})` : ''}`).join(', ')}
+                  {' '}· {a.parts.map((part) => `${term('ship-action', part.name)}${part.checks.length > 0 ? ` (${part.checks.map(check).join(' або ')})` : ''}`).join(', ')}
                 </span>
               )}
             </p>

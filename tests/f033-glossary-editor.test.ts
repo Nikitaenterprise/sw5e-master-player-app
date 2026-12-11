@@ -18,7 +18,9 @@ import { loadCompendium } from '../packages/compendium/src/index.js';
 import { SKILLS } from '../packages/engine/src/skills.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { loadGlossary, glossaryFile } from '../apps/server/src/glossary.js';
-import { buildTermIndex } from '../apps/server/src/termIndex.js';
+import { buildTermCatalog, buildTermIndex, shipTerms } from '../apps/server/src/termIndex.js';
+import { loadShips } from '../apps/server/src/ships.js';
+import { loadDeployments } from '../apps/server/src/deployments.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { GlossaryEditor, orderRows } from '../apps/web/src/GlossaryEditor.js';
 
@@ -26,7 +28,12 @@ const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const REAL = loadGlossary(join(root, 'state')).terms;
 const sheets = computeSummaries(root, CHARACTERS);
-const index = buildTermIndex(loadCompendium({ root }), sheets, SKILLS, REAL);
+// The catalog as the server builds it: with the party's ship (its role is only there, F-156).
+const compendium = loadCompendium({ root });
+const ships = loadShips(join(import.meta.dirname, 'fixtures', 'ships'), compendium);
+const crewSheets = loadDeployments(join(import.meta.dirname, 'fixtures', 'characters', 'deployments'));
+const catalog = buildTermCatalog(compendium, sheets, SKILLS, shipTerms(Object.values(ships.summaries), crewSheets.byCharacter));
+const index = buildTermIndex(compendium, sheets, SKILLS, REAL, catalog);
 
 let server: Server | null = null;
 const sockets: WebSocket[] = [];

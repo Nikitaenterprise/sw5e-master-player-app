@@ -33,6 +33,9 @@ export const KIND_LABELS: Record<TermKind, string> = {
   language: 'мова',
   alignment: 'світогляд',
   proficiency: 'володіння',
+  'ship-system': 'система корабля',
+  'ship-skill': 'навичка корабля',
+  'ship-role': 'роль корабля',
 };
 
 /** Rows in the order the GM needs them: untranslated terms from the sheets first. */

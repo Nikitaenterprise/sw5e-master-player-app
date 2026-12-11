@@ -6,8 +6,8 @@
 // glossary is shown, and so is every term on the five sheets that has no word yet —
 // those first, because they are the ones visible at the table.
 import type { Compendium } from '@holotable/compendium';
-import { termKey, type GlossaryRow, type SheetSummary, type TermKind } from '@holotable/protocol';
-import { techniqueNames } from '../../../packages/engine/src/roles.js';
+import { termKey, type DeploymentSummary, type GlossaryRow, type SheetSummary, type ShipSummary, type TermKind } from '@holotable/protocol';
+import { roleInfo, techniqueNames } from '../../../packages/engine/src/roles.js';
 import { shipActionCards } from './roles.js';
 
 const ABILITIES = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
@@ -20,6 +20,9 @@ export const ALIGNMENTS = [
   'Lawful Light', 'Neutral Light', 'Chaotic Light', 'Lawful Balanced', 'Balanced Neutral', 'Chaotic Balanced',
   'Lawful Dark', 'Neutral Dark', 'Chaotic Dark',
 ] as const;
+
+/** The systems a ship's power dice sit in (F-156), as the book names them. */
+export const SHIP_SYSTEMS = ['Central', 'Comms', 'Engines', 'Sensors', 'Shields', 'Weapons'] as const;
 
 /** The compendium types whose names are features of a character (F-154). */
 export const FEATURE_TYPES = ['feature', 'fighting-style', 'fighting-mastery', 'lightsaber-form', 'class-improvement'] as const;
@@ -115,7 +118,22 @@ export function buildTermCatalog(
   for (const doc of compendium.all('starship-equipment')) if (doc['category'] === 'weapon') know('starship-weapon', String(doc.name));
   for (const doc of compendium.all('starship-venture')) know('venture', String(doc.name));
   for (const station of compendium.all('starship-deployment')) for (const t of techniqueNames(compendium, String(station.name))) know('technique', t);
-  for (const action of shipActionCards(compendium)) know('ship-action', action.name);
+  for (const action of shipActionCards(compendium)) {
+    know('ship-action', action.name);
+    // F-156: the parts of an action (Attack Run, Hard Turn…) and the ship skills its checks name.
+    for (const part of action.parts) know('ship-action', part.name);
+    for (const check of [...action.checks, ...action.parts.flatMap((part) => part.checks)]) {
+      for (const m of check.matchAll(/\((Boost|[A-Z][a-z]+)\)/g)) know('ship-skill', String(m[1]));
+    }
+  }
+  // F-156: what each station gives at its ranks, the word for its powered abilities, and
+  // the systems a power die is drawn from.
+  for (const station of compendium.all('starship-deployment')) {
+    const name = String(station.name);
+    for (let rank = 1; rank <= 5; rank++) for (const feature of roleInfo(compendium, name, rank).rankFeatures) know('feature', feature.name);
+    know('feature', roleInfo(compendium, name, 1).word);
+  }
+  for (const system of SHIP_SYSTEMS) know('ship-system', system);
 
   // Then what the five sheets actually show.
   for (const s of Object.values(sheets)) {
@@ -140,6 +158,23 @@ export function buildTermCatalog(
 
   for (const term of ship) know(term.kind, term.name, true);
   return { english, onSheets };
+}
+
+/**
+ * What the party's ships show (F-091, F-156): size, role, weapons, stations, and what the
+ * crew took at them. The server and the tests build the catalog with the same list.
+ */
+export function shipTerms(ships: ShipSummary[], deployments: Record<string, DeploymentSummary[]>): { kind: TermKind; name: string }[] {
+  return ships.flatMap((ship) => [
+    { kind: 'starship-size' as const, name: ship.size },
+    ...(ship.role === '' ? [] : [{ kind: 'ship-role' as const, name: ship.role }]),
+    ...ship.weapons.map((w) => ({ kind: 'starship-weapon' as const, name: w.name })),
+    ...ship.crew.map((c) => ({ kind: 'deployment' as const, name: c.deployment })),
+    ...Object.values(deployments).flat().flatMap((d) => [
+      ...d.techniques.map((t) => ({ kind: 'technique' as const, name: t })),
+      ...d.ventures.map((v) => ({ kind: 'venture' as const, name: v })),
+    ]),
+  ]);
 }
 
 /** One row of the editor for a key: its kind, its English, whether a sheet shows it. */

@@ -1390,11 +1390,35 @@ export type TermKind =
   // the fighting styles, masteries and lightsaber forms (F-154).
   | 'feature'
   // The rest of a printed sheet (F-155): languages, alignment, weapon and armour proficiencies.
-  | 'language' | 'alignment' | 'proficiency';
+  | 'language' | 'alignment' | 'proficiency'
+  // A ship's own words (F-156): its systems, the skills its checks name, its role.
+  | 'ship-system' | 'ship-skill' | 'ship-role';
 
 /** Glossary key of a term: "skill.sleight-of-hand", "maneuver.parry-improved". */
 export function termKey(kind: TermKind, english: string): string {
   return `${kind}.${english.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+}
+
+/**
+ * A check as the book states it ("DC 10 Strength (Boost)") in the words of the table
+ * (F-156): the ability and the ship's skill by their glossary words, and the two long
+ * tails the book adds to Patch and Regenerate Shields said in Ukrainian. `word` gives one
+ * word, without the English beside it; a word it cannot give stays English.
+ */
+export function checkText(check: string, word: (kind: TermKind, english: string) => string): string {
+  let translated = false;
+  const out = check.replace(
+    /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) \(([A-Z][A-Za-z]+)\)/g,
+    (whole, ability: string, skill: string) => {
+      const said = `${word('ability', ability)} (${word('ship-skill', skill)})`;
+      if (said !== whole) translated = true;
+      return said;
+    },
+  );
+  if (!translated) return out;
+  return out
+    .replace(/, DC = 10 or half the ship's missing hull points, whichever number is higher/, ', DC — 10 або половина втрачених очок корпусу, що більше')
+    .replace(/, DC = 10 or half the ship's missing shield points, whichever number is higher/, ', DC — 10 або половина втрачених очок щитів, що більше');
 }
 
 /** How terms are shown: both languages, Ukrainian only, or English only. */

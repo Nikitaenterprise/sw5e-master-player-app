@@ -3,9 +3,14 @@
 // Every line on it is the book's own text (the server reads it out of the archive), and
 // where the book says nothing the card says that rather than showing an empty block.
 import type { JSX } from 'react';
-import { docUrl, type RoleCard, type RoleCardText, type ShipActionCard } from '@holotable/protocol';
+import { checkText, docUrl, type RoleCard, type RoleCardText, type ShipActionCard, type TermKind } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
-import { useTerm } from './terms.js';
+import { bare, useTerm, type Term } from './terms.js';
+
+/** A piece's name and its power die in the table's words (F-156). */
+const said = (term: Term, kind: TermKind, p: RoleCardText): RoleCardText => ({
+  ...p, name: term(kind, p.name), ...(p.powerDie === undefined ? {} : { powerDie: term('ship-system', p.powerDie) }),
+});
 
 const TEXT = {
   nobody: 'Ніхто не стоїть на цій станції. Нижче — те, що книга дає на першому ранзі.',
@@ -33,19 +38,21 @@ function Piece({ piece }: { piece: RoleCardText }): JSX.Element {
 
 /** The actions, short: names and the checks the book states, with Helm marked. */
 export function ActionList({ actions }: { actions: ShipActionCard[] }): JSX.Element {
+  const term = useTerm();
+  const check = (c: string): string => checkText(c, bare(term));
   return (
     <ul className="role-actions">
       {actions.map((a) => (
         <li key={a.name}>
-          <b>{a.name}</b>
+          <b>{term('ship-action', a.name)}</b>
           {a.pilotOnly && <span className="role-only"> лише пілот</span>}
-          {a.checks.length > 0 && <span className="role-meta"> · {a.checks.join(' або ')}</span>}
+          {a.checks.length > 0 && <span className="role-meta"> · {a.checks.map(check).join(' або ')}</span>}
           {a.parts.length > 0 && (
             <div className="role-parts">
               {a.parts.map((part) => (
                 <span key={part.name}>
-                  {part.name}
-                  {part.checks.length > 0 && ` (${part.checks.join(' або ')})`}
+                  {term('ship-action', part.name)}
+                  {part.checks.length > 0 && ` (${part.checks.map(check).join(' або ')})`}
                 </span>
               ))}
             </div>
@@ -81,7 +88,7 @@ export function StationCard({ card, actions }: { card: RoleCard; actions: ShipAc
       {card.rankFeatures.length > 0 && (
         <section>
           <h3>Здібності станції</h3>
-          {card.rankFeatures.map((f) => <Piece key={f.name} piece={f} />)}
+          {card.rankFeatures.map((f) => <Piece key={f.name} piece={said(term, 'feature', f)} />)}
         </section>
       )}
 
@@ -91,15 +98,15 @@ export function StationCard({ card, actions }: { card: RoleCard; actions: ShipAc
 
       {card.techniques.length > 0 && (
         <section>
-          <h3>{card.word} — узяте</h3>
-          {card.techniques.map((t) => <Piece key={t.name} piece={t} />)}
+          <h3>{term('feature', card.word)} — узяте</h3>
+          {card.techniques.map((t) => <Piece key={t.name} piece={said(term, 'technique', t)} />)}
         </section>
       )}
 
       {card.ventures.length > 0 && (
         <section>
           <h3>Авантюри</h3>
-          {card.ventures.map((v) => <Piece key={v.name} piece={v} />)}
+          {card.ventures.map((v) => <Piece key={v.name} piece={said(term, 'venture', v)} />)}
         </section>
       )}
 

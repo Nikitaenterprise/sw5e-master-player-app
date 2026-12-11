@@ -114,7 +114,7 @@ export function ShipSheet({
         fields={[
           { label: 'Модель', value: summary.model ?? '—' },
           { label: 'Розмір і тір', value: `${term('starship-size', summary.size) !== summary.size ? term('starship-size', summary.size) : both(mode, SIZE[summary.size], summary.size)} · тір ${summary.tier}` },
-          { label: 'Роль', value: summary.role === '' ? '—' : summary.role },
+          { label: 'Роль', value: summary.role === '' ? '—' : term('ship-role', summary.role) },
           { label: 'Мінімальний екіпаж', value: summary.minimumCrew === null ? '—' : summary.minimumCrew },
         ]}
       />
