@@ -3,7 +3,7 @@
 // pinned is kept on their own device: a habit of one person, not the table's state.
 import { useEffect, useState, type JSX } from 'react';
 import type { CatalogKind, CatalogRow } from '@holotable/protocol';
-import { useTerm } from './terms.js';
+import { bare, useTerm } from './terms.js';
 
 /** The filters a list has; each value is the text of a select, '' — any. */
 export type Filters = Record<string, string>;
@@ -113,12 +113,15 @@ export function Catalog({
   of,
   initialRows,
   addEnemy,
+  give,
 }: {
   of: CatalogKind;
   /** Rows given at once — for a test; otherwise fetched from the server. */
   initialRows?: CatalogRow[];
   /** Put a creature into the fight (F-055). Absent — no button. */
   addEnemy?: (key: string) => void;
+  /** Give this thing to a character (F-158), by its book name. Absent — no button. */
+  give?: (name: string) => void;
 }): JSX.Element {
   const term = useTerm();
   const [rows, setRows] = useState<CatalogRow[] | null>(initialRows ?? null);
@@ -140,7 +143,8 @@ export function Catalog({
   const uk = (row: CatalogRow): string => {
     const kind = TERM_KIND[row.type];
     if (kind === undefined) return '';
-    const shownName = term(kind, row.name);
+    // One word: the link already says the English after it (F-158 found it said twice).
+    const shownName = bare(term)(kind, row.name);
     return shownName === row.name ? '' : shownName;
   };
   const found = rows === null ? [] : filterRows(rows, prefs.q, prefs.filters, uk);
@@ -200,6 +204,9 @@ export function Catalog({
                 <small>{row.line}</small>
                 {addEnemy !== undefined && row.type === 'monster' && (
                   <button type="button" className="to-fight" onClick={() => addEnemy(row.key)}>у бій</button>
+                )}
+                {give !== undefined && row.type !== 'monster' && (
+                  <button type="button" className="to-fight" onClick={() => give(row.name)}>видати</button>
                 )}
               </li>
             ))}

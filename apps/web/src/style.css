@@ -1547,3 +1547,18 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .thrown-targets li { display: flex; align-items: center; gap: .4rem; padding: .12rem 0; background: none; border: 0; }
 .thrown-targets .name { flex: 1 1 auto; }
 .thrown-done { font-size: .82rem; }
+
+/* "Give a thing" window (F-158): over the GM's screen, in the panel style of the canon. */
+.give-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; background: rgb(0 0 0 / .55); overflow-y: auto; }
+.give { width: min(560px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.give header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.give header h2 { margin: 0; }
+.give-close { font-size: 20px; line-height: 1; padding: 2px 10px; }
+.give-found { display: flex; flex-direction: column; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.give-found li { display: flex; align-items: center; gap: 8px; }
+.give-found li button { flex: 1; text-align: left; }
+.give-found small, .give-chosen small { color: var(--muted); }
+.give-chosen { display: flex; flex-direction: column; gap: 8px; }
+.give-chosen p { display: flex; align-items: center; gap: 10px; margin: 0; }
+.give-done { color: var(--accent); margin: 0; }
+.give-open { align-self: flex-start; }

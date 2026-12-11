@@ -112,15 +112,15 @@ describe('F-104 · інвентар персонажів у майстра', () 
     expect(server.state.one('sandra-vong'), 'після перезапуску').toMatchObject({ holotableItemsAdded: { Medpac: 2 }, holotableItemsUsed: { medpac: 1 } });
   });
 
-  it('у майстра — речі кожного з «+1», «−1» і «додати»', () => {
+  it('у майстра — речі кожного з «+1», «−1» і «видати річ» (з F-158 — вікном із пошуком)', () => {
     const html = text(renderToStaticMarkup(createElement(InventoryDesk, {
       party: ['sandra-vong'], sheets: { 'sandra-vong': sandra }, characters: { 'sandra-vong': { holotableItemsAdded: { Medpac: 2 } } },
-      homebrew: {}, change: () => undefined,
+      homebrew: {}, change: () => undefined, openGive: () => undefined,
     })));
     expect(html).toContain('Сандра Вонг');
     expect(html).toMatch(/Medpac ×2/);
     expect(html).toMatch(/Datacard ×3/);
-    expect(html).toContain('додати');
+    expect(html).toContain('+ видати річ');
   });
 
   it('на телефоні у «Речах» — усе спорядження, і «використати» біля того, що не в руках', () => {

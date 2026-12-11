@@ -16,8 +16,8 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type EncounterProposal, type EnemyShipSize, ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
-import { BriefContext, ExhaustionContext, TermContext, TermLink, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
+  type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
 import { GlossaryEditor } from './GlossaryEditor.js';
@@ -32,6 +32,7 @@ import { RankPage, ShipLevelLinks, TierPage } from './ShipLevels.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
 import { Catalog } from './Catalog.js';
+import { GiveItem } from './GiveItem.js';
 import {
   collapse, valueText, authorText, subjectText, undoOf, undoNote, whenText, isMismatch, type FeedRow,
 } from './feed.js';
@@ -182,6 +183,11 @@ export function App(): JSX.Element {
   );
 }
 
+/** A "thing → how many" map from the state, or an empty one. */
+function countMap(value: StateValue | undefined): Record<string, number> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, number>) : {};
+}
+
 /** Homebrew items with what the GM added counted in (F-104), so "left" is right. */
 function withAdded(items: HomebrewItem[], state: CharacterState): HomebrewItem[] {
   const added = state.holotableItemsAdded;
@@ -223,12 +229,15 @@ export function InventoryDesk({
   characters,
   homebrew,
   change,
+  openGive,
 }: {
   party: string[];
   sheets: Record<string, SheetSummary>;
   characters: Record<string, CharacterState>;
   homebrew: Record<string, HomebrewItem[]>;
   change: (slug: string, changes: CharacterState, note: string) => void;
+  /** Open the "give a thing" window for one character (F-158). */
+  openGive?: (slug: string) => void;
 }): JSX.Element {
   return (
     <section className="inventory-desk">
@@ -241,6 +250,7 @@ export function InventoryDesk({
           state={characters[slug] ?? {}}
           homebrew={homebrew[slug] ?? []}
           change={(changes, note) => change(slug, changes, note)}
+          {...(openGive === undefined ? {} : { openGive: () => openGive(slug) })}
         />
       ))}
     </section>
@@ -253,19 +263,19 @@ function InventoryOf({
   state,
   homebrew,
   change,
+  openGive,
 }: {
   slug: string;
   sheet: SheetSummary | undefined;
   state: CharacterState;
   homebrew: HomebrewItem[];
   change: (changes: CharacterState, note: string) => void;
+  openGive?: () => void;
 }): JSX.Element {
-  const [fresh, setFresh] = useState('');
-  const [count, setCount] = useState('1');
-  const map = (v: StateValue | undefined): Record<string, number> =>
-    typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, number>) : {};
-  const added = map(state.holotableItemsAdded);
-  const used = map(state.holotableItemsUsed);
+  const term = useTerm();
+  const added = countMap(state.holotableItemsAdded);
+  const used = countMap(state.holotableItemsUsed);
+  const shown = (english: string): string => thingName(term, english);
   const rows = inventoryOf(sheet?.equipment ?? [], homebrew, added, used).filter((r) => r.left > 0);
   const who = sheet?.name ?? name(slug);
   const give = (thing: string, n: number): void =>
@@ -279,7 +289,7 @@ function InventoryOf({
       <ul className="inventory">
         {rows.map((r) => (
           <li key={r.key}>
-            <span className="name">{r.name}</span>
+            <span className="name">{shown(r.name)}</span>
             <b className="left">×{r.left}</b>
             <span className="buttons">
               <button type="button" title="на одну менше" onClick={() => take(r.key, r.name, 1)}>−1</button>
@@ -288,22 +298,9 @@ function InventoryOf({
           </li>
         ))}
       </ul>
-      <form
-        className="add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const thing = fresh.trim();
-          const n = Math.max(1, Math.floor(Number(count) || 1));
-          if (thing === '') return;
-          give(thing, n);
-          setFresh('');
-          setCount('1');
-        }}
-      >
-        <input value={fresh} onChange={(e) => setFresh(e.target.value)} placeholder="назва: Medpac, Стимулятор…" aria-label={`Нова річ для ${who}`} />
-        <input type="number" min={1} value={count} onChange={(e) => setCount(e.target.value)} aria-label="Скільки" />
-        <button type="submit">додати</button>
-      </form>
+      {openGive !== undefined && (
+        <button type="button" className="give-open" onClick={openGive}>+ видати річ — з книги, хомбрю або своєю назвою</button>
+      )}
     </div>
   );
 }
@@ -343,9 +340,35 @@ export function GmScreen({
   const after = next === undefined ? undefined : combat?.order.find((f) => f.id === next.turn);
   const party = Object.keys(snapshot.characters).sort((a, b) => name(a).localeCompare(name(b), 'uk'));
   const ships = Object.entries(snapshot.ships);
+  // The "give a thing" window (F-158): for one character (card, tab) or anyone (catalogue).
+  const [giving, setGiving] = useState<{ fixed?: string; initial?: string } | null>(null);
+  const inventoryNow = (slug: string): InventoryRow[] => {
+    const state = snapshot.characters[slug] ?? {};
+    return inventoryOf(snapshot.sheets[slug]?.equipment ?? [], snapshot.homebrew[slug] ?? [], state.holotableItemsAdded, state.holotableItemsUsed);
+  };
+  const giveThing = (slug: string, thing: string, n: number): void => {
+    const added = countMap(snapshot.characters[slug]?.holotableItemsAdded);
+    controls.current?.sendChange(slug, { holotableItemsAdded: { ...added, [thing]: (added[thing] ?? 0) + n } }, `майстер дав: ${thing} ×${String(n)}`);
+  };
+  const takeThing = (slug: string, key: string, thing: string, n: number): void => {
+    const used = countMap(snapshot.characters[slug]?.holotableItemsUsed);
+    controls.current?.sendChange(slug, { holotableItemsUsed: { ...used, [key]: (used[key] ?? 0) + n } }, `майстер забрав: ${thing} ×${String(n)}`);
+  };
 
   return (
     <div className="gm-layout">
+      {giving !== null && (
+        <GiveItem
+          party={party.map((slug) => ({ slug, name: snapshot.sheets[slug]?.name ?? name(slug) }))}
+          {...(giving.fixed === undefined ? {} : { fixed: giving.fixed })}
+          {...(giving.initial === undefined ? {} : { initial: giving.initial })}
+          homebrew={snapshot.homebrewFile}
+          inventoryOf={inventoryNow}
+          give={giveThing}
+          take={takeThing}
+          close={() => setGiving(null)}
+        />
+      )}
       <nav className="gm-rail ds-glass" aria-label="Вкладки майстра">
         {GM_TABS.map(([id, label]) => (
           <button key={id} type="button" className={view === id ? 'on' : undefined} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
@@ -399,6 +422,7 @@ export function GmScreen({
                   party={party}
                   scene={sceneEffects(snapshot.weather)}
                   setInspiration={(on) => controls.current?.sendChange(slug, { hasInspiration: on })}
+                  giveItems={() => setGiving({ fixed: slug })}
                   setAlignment={(score) => controls.current?.sendChange(slug, { holotableAlignment: score })}
                   changeHp={(changes) => controls.current?.sendChange(slug, changes)}
                   writeChoice={(choice) => controls.current?.writeChoice(slug, choice)}
@@ -467,6 +491,7 @@ export function GmScreen({
               characters={snapshot.characters}
               homebrew={snapshot.homebrew}
               change={(slug, changes, note) => controls.current?.sendChange(slug, changes, note)}
+              openGive={(slug) => setGiving({ fixed: slug })}
             />
             <nav className="views">
               <a href="/?as=gm&view=items">Редактор хомбрю-предметів (що вони дають) →</a>
@@ -477,7 +502,7 @@ export function GmScreen({
         {view === 'bestiary' && (
           <Catalog of="monsters" {...(combat === null ? {} : { addEnemy: (key: string) => controls.current?.addEnemies(key, 1) })} />
         )}
-        {view === 'gear' && <Catalog of="items" />}
+        {view === 'gear' && <Catalog of="items" give={(thing) => setGiving({ initial: thing })} />}
         {view === 'powers' && <Catalog of="powers" />}
         {view === 'ship' && (
           ships.length === 0 ? (
@@ -723,6 +748,7 @@ export function PhoneScreen({
   /** Which tab opens first — for a test that wants to look at one. */
   initialView?: PhoneView;
 }): JSX.Element {
+  const phoneTerm = useTerm();
   const [chosen, setView] = useState<PhoneView>(initialView);
   const [seen, setSeen] = useState<string[]>(() => readSeen(character));
   const state = withQueued(snapshot.characters[character], snapshot.queued, character) ?? {};
@@ -937,7 +963,7 @@ export function PhoneScreen({
                 .filter((row) => row.left > 0 && row.homebrew === undefined)
                 .map((row) => (
                   <li key={row.key}>
-                    <span className="name">{row.name}</span>
+                    <span className="name">{thingName(phoneTerm, row.name)}</span>
                     <b className="left">×{row.left}</b>
                     {row.equipped ? (
                       <small>в руках</small>
@@ -3907,6 +3933,7 @@ export function Card({
   party = [],
   scene: sceneOn,
   setInspiration,
+  giveItems,
   setAlignment,
   changeHp,
   writeChoice,
@@ -3940,6 +3967,8 @@ export function Card({
   party?: string[];
   /** The GM gives or takes inspiration (F-097). Absent — only the star is shown. */
   setInspiration?: (on: boolean) => void;
+  /** The GM opens "give a thing" for this character (F-158). Absent — no button. */
+  giveItems?: () => void;
   /** The GM sets the character's alignment (F-115). Absent — the scale is not shown. */
   setAlignment?: (score: number) => void;
   /** The GM changes hit points (F-116). Absent — the numbers are only shown. */
@@ -3974,6 +4003,11 @@ export function Card({
         {setInspiration !== undefined && (
           <button type="button" className="inspire" onClick={() => setInspiration(state.hasInspiration !== true)}>
             {state.hasInspiration === true ? 'забрати натхнення' : 'дати натхнення'}
+          </button>
+        )}
+        {giveItems !== undefined && (
+          <button type="button" className="inspire give-plus" onClick={giveItems} title="Видати або забрати річ" aria-label={`Речі: видати або забрати — ${name(slug)}`}>
+            + річ
           </button>
         )}
         {sheet.warnings.length > 0 && (

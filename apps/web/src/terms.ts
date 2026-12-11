@@ -11,6 +11,12 @@ export const TermContext = createContext<Term>((_kind, english) => english.trim(
 
 export const useTerm = (): Term => useContext(TermContext);
 
+/** A thing's name as the table reads it (F-158): an item, else a weapon, else as written. */
+export function thingName(term: Term, english: string): string {
+  const asItem = term('item', english);
+  return asItem === english.trim() ? term('weapon', english) : asItem;
+}
+
 /** One word for a term, without the English the "both" mode adds after it (F-156). */
 export const bare = (term: Term): Term => (kind, english) => term(kind, english).replace(/ \((?:[^()]|\([^()]*\))*\)$/, '');
 
