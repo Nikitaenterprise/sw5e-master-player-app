@@ -8,7 +8,7 @@
 // Why components and not plain markup in every sheet: the character sheet, the droid,
 // the ship and the crew stations are four different sheets that must look like one
 // family. When a shape is wrong it is wrong in one place.
-import type { JSX, ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 
 /** Proficiency as the sample draws it: empty circle, filled circle, diamond. */
 export type Mark = 'none' | 'proficient' | 'expertise';
@@ -253,6 +253,38 @@ export function WriteField({ label, lines = 3 }: { label: string; lines?: number
 }
 
 /** One A4 page. Every printed sheet is one or more of these. */
+/** An A4 page, as paper.css draws it: 296mm, so rounding never spills into a blank page. */
+export const SHEET_MM = 296;
+/** How far a page may shrink to stay one page: below this the text gets cramped. */
+export const MIN_FIT = 0.85;
+
+/**
+ * The scale a sheet takes to fit one page (F-151). A page that came out taller than A4
+ * shrinks in proportion, never below MIN_FIT and never back up, so measuring again cannot
+ * swing it; one that fits keeps what it has.
+ */
+export function fitScale(heightMm: number, scale: number): number {
+  if (heightMm <= SHEET_MM + 0.5) return scale;
+  const wanted = Math.floor(scale * (SHEET_MM / heightMm) * 100) / 100;
+  return Math.max(MIN_FIT, Math.min(wanted, Math.round((scale - 0.01) * 100) / 100));
+}
+
+/**
+ * One page. Long text (a full features list, a long gear list) used to run past A4, and
+ * the browser cut the page: the tail went onto a page of its own, with no header. Now the
+ * page measures itself once drawn and, if it is too tall, shrinks a little — the whole
+ * page, header included, with its width and height set so it stays exactly A4 (F-151).
+ */
 export function Sheet({ children }: { children: ReactNode }): JSX.Element {
-  return <article className="paper paper-sheet">{children}</article>;
+  const ref = useRef<HTMLElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const heightMm = element.getBoundingClientRect().height / (96 / 25.4);
+    const next = fitScale(heightMm, scale);
+    if (next !== scale) setScale(next);
+  });
+  const style = scale === 1 ? undefined : { zoom: scale, width: `${(210 / scale).toFixed(2)}mm`, minHeight: `${(SHEET_MM / scale).toFixed(2)}mm` };
+  return <article ref={ref} className="paper paper-sheet" style={style} data-fit={scale === 1 ? undefined : scale}>{children}</article>;
 }
