@@ -2968,6 +2968,17 @@ export interface Handout {
   type: 'handout.sent';
   title: string;
   text: string;
+  /**
+   * A printout, not a letter (F-163): shown in the same monospace it was written in, so
+   * a journal's columns still line up on a phone.
+   */
+  mono?: boolean;
+  /**
+   * A picture of the owner's story folder, by its path there (F-163). The bytes are not
+   * in the log: the phone asks for them by this handout's id, which only its recipients
+   * were told.
+   */
+  picture?: string;
   /** Who gets it, by slug. Empty — everyone at the table. */
   to: string[];
   /** For the GM's screen (F-105): taken back from everyone. Never written to the log. */
@@ -2981,6 +2992,8 @@ export interface HandoutSend {
   type: 'handout-send';
   title: string;
   text: string;
+  mono?: boolean;
+  picture?: string;
   to: string[];
 }
 
@@ -3043,11 +3056,19 @@ export function parseHandoutSend(data: unknown): HandoutSend | string {
   if (o['type'] !== 'handout-send') return 'не роздатка';
   const title = typeof o['title'] === 'string' ? o['title'].trim() : '';
   const text = typeof o['text'] === 'string' ? o['text'].trim() : '';
+  // A picture handout (F-163) carries no text of its own; a written one still must.
+  const picture = typeof o['picture'] === 'string' ? o['picture'].trim() : '';
   if (title === '' || title.length > HANDOUT_TITLE_MAX) return `назва роздатки — від 1 до ${HANDOUT_TITLE_MAX} знаків`;
-  if (text === '' || text.length > HANDOUT_TEXT_MAX) return `текст роздатки — від 1 до ${HANDOUT_TEXT_MAX} знаків`;
+  if (picture.length > 400) return 'надто довгий шлях до картинки';
+  if (picture === '' && text === '') return `текст роздатки — від 1 до ${HANDOUT_TEXT_MAX} знаків`;
+  if (text.length > HANDOUT_TEXT_MAX) return `текст роздатки — від 1 до ${HANDOUT_TEXT_MAX} знаків`;
   const to = o['to'] ?? [];
   if (!Array.isArray(to) || to.length > 12 || !to.every((x) => typeof x === 'string' && x !== '')) return 'кому — список персонажів';
-  return { type: 'handout-send', title, text, to: [...new Set(to as string[])] };
+  return {
+    type: 'handout-send', title, text, to: [...new Set(to as string[])],
+    ...(o['mono'] === true ? { mono: true } : {}),
+    ...(picture === '' ? {} : { picture }),
+  };
 }
 
 /**

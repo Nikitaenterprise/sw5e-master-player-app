@@ -274,7 +274,7 @@ export interface Controls {
   /** Throw away one of a thing (F-160): the player his own, the GM anyone's. */
   dropItem: (character: string, item: string) => void;
   /** Send a handout to some players, or to all with an empty list. GM only (F-071). */
-  sendHandout: (title: string, text: string, to: string[]) => void;
+  sendHandout: (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }) => void;
   /** Take a handout back from these players, or from everyone (F-105). */
   withdrawHandout: (handout: string, from: string[]) => void;
   /** Damage to a ship — shields first; or a change to its state. GM only (F-060). */
@@ -650,9 +650,13 @@ export function connect(
       const message: ToServer = { type: 'crew-set', ship, deployment, character };
       socket.send(JSON.stringify(message));
     },
-    sendHandout: (title, text, to) => {
+    sendHandout: (title, text, to, extra) => {
       if (socket?.readyState !== 1) return;
-      const message: ToServer = { type: 'handout-send', title, text, to };
+      const message: ToServer = {
+        type: 'handout-send', title, text, to,
+        ...(extra?.mono === true ? { mono: true } : {}),
+        ...(extra?.picture === undefined ? {} : { picture: extra.picture }),
+      };
       socket.send(JSON.stringify(message));
     },
     withdrawHandout: (handout, from) => {

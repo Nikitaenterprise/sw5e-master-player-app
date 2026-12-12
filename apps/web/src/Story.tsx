@@ -6,13 +6,17 @@
 // the table is in, and that choice is remembered in this browser alone — writing it
 // into the event log would carry a scene's name into git.
 import { useCallback, useEffect, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
+import { HANDOUT_TITLE_MAX, HANDOUT_TEXT_MAX } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
+import { name as nameOf } from './characters.js';
 
 export interface StoryFile { name: string; modified: number; size: number }
 export interface StoryList { dir: string; files: StoryFile[]; pictures: StoryFile[]; problem: string | null }
 
 /** What is thrown on the television right now: a handout's text, or a picture. */
-type Big = { kind: 'text'; title: string; value: string } | { kind: 'picture'; title: string; value: string };
+type Big =
+  | { kind: 'text'; title: string; value: string }
+  | { kind: 'picture'; title: string; value: string; path: string };
 
 /** The name a picture is shown under: its file name, without folder and extension. */
 export function pictureTitle(path: string): string {
@@ -74,13 +78,25 @@ function rememberWhere(name: string, at: number): void {
 
 const day = (ms: number): string => new Date(ms).toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' });
 
-export function Story(): JSX.Element {
+/** Cuts a title to what a handout may carry, so a long heading still sends. */
+export function handoutTitle(text: string): string {
+  const one = text.replace(/\s+/g, ' ').trim();
+  return one.length <= HANDOUT_TITLE_MAX ? one : `${one.slice(0, HANDOUT_TITLE_MAX - 1).trimEnd()}…`;
+}
+
+export function Story({ party = [], send }: {
+  /** The party, by slug: who a handout can be sent to (F-163). */
+  party?: string[];
+  send?: (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }) => void;
+} = {}): JSX.Element {
   const [list, setList] = useState<StoryList | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [parts, setParts] = useState<StoryPart[]>([]);
   const [at, setAt] = useState(0);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [big, setBig] = useState<Big | null>(null);
+  const [to, setTo] = useState<string[]>([]);
+  const [handed, setHanded] = useState<string | null>(null);
 
   const open = useCallback(async (file: string): Promise<void> => {
     setName(file);
@@ -137,7 +153,10 @@ export function Story(): JSX.Element {
    */
   const tapped = (e: ReactMouseEvent<HTMLDivElement>): void => {
     const block = (e.target as HTMLElement).closest('pre');
-    if (block !== null) setBig({ kind: 'text', title: here?.title ?? '', value: block.textContent ?? '' });
+    if (block !== null) {
+      setHanded(null);
+      setBig({ kind: 'text', title: here?.title ?? '', value: block.textContent ?? '' });
+    }
   };
 
   const here = parts[at];
@@ -168,7 +187,7 @@ export function Story(): JSX.Element {
                 key={p.name}
                 type="button"
                 title={p.name}
-                onClick={() => setBig({ kind: 'picture', title: pictureTitle(p.name), value: pictureUrl(p.name) })}
+                onClick={() => { setHanded(null); setBig({ kind: 'picture', title: pictureTitle(p.name), value: pictureUrl(p.name), path: p.name }); }}
               >
                 <img src={pictureUrl(p.name)} alt={pictureTitle(p.name)} loading="lazy" />
                 <span>{pictureTitle(p.name)}</span>
@@ -216,6 +235,39 @@ export function Story(): JSX.Element {
           {big.kind === 'picture'
             ? <img src={big.value} alt={big.title} />
             : <pre>{big.value}</pre>}
+          {send !== undefined && (
+            <div className="story-hand" onClick={(e) => e.stopPropagation()}>
+              <span className="story-hand-to">Кому:</span>
+              {party.map((slug) => (
+                <label key={slug}>
+                  <input
+                    type="checkbox"
+                    checked={to.includes(slug)}
+                    onChange={(e) => setTo(e.target.checked ? [...to, slug] : to.filter((x) => x !== slug))}
+                  />
+                  {nameOf(slug)}
+                </label>
+              ))}
+              <small>{to.length === 0 ? 'нікого не позначено — отримають усі' : `лише: ${to.map(nameOf).join(', ')}`}</small>
+              <button
+                type="button"
+                className="story-send"
+                disabled={big.kind === 'text' && big.value.length > HANDOUT_TEXT_MAX}
+                onClick={() => {
+                  const title = handoutTitle(big.title === '' ? 'Роздаток' : big.title);
+                  if (big.kind === 'picture') send(title, '', to, { picture: big.path });
+                  else send(title, big.value, to, { mono: true });
+                  setHanded(to.length === 0 ? 'Надіслано всім' : `Надіслано: ${to.map(nameOf).join(', ')}`);
+                }}
+              >
+                На телефони
+              </button>
+              {handed !== null && <small className="story-handed">{handed}</small>}
+              {big.kind === 'text' && big.value.length > HANDOUT_TEXT_MAX && (
+                <small className="refusal">задовге для роздатки — {big.value.length} знаків із {HANDOUT_TEXT_MAX}</small>
+              )}
+            </div>
+          )}
           <button type="button" className="story-close" onClick={() => setBig(null)}>Закрити (Esc)</button>
         </div>
       )}

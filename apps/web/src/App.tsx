@@ -426,7 +426,12 @@ export function GmScreen({
           </button>
         )}
 
-        {view === 'story' && <Story />}
+        {view === 'story' && (
+          <Story
+            party={party}
+            send={(title, text, to, extra) => controls.current?.sendHandout(title, text, to, extra)}
+          />
+        )}
 
         {view === 'party' && (
           <>

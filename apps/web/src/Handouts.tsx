@@ -105,7 +105,10 @@ export function Handouts({ handouts }: { handouts: Handout[] }): JSX.Element | n
             {h.title}
             {h.to.length > 0 && <small> · лише тобі{h.to.length > 1 ? ` і ще ${h.to.length - 1}` : ''}</small>}
           </summary>
-          <p>{h.text}</p>
+          {h.picture !== undefined && (
+            <img className="handout-picture" src={`/api/handout/picture?id=${encodeURIComponent(h.id)}`} alt={h.title} />
+          )}
+          {h.text !== '' && (h.mono === true ? <pre className="handout-mono">{h.text}</pre> : <p>{h.text}</p>)}
         </details>
       ))}
     </section>

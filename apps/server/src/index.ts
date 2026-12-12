@@ -826,6 +826,29 @@ export async function start(
       answer(plan === null ? 404 : 200, plan === null ? { error: 'далі рівнів у цьому класі немає' } : { plan, unspent: raw.currentStats.unspentLevels ?? 0 });
       return;
     }
+    // A picture handed out (F-163). Unlike the story folder above this is NOT loopback
+    // only — the phones are the whole point. What guards it is the id: a handout's id is
+    // a UUID, and the server tells it only to the screens the handout was sent to
+    // (handoutsFor, F-071), so a phone can fetch a picture it was given and no other.
+    if (url.pathname === '/api/handout/picture') {
+      const id = url.searchParams.get('id') ?? '';
+      const line = handouts.find((h) => h.type === 'handout.sent' && h.id === id);
+      const taken = handouts.some((h) => h.type === 'handout.withdrawn' && h.handout === id && (h.from ?? []).length === 0);
+      const named = line !== undefined && line.type === 'handout.sent' ? line.picture : undefined;
+      if (named === undefined || taken) {
+        response.writeHead(404).end();
+        return;
+      }
+      const picture = findPicture(options.storyDir ?? storyDir(repoDir), named);
+      if ('error' in picture) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { 'content-type': picture.type, 'content-length': picture.size, 'cache-control': 'no-store' });
+      createReadStream(picture.path).pipe(response);
+      return;
+    }
+
     // The owner's story folder (F-161): read-only, and only from this very computer.
     // The GM screen is loopback-only (guard.ts) and the phones are not, so the players
     // cannot reach the story even by typing the address. Nothing read here is written
@@ -1819,6 +1842,8 @@ export async function start(
         const handout: Handout = {
           id: randomUUID(), at: Date.now(), author: authorOf(), type: 'handout.sent',
           title: sent.title, text: sent.text, to: sent.to,
+          ...(sent.mono === true ? { mono: true } : {}),
+          ...(sent.picture === undefined ? {} : { picture: sent.picture }),
         };
         log.append(handout);
         handouts.push(handout);
