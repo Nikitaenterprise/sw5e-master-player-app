@@ -5,11 +5,22 @@
 // screen shows it: a file is cut into parts at its "##" headings, the GM picks the part
 // the table is in, and that choice is remembered in this browser alone — writing it
 // into the event log would carry a scene's name into git.
-import { useCallback, useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import { Markdown } from './markdown.js';
 
 export interface StoryFile { name: string; modified: number; size: number }
-export interface StoryList { dir: string; files: StoryFile[]; problem: string | null }
+export interface StoryList { dir: string; files: StoryFile[]; pictures: StoryFile[]; problem: string | null }
+
+/** What is thrown on the television right now: a handout's text, or a picture. */
+type Big = { kind: 'text'; title: string; value: string } | { kind: 'picture'; title: string; value: string };
+
+/** The name a picture is shown under: its file name, without folder and extension. */
+export function pictureTitle(path: string): string {
+  const last = path.slice(path.lastIndexOf('/') + 1);
+  return last.replace(/\.[a-z0-9]+$/i, '');
+}
+
+const pictureUrl = (name: string): string => `/api/story/picture?name=${encodeURIComponent(name)}`;
 
 /** One part of a file: everything under one "##" heading. */
 export interface StoryPart { title: string; text: string }
@@ -69,6 +80,7 @@ export function Story(): JSX.Element {
   const [parts, setParts] = useState<StoryPart[]>([]);
   const [at, setAt] = useState(0);
   const [trouble, setTrouble] = useState<string | null>(null);
+  const [big, setBig] = useState<Big | null>(null);
 
   const open = useCallback(async (file: string): Promise<void> => {
     setName(file);
@@ -110,6 +122,24 @@ export function Story(): JSX.Element {
     if (name !== null) rememberWhere(name, safe);
   };
 
+  // Escape closes the television, the same key the standalone screen uses.
+  useEffect(() => {
+    if (big === null) return undefined;
+    const off = (e: KeyboardEvent): void => { if (e.key === 'Escape') setBig(null); };
+    window.addEventListener('keydown', off);
+    return () => window.removeEventListener('keydown', off);
+  }, [big]);
+
+  /**
+   * A handout inside the text is a fenced block, and the GM shows it by tapping it.
+   * Catching the tap on the whole body means every block works, now and in any file
+   * the owner writes later.
+   */
+  const tapped = (e: ReactMouseEvent<HTMLDivElement>): void => {
+    const block = (e.target as HTMLElement).closest('pre');
+    if (block !== null) setBig({ kind: 'text', title: here?.title ?? '', value: block.textContent ?? '' });
+  };
+
   const here = parts[at];
   return (
     <div className="story">
@@ -128,6 +158,25 @@ export function Story(): JSX.Element {
         ))}
         <button type="button" className="quiet" onClick={() => void load()}>Оновити</button>
       </div>
+
+      {(list?.pictures ?? []).length > 0 && (
+        <details className="story-pics">
+          <summary>Картинки — {(list?.pictures ?? []).length}. Клік кидає на весь екран</summary>
+          <div className="story-thumbs">
+            {(list?.pictures ?? []).map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                title={p.name}
+                onClick={() => setBig({ kind: 'picture', title: pictureTitle(p.name), value: pictureUrl(p.name) })}
+              >
+                <img src={pictureUrl(p.name)} alt={pictureTitle(p.name)} loading="lazy" />
+                <span>{pictureTitle(p.name)}</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
 
       {list !== null && list.problem !== null && (
         <p className="refusal">{list.problem}</p>
@@ -155,12 +204,20 @@ export function Story(): JSX.Element {
                 </button>
               ))}
             </nav>
-            <div className="story-body">
+            <div className="story-body" onClick={tapped}>
               <h3>{here?.title ?? ''}</h3>
               <Markdown text={here?.text ?? ''} />
             </div>
           </div>
         </>
+      )}
+      {big !== null && (
+        <div className="story-big" role="dialog" aria-label={big.title} onClick={() => setBig(null)}>
+          {big.kind === 'picture'
+            ? <img src={big.value} alt={big.title} />
+            : <pre>{big.value}</pre>}
+          <button type="button" className="story-close" onClick={() => setBig(null)}>Закрити (Esc)</button>
+        </div>
       )}
     </div>
   );

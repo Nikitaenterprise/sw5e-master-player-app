@@ -7,7 +7,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect, type Server as NetServer, type Socket } from 'node:net';
 import { readFile, stat } from 'node:fs/promises';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rmSync } from 'node:fs';
 import { dirname, join, normalize, extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -144,7 +144,7 @@ import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
 import { commitState } from './git.js';
-import { listStory, readStory, storyDir } from './story.js';
+import { findPicture, listStory, readStory, storyDir } from './story.js';
 import { loadGlossary, loadSummaries, saveGlossary } from './glossary.js';
 import { loadTable, saveTable } from './table.js';
 import { buildTermCatalog, buildTermIndex, searchCatalog, shipTerms } from './termIndex.js';
@@ -830,7 +830,7 @@ export async function start(
     // The GM screen is loopback-only (guard.ts) and the phones are not, so the players
     // cannot reach the story even by typing the address. Nothing read here is written
     // down anywhere: the event log goes into git, and the story must stay out of it.
-    if (url.pathname === '/api/story' || url.pathname === '/api/story/file') {
+    if (url.pathname === '/api/story' || url.pathname === '/api/story/file' || url.pathname === '/api/story/picture') {
       if (!isLoopback(req.socket.remoteAddress)) {
         response.writeHead(404).end();
         return;
@@ -844,7 +844,18 @@ export async function start(
         answer(200, listStory(dir));
         return;
       }
-      const got = readStory(dir, url.searchParams.get('name') ?? '');
+      const asked = url.searchParams.get('name') ?? '';
+      if (url.pathname === '/api/story/picture') {
+        const picture = findPicture(dir, asked);
+        if ('error' in picture) {
+          answer(404, picture);
+          return;
+        }
+        response.writeHead(200, { 'content-type': picture.type, 'content-length': picture.size, 'cache-control': 'no-store' });
+        createReadStream(picture.path).pipe(response);
+        return;
+      }
+      const got = readStory(dir, asked);
       answer('error' in got ? 404 : 200, got);
       return;
     }

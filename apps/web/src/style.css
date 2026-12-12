@@ -1615,3 +1615,19 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
   .story-two { grid-template-columns: 1fr; }
   .story-rail { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; }
 }
+
+/* Handouts and pictures in the story tab (F-162). */
+.story-pics { margin: 0 0 10px; border: 1px solid var(--border); background: var(--tile); }
+.story-pics > summary { padding: 9px 12px; min-height: 40px; cursor: pointer; font: 600 13.5px/1.4 var(--f-body); color: var(--muted); }
+.story-pics[open] > summary { color: var(--text); border-bottom: 1px solid var(--border); }
+.story-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; padding: 10px; max-height: 44dvh; overflow-y: auto; }
+.story-thumbs button { display: grid; gap: 4px; padding: 0; background: none; border: 1px solid var(--border); color: var(--muted); font: 500 11.5px/1.25 var(--f-body); cursor: pointer; text-align: left; }
+.story-thumbs button:hover { color: var(--text); border-color: var(--gold); }
+.story-thumbs img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+.story-thumbs span { padding: 0 6px 6px; }
+.story-body pre, .md-pre { font: 13px/1.65 var(--f-num); white-space: pre; overflow-x: auto; padding: 12px 14px; margin: 12px 0; background: var(--tile); border: 1px solid var(--tile-line); color: var(--text); }
+.story-body pre { cursor: zoom-in; }
+.story-big { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 3vmin; background: var(--solid); cursor: zoom-out; }
+.story-big img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.story-big pre { font: clamp(13px, 1.7vw, 30px)/1.7 var(--f-num); white-space: pre; margin: 0; padding: 0; max-width: 100%; max-height: 100%; overflow: auto; background: none; border: 0; color: var(--text); }
+.story-close { position: fixed; top: 14px; right: 14px; font: 600 14px/1 var(--f-body); padding: 10px 14px; min-height: 40px; color: var(--text); background: var(--tile); border: 1px solid var(--border); cursor: pointer; }

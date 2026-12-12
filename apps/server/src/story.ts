@@ -15,6 +15,25 @@ import { join } from 'node:path';
 /** What the GM may open: plain text that the Markdown renderer can show. */
 const SUFFIXES = ['.md', '.txt'];
 
+/** Pictures of the session: handouts to put on the television (F-162). */
+const PICTURES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
+
+/**
+ * How deep the folder is walked. The owner keeps a session in a folder of its own with
+ * the pictures in a folder under that, so two levels below the top is the real case and
+ * three is room to spare. Deeper is someone's archive, not a session.
+ */
+const DEPTH = 3;
+
+/** The most pictures shown at once. */
+export const STORY_PICTURES_SHOWN = 120;
+
 /** The most files one folder offers, so a stray archive cannot fill the screen. */
 export const STORY_FILES_SHOWN = 40;
 
@@ -32,6 +51,8 @@ export interface StoryList {
   /** Shown to the GM, so a missing folder can be fixed without guessing. */
   dir: string;
   files: StoryFile[];
+  /** Pictures, by path inside the folder, so a session can keep its own subfolder. */
+  pictures: StoryFile[];
   problem: string | null;
 }
 
@@ -45,32 +66,58 @@ export function storyDir(repoDir: string, env: NodeJS.ProcessEnv = process.env):
   return said !== undefined && said !== '' ? said : join(repoDir, '..', 'Сесії');
 }
 
-/** The folder's readable files, newest first. A missing folder is said out loud, not thrown. */
+/**
+ * Everything the folder holds, walked a few levels down: text newest first, pictures by
+ * path so one session's folder stays together. A missing folder is said out loud, not
+ * thrown — the owner may simply not have made it yet.
+ */
 export function listStory(dir: string): StoryList {
+  const empty = { dir, files: [], pictures: [] };
   if (!existsSync(dir)) {
-    return { dir, files: [], problem: `теки ${dir} немає — поклади туди файли сесії (.md або .txt)` };
-  }
-  let entries: string[];
-  try {
-    entries = readdirSync(dir);
-  } catch (error) {
-    return { dir, files: [], problem: `теку ${dir} не вдалось прочитати: ${(error as Error).message}` };
+    return { ...empty, problem: `теки ${dir} немає — поклади туди файли сесії (.md або .txt)` };
   }
   const files: StoryFile[] = [];
-  for (const name of entries) {
-    if (!SUFFIXES.some((s) => name.toLowerCase().endsWith(s))) continue;
-    let info;
+  const pictures: StoryFile[] = [];
+  let trouble: string | null = null;
+  const walk = (at: string, under: string, depth: number): void => {
+    let entries: string[];
     try {
-      info = statSync(join(dir, name));
-    } catch {
-      continue;
+      entries = readdirSync(at);
+    } catch (error) {
+      if (trouble === null) trouble = `теку ${at} не вдалось прочитати: ${(error as Error).message}`;
+      return;
     }
-    if (!info.isFile()) continue;
-    files.push({ name, modified: info.mtimeMs, size: info.size });
-  }
+    for (const entry of entries) {
+      if (entry.startsWith('.')) continue;
+      const full = join(at, entry);
+      const shown = under === '' ? entry : `${under}/${entry}`;
+      let info;
+      try {
+        info = statSync(full);
+      } catch {
+        continue;
+      }
+      if (info.isDirectory()) {
+        if (depth < DEPTH) walk(full, shown, depth + 1);
+        continue;
+      }
+      if (!info.isFile()) continue;
+      const lower = entry.toLowerCase();
+      const one = { name: shown, modified: info.mtimeMs, size: info.size };
+      if (SUFFIXES.some((x) => lower.endsWith(x))) files.push(one);
+      else if (Object.keys(PICTURES).some((x) => lower.endsWith(x))) pictures.push(one);
+    }
+  };
+  walk(dir, '', 1);
   files.sort((a, b) => b.modified - a.modified);
-  const problem = files.length === 0 ? `у теці ${dir} немає файлів .md чи .txt` : null;
-  return { dir, files: files.slice(0, STORY_FILES_SHOWN), problem };
+  pictures.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+  const problem = trouble ?? (files.length === 0 ? `у теці ${dir} немає файлів .md чи .txt` : null);
+  return {
+    dir,
+    files: files.slice(0, STORY_FILES_SHOWN),
+    pictures: pictures.slice(0, STORY_PICTURES_SHOWN),
+    problem,
+  };
 }
 
 /**
@@ -87,4 +134,18 @@ export function readStory(dir: string, name: string): { name: string; text: stri
   } catch (error) {
     return { error: `файл не прочитався: ${(error as Error).message}` };
   }
+}
+
+/**
+ * One picture, for the television. Matched against the listing exactly as the text is,
+ * so the name can only ever name a picture of this folder. The bytes are not read here:
+ * the server streams the file, and this says which file and what it is.
+ */
+export function findPicture(dir: string, name: string): { path: string; type: string; size: number } | { error: string } {
+  const listed = listStory(dir).pictures.find((p) => p.name === name);
+  if (listed === undefined) return { error: 'такої картинки в теці сюжету немає' };
+  const dot = listed.name.slice(listed.name.lastIndexOf('.')).toLowerCase();
+  const type = PICTURES[dot];
+  if (type === undefined) return { error: 'невідомий тип картинки' };
+  return { path: join(dir, ...listed.name.split('/')), type, size: listed.size };
 }

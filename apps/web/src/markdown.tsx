@@ -1,4 +1,5 @@
-// A small Markdown renderer for the books' text (F-049).
+// A small Markdown renderer for the books' text (F-049) and the owner's own session
+// files (F-161, F-162).
 //
 // The compendium writes rules in Markdown: headings, bold and italic, lists, tables,
 // quotes. This turns exactly that into React elements — never into raw HTML, so a
@@ -50,6 +51,19 @@ export function Markdown({ text }: { text: string }): JSX.Element {
       i += 1;
       continue;
     }
+    // A fenced block: the owner's handouts are printouts — journals, plans, schemes —
+    // and they are only readable with their own spacing kept (F-162).
+    if (trimmed.startsWith('```')) {
+      const held: string[] = [];
+      i += 1;
+      while (i < lines.length && !(lines[i] ?? '').trim().startsWith('```')) {
+        held.push(lines[i] ?? '');
+        i += 1;
+      }
+      i += 1;
+      blocks.push(<pre key={k++} className="md-pre">{held.join('\n')}</pre>);
+      continue;
+    }
     const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
     if (heading !== null) {
       const level = Math.min(6, (heading[1]?.length ?? 1) + 1);
@@ -96,7 +110,7 @@ export function Markdown({ text }: { text: string }): JSX.Element {
     const paragraph: string[] = [];
     while (i < lines.length) {
       const t = (lines[i] ?? '').trim();
-      if (t === '' || /^(#{1,6}\s|\||[-*•]\s|>)/.test(t)) break;
+      if (t === '' || /^(#{1,6}\s|\||[-*•]\s|>|```)/.test(t)) break;
       paragraph.push(t);
       i += 1;
     }
