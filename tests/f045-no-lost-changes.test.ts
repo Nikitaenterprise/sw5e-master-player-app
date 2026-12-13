@@ -85,6 +85,11 @@ describe('F-045 · жодна натиснута зміна не губитьс�
       .toEqual({ hitPointsLost: 17 });
     expect(rebase({ hitPointsLost: 2 }, { hitPointsLost: 10 }, { hitPointsLost: 0 }), 'не нижче нуля')
       .toEqual({ hitPointsLost: 0 });
+    // Not every number stops at zero (F-166). Alignment is the one the books put on both
+    // sides of it, and flooring it here once made every step towards the dark side land on
+    // Balanced. A floor belongs to the field, not to rebase.
+    expect(rebase({ holotableAlignment: -5 }, { holotableAlignment: -5 }, { holotableAlignment: -10 }), 'схильність у мінус')
+      .toEqual({ holotableAlignment: -10 });
     expect(rebase({ conditions: ['Prone', 'Blinded'] }, { conditions: ['Prone'] }, { conditions: [] }), 'список')
       .toEqual({ conditions: ['Blinded'] });
     expect(rebase({ conditions: ['Blinded'] }, { conditions: [] }, { conditions: ['Prone'] }))

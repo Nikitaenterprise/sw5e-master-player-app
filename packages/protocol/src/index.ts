@@ -302,6 +302,23 @@ export interface CatalogRow {
 /** The ends of the Force Alignment scale (variant rule `rule/force-alignment`). */
 export const ALIGNMENT_LIMIT = 100;
 
+/**
+ * The range a numeric state field may hold once a change has been rebased (F-166).
+ *
+ * Everything the table counts goes up from zero — hit points lost, points spent,
+ * exhaustion — so a difference applied to a newer state must never push it below zero.
+ * Alignment is the single exception, and it is not a corner case: Dark is negative by
+ * design (F-115), the book's scale runs from one end to the other through zero, and
+ * `checkChanges` has always accepted the whole range. `rebase` used to floor every
+ * number at zero, so each step towards the dark side landed on Balanced and stayed
+ * there — the owner's session of 13.12.2026 has the trail of it in the log.
+ */
+export function rangeOf(field: StateField): { min: number; max: number | null } {
+  return field === 'holotableAlignment'
+    ? { min: -ALIGNMENT_LIMIT, max: ALIGNMENT_LIMIT }
+    : { min: 0, max: null };
+}
+
 /** The score as the book writes it: "Light 35", "Dark 40", "Balanced" (F-115). */
 export function alignmentWords(score: number): string {
   if (score === 0) return 'Balanced';
@@ -1823,7 +1840,8 @@ const isMap = (v: StateValue | undefined): v is HitDiceUsed =>
  * for, `base` is what they were looking at when they asked; the difference between the
  * two is the change, and that difference is applied to what is true NOW.
  *
- * - numbers: the delta, never below zero (−5 HP stays −5 HP whatever happened since);
+ * - numbers: the delta, kept inside the field's own range (−5 HP stays −5 HP whatever
+ *   happened since; alignment is the one field whose range goes below zero, F-166);
  * - lists: what was added is added, what was removed is removed;
  * - spent hit dice: the delta per die size;
  * - yes/no: set only if the person actually flipped it.
@@ -1838,7 +1856,9 @@ export function rebase(current: CharacterState, base: CharacterState, wanted: Ch
     if (was === undefined) {
       result[field] = to;
     } else if (typeof to === 'number' && typeof was === 'number') {
-      result[field] = Math.max(0, (typeof now === 'number' ? now : 0) + (to - was));
+      const { min, max } = rangeOf(field);
+      const moved = (typeof now === 'number' ? now : 0) + (to - was);
+      result[field] = max === null ? Math.max(min, moved) : Math.min(max, Math.max(min, moved));
     } else if (typeof to === 'boolean' && typeof was === 'boolean') {
       if (to !== was) result[field] = to;
     } else if (Array.isArray(to) && Array.isArray(was)) {
