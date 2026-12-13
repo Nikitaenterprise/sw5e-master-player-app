@@ -88,7 +88,10 @@ export function Story({ party = [], send }: {
   /** The party, by slug: who a handout can be sent to (F-163). */
   party?: string[];
   send?: (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }) => void;
-} = {}): JSX.Element {
+  // No `= {}` default here on purpose: it makes the props an optional ARGUMENT, and then
+  // createElement(Story, { party }) matches the overload that takes no props at all and
+  // the typecheck fails. Both fields stay optional, so createElement(Story) still works.
+}): JSX.Element {
   const [list, setList] = useState<StoryList | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [parts, setParts] = useState<StoryPart[]>([]);

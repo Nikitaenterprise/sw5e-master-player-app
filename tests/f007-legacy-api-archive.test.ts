@@ -26,7 +26,7 @@ interface Archive {
   pathsOf: (spec: unknown) => string[];
   fileNameOf: (path: string) => string;
   get: (url: string, attempt?: number, pause?: (ms: number) => Promise<void>) => Promise<string>;
-  manifestOf: (saved: Record<string, unknown>[], failed: Record<string, unknown>[], when?: Date) => Record<string, unknown>;
+  manifestOf: (saved: Record<string, unknown>[], failed: Record<string, unknown>[], when?: Date, empty?: string[]) => Record<string, unknown>;
   documentsIn: (body: string) => number | null;
 }
 
