@@ -583,7 +583,7 @@ export function GmScreen({
                   destructionSave={(roll) => controls.current?.shipDestructionSave(slug, roll)}
                   move={(from, to) => controls.current?.shipPower(slug, from, to)}
                   seat={(deployment, who) => controls.current?.crewSet(slug, deployment, who)}
-                  fighting={combat !== null}
+                  fighting={combat?.space === true}
                   initiative={shipInitiative(ship.summary.crew.map((c) => c.character), combat)}
                   party={snapshot.characters}
                   exhaustionLevels={snapshot.exhaustionLevels}
@@ -1039,7 +1039,10 @@ export function PhoneScreen({
                     move={(from, to) => controls.current?.shipPower(slug, from, to)}
                   />
                 ))}
-                <MyStation card={snapshot.roleCard} actions={snapshot.roleActions} fighting={snapshot.combat !== null} />
+                {/* Only a fight in space is the station's fight (F-167). On the ground the
+                    strip above already says a fight is on, and it says it without the word
+                    "space" — the card used to contradict it on the same screen. */}
+                <MyStation card={snapshot.roleCard} actions={snapshot.roleActions} fighting={snapshot.combat?.space === true} />
                 <nav className="views">
                   <a href="/?as=ship">Лист корабля →</a>
                 </nav>
