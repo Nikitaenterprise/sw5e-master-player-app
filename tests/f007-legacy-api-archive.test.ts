@@ -11,7 +11,8 @@
 // half-written archive. The spec fragment below is copied from the real one, read through
 // the owner's browser on 13.12.2026.
 import { describe, it, expect } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -121,6 +122,34 @@ describe('F-007 · архів старого API', () => {
     const withEmpty = manifestOf(saved, [], new Date(), ['/api/DataVersion/master']);
     expect(withEmpty['порожні'], 'порожню відповідь треба назвати, а не лишати 0-байтовий файл')
       .toEqual(['/api/DataVersion/master']);
+  });
+
+  it('кожен файл архіву збігається зі своєю сумою в маніфесті', () => {
+    // The point of the manifest. It already earned its keep once: git normalised the line
+    // endings of Credit.json on commit, so the clone's bytes stopped matching the sum
+    // while the working copy still matched. `vendor/legacy-api/** -text` fixes that, and
+    // this check is what notices if anything like it happens again.
+    const dir = join(root, 'vendor', 'legacy-api');
+    if (!existsSync(dir)) return; // Not taken yet: that is not a reason to fail.
+    const manifest = JSON.parse(readFileSync(join(dir, 'МАНІФЕСТ.json'), 'utf8')) as {
+      'файли': { 'файл': string; 'байт': number; 'sha256': string }[];
+    };
+    const wrong: string[] = [];
+    for (const row of manifest['файли']) {
+      const file = join(dir, row['файл']);
+      if (!existsSync(file)) {
+        wrong.push(`${row['файл']} — у маніфесті є, на диску немає`);
+        continue;
+      }
+      const bytes = readFileSync(file);
+      const sum = createHash('sha256').update(bytes).digest('hex');
+      if (sum !== row['sha256']) wrong.push(`${row['файл']} — сума не та, що в маніфесті`);
+      if (bytes.length !== row['байт']) wrong.push(`${row['файл']} — розмір не той, що в маніфесті`);
+    }
+    expect(wrong, `архів зіпсований:\n${wrong.join('\n')}`).toEqual([]);
+    const listed = new Set(manifest['файли'].map((row) => row['файл']));
+    const extra = readdirSync(dir).filter((name) => name !== 'МАНІФЕСТ.json' && !listed.has(name));
+    expect(extra, `у теці є файли, яких маніфест не знає: ${extra.join(', ')}`).toEqual([]);
   });
 
   it('порожня відповідь не лишає 0-байтового файла', () => {
