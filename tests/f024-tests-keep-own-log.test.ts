@@ -18,6 +18,10 @@ describe('F-024 · жоден тест не пише в журнал власн�
       const text = readFileSync(join(dir, file), 'utf8');
       if (!text.includes('start(')) continue;
       if (text.includes("stateDir: join(root, 'state')") && !text.includes('eventsDir')) bad.push(file);
+      // Having an eventsDir is not enough if it is the owner's own (F-179): the server
+      // then replays the real log's character.raw lines into whatever characters folder
+      // it was given, and in tests that folder is the frozen fixtures.
+      if (/eventsDir:\s*join\(root, 'state', 'events'\)/.test(text)) bad.push(file);
     }
     expect(bad, `цим тестам треба свій eventsDir:\n${bad.join('\n')}`).toEqual([]);
   });

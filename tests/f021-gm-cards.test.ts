@@ -12,6 +12,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import WebSocket from 'ws';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FromServer, SheetSummary, CharacterState } from '../packages/protocol/src/index.js';
 import { start, type Server } from '../apps/server/src/index.js';
@@ -37,7 +39,10 @@ afterEach(async () => {
 
 describe('F-021 · огляд майстра: п’ять карточок', () => {
   it('сервер надсилає обчислені листи одразу після привітання', async () => {
-    server = await start(0, { eventsDir: join(root, 'state', 'events'), charactersDir: CHARACTERS });
+    // A log of its own, never the owner's (F-179). Pointed at the real state/events, the
+    // server replays its character.raw lines into charactersDir — which here is the frozen
+    // fixtures — and the freeze F-133 put there stops being a freeze.
+    server = await start(0, { eventsDir: mkdtempSync(join(tmpdir(), 'holotable-f021-')), charactersDir: CHARACTERS });
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const got = await new Promise<Record<string, SheetSummary>>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('листи не прийшли за 8 секунд')), 8000);
