@@ -1,0 +1,273 @@
+{
+  "що_це": "Архів старого API sw5e.com. Знято скриптом АРХІВ-API.bat, руками не редагувати.",
+  "джерело": "https://sw5eapi.azurewebsites.net",
+  "специфікація": "https://sw5eapi.azurewebsites.net/swagger/v1/swagger.json",
+  "знято": "2026-12-13",
+  "ендпоінтів": 37,
+  "байт": 14860977,
+  "усього_документів": 7334,
+  "файли": [
+    {
+      "шлях": "/api/archetype",
+      "файл": "archetype.json",
+      "байт": 812380,
+      "документів": 137,
+      "sha256": "f76f2d4e8307b2363c880d88f99e465d7f0cf49714dd24c0f554da5fd3ccd9d2"
+    },
+    {
+      "шлях": "/api/ArmorProperty",
+      "файл": "ArmorProperty.json",
+      "байт": 16329,
+      "документів": 30,
+      "sha256": "ca11a02acd306f5aa79c5603470060c0fbfbc0dc9238910c7a06ebb5606b2845"
+    },
+    {
+      "шлях": "/api/background",
+      "файл": "background.json",
+      "байт": 592186,
+      "документів": 61,
+      "sha256": "0d48d1db9e7e93b55995f98c8e5d68f895cf1208a9c6e5ea6ff6f68f7e8b3fc6"
+    },
+    {
+      "шлях": "/api/characterAdvancement",
+      "файл": "characterAdvancement.json",
+      "байт": 5762,
+      "документів": 20,
+      "sha256": "3371330a1a88dfa6ca960f61556babc3450d6cade7b324e61bf693c1893c795c"
+    },
+    {
+      "шлях": "/api/class",
+      "файл": "class.json",
+      "байт": 239650,
+      "документів": 10,
+      "sha256": "70f789d21720944e8da01823167a243a0e955973b3b7ea82521ba182e9ead00d"
+    },
+    {
+      "шлях": "/api/ClassImprovement",
+      "файл": "ClassImprovement.json",
+      "байт": 5663,
+      "документів": 10,
+      "sha256": "7d6e7bd14cd84462e2928a0408f908cc3450568e3304dafd03faf5af2782d33f"
+    },
+    {
+      "шлях": "/api/conditions",
+      "файл": "conditions.json",
+      "байт": 9541,
+      "документів": 16,
+      "sha256": "cb574ed60907863f8fede5e2536965b037d565d736e7f1a3a9680803d7a563a7"
+    },
+    {
+      "шлях": "/api/Credit",
+      "файл": "Credit.json",
+      "байт": 9244,
+      "документів": null,
+      "sha256": "25c77f182452791de1b3115be5374b8abd9448344eb9a8ed33bdce932c134b4a"
+    },
+    {
+      "шлях": "/api/DataVersion",
+      "файл": "DataVersion.json",
+      "байт": 9865,
+      "документів": 41,
+      "sha256": "abd2fd7aed3de83af0ddcaaf020fea3c6923e4e3f22be2624a5618a82d4203f6"
+    },
+    {
+      "шлях": "/api/enhancedItem",
+      "файл": "enhancedItem.json",
+      "байт": 2744519,
+      "документів": 1918,
+      "sha256": "762641c85f9a053fd76fe40edeff8f4cdea1f27e256569c31dd39c9f937df6d5"
+    },
+    {
+      "шлях": "/api/equipment",
+      "файл": "equipment.json",
+      "байт": 559789,
+      "документів": 507,
+      "sha256": "30146a096d74ce896f081a9d73000cc9229fd36efc0526f2dd7aedcb03915916"
+    },
+    {
+      "шлях": "/api/ExpandedContent",
+      "файл": "ExpandedContent.json",
+      "байт": 1787971,
+      "документів": 10,
+      "sha256": "b886561c4dc79257f33dcf077a86b7b34545232b682c6b93768fafd6b5af7e02"
+    },
+    {
+      "шлях": "/api/Feat",
+      "файл": "Feat.json",
+      "байт": 108651,
+      "документів": 119,
+      "sha256": "c0128c689a7466f6179cd05c5a3652d369da23847779941dba46fb188bfdc07d"
+    },
+    {
+      "шлях": "/api/Feature",
+      "файл": "Feature.json",
+      "байт": 1738939,
+      "документів": 2723,
+      "sha256": "0274be548e48b2df5ea2c2133ef0180eb644cb4f6feeb7054fdb491f2cf865d4"
+    },
+    {
+      "шлях": "/api/FightingMastery",
+      "файл": "FightingMastery.json",
+      "байт": 37308,
+      "документів": 32,
+      "sha256": "b55583a3ef9cb381996005334528308592c8e0bffe87b9bf0a18ed6b7d676501"
+    },
+    {
+      "шлях": "/api/FightingStyle",
+      "файл": "FightingStyle.json",
+      "байт": 26296,
+      "документів": 32,
+      "sha256": "c75e2a8c38b2a631a8e11537c1cb69f13d825564d761ddb673e446addf343c5a"
+    },
+    {
+      "шлях": "/api/LightsaberForm",
+      "файл": "LightsaberForm.json",
+      "байт": 11297,
+      "документів": 20,
+      "sha256": "40e47916b21bc61bd9f8d1989fe8596ba3ab4dd4b7342a47b64b57c37b9e8fea"
+    },
+    {
+      "шлях": "/api/Maneuvers",
+      "файл": "Maneuvers.json",
+      "байт": 73815,
+      "документів": 119,
+      "sha256": "ffe42d3b3c7f054ebe2efb13ab4eecb95f2ecd623e8ba7f433103bdfd07a1f22"
+    },
+    {
+      "шлях": "/api/Monster",
+      "файл": "Monster.json",
+      "байт": 2593629,
+      "документів": 271,
+      "sha256": "7ec6543fcaa47baf1009bbb5f2bd04037b52a9eb5766a0387e8289d364637eb7"
+    },
+    {
+      "шлях": "/api/MulticlassImprovement",
+      "файл": "MulticlassImprovement.json",
+      "байт": 5457,
+      "документів": 10,
+      "sha256": "d5403ada87c1b0bb0ab057f5664281babba4c10f4f57da4605c02e2bcd220c18"
+    },
+    {
+      "шлях": "/api/playerHandbookRule",
+      "файл": "playerHandbookRule.json",
+      "байт": 467772,
+      "документів": 16,
+      "sha256": "7b99777f5200586757b186d06b694ad0cf6c28a77c855a4c91bf8f91d77570f1"
+    },
+    {
+      "шлях": "/api/power",
+      "файл": "power.json",
+      "байт": 562073,
+      "документів": 465,
+      "sha256": "7b608e529f065bb34d9f835337c0d15da985236c6822a60bd3541629dece03fe"
+    },
+    {
+      "шлях": "/api/ReferenceTable",
+      "файл": "ReferenceTable.json",
+      "байт": 16285,
+      "документів": 33,
+      "sha256": "1d6a131629e555188c52a2f55056e4002f3356bae1e98d2fcc16820c5fe715b8"
+    },
+    {
+      "шлях": "/api/skills",
+      "файл": "skills.json",
+      "байт": 5164,
+      "документів": 18,
+      "sha256": "e414c1d2723af42a247de96892a07fbb5cb555fbd14cd602ee28e44a42e6f9b4"
+    },
+    {
+      "шлях": "/api/species",
+      "файл": "species.json",
+      "байт": 968265,
+      "документів": 141,
+      "sha256": "0cbb148402fc3507746a65d43b785776b60526246f00ca07aa7a8826c5e479d3"
+    },
+    {
+      "шлях": "/api/SplashclassImprovement",
+      "файл": "SplashclassImprovement.json",
+      "байт": 11057,
+      "документів": 10,
+      "sha256": "ffa7a1acd193a6b3182e8db64cac1ab377b25fee57af1b478e41aa4083ca5e60"
+    },
+    {
+      "шлях": "/api/StarshipBaseSize",
+      "файл": "StarshipBaseSize.json",
+      "байт": 91936,
+      "документів": 6,
+      "sha256": "6a6c7c6f737192e9d1ce6885fc7c21b08b5ef88800c1567ecfa696f2f5f86a93"
+    },
+    {
+      "шлях": "/api/StarshipDeployment",
+      "файл": "StarshipDeployment.json",
+      "байт": 100072,
+      "документів": 6,
+      "sha256": "ae2422ffb0f4b26ec07ffab28a7ef839d2aaa753b6af13ac12613c3f9e0a0172"
+    },
+    {
+      "шлях": "/api/StarshipEquipment",
+      "файл": "StarshipEquipment.json",
+      "байт": 103614,
+      "документів": 104,
+      "sha256": "b179778e16fb0819cf25b2e086a892e28dc0996ad22c1bc6682fad6ef86d8b64"
+    },
+    {
+      "шлях": "/api/StarshipModification",
+      "файл": "StarshipModification.json",
+      "байт": 218129,
+      "документів": 257,
+      "sha256": "b27312b9017389ff0cc423bb5cb9d8d387fb7c25b2a91790b35671c890e82f51"
+    },
+    {
+      "шлях": "/api/StarshipRule",
+      "файл": "StarshipRule.json",
+      "байт": 273612,
+      "документів": 13,
+      "sha256": "e0ff8a71c9af8dde4e8bec3727174b74fc0a5e183adf302540bd4cfd200bba47"
+    },
+    {
+      "шлях": "/api/StarshipVenture",
+      "файл": "StarshipVenture.json",
+      "байт": 46051,
+      "документів": 67,
+      "sha256": "6c07eefc87d6e263851a5676d7bccf1919cc6e82dec206ab800da6dd6a203ba8"
+    },
+    {
+      "шлях": "/api/VariantRule",
+      "файл": "VariantRule.json",
+      "байт": 148733,
+      "документів": 40,
+      "sha256": "2bda89b45722a5902b378d763e4d5ea03117c07b688ae138c954e45a3dce24b2"
+    },
+    {
+      "шлях": "/api/WeaponFocus",
+      "файл": "WeaponFocus.json",
+      "байт": 7973,
+      "документів": 8,
+      "sha256": "e25aa9d7f4797c06c1b723b96f715445313af5e7be3ac62e1dfaa56d08cbc2f8"
+    },
+    {
+      "шлях": "/api/WeaponProperty",
+      "файл": "WeaponProperty.json",
+      "байт": 26943,
+      "документів": 46,
+      "sha256": "6822b16d8313e98a27e01e5cb77d9aaff6e9ea5f9732bc23500d444f8de4acc6"
+    },
+    {
+      "шлях": "/api/WeaponSupremacy",
+      "файл": "WeaponSupremacy.json",
+      "байт": 12905,
+      "документів": 8,
+      "sha256": "3e803781574deb5ca7e89e04dfe4522fd61b4e3309f81ea4e61f572980b1b27f"
+    },
+    {
+      "шлях": "/api/wretchedHivesRule",
+      "файл": "wretchedHivesRule.json",
+      "байт": 412102,
+      "документів": 10,
+      "sha256": "00e8e340abbb7751c14934810c5100422184254731a918a165bc5a9e4196bdbb"
+    }
+  ],
+  "порожні": [
+    "/api/DataVersion/master"
+  ]
+}
