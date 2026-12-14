@@ -5,6 +5,11 @@
 // screen shows it: a file is cut into parts at its "##" headings, the GM picks the part
 // the table is in, and that choice is remembered in this browser alone — writing it
 // into the event log would carry a scene's name into git.
+//
+// F-168: the handouts of the part the table stands on are shown BESIDE that part, and a
+// press hands one over without throwing anything over the scene. The log of the first
+// real game counted 37 handouts in one evening, every one of them a trip to the top of
+// the page and back; the scene text now stays where the GM is reading it.
 import { useCallback, useEffect, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import { HANDOUT_TITLE_MAX, HANDOUT_TEXT_MAX } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
@@ -84,10 +89,227 @@ export function handoutTitle(text: string): string {
   return one.length <= HANDOUT_TITLE_MAX ? one : `${one.slice(0, HANDOUT_TITLE_MAX - 1).trimEnd()}…`;
 }
 
+/** Hands a printout or a picture to the phones; the same call the handouts desk makes. */
+export type Sender = (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }) => void;
+
+/**
+ * One thing the part at hand can give out: a printout standing in its own text, or a
+ * picture of the folder that this part lays claim to. `why` says what tied it here, so
+ * the GM can see at a glance how much to trust the tie before he presses.
+ */
+export type SceneHandout =
+  | { key: string; kind: 'text'; title: string; value: string; why: string }
+  | { key: string; kind: 'picture'; title: string; path: string; why: string };
+
+/** Lowercase, with underscores and runs of spaces as one space: for matching names. */
+const plain = (s: string): string => s.toLowerCase().replace(/[_\s]+/g, ' ').trim();
+
+/** The shortest name allowed to match, so a picture called "1" cannot claim every part. */
+const NAME_MIN = 3;
+
+/**
+ * The printouts of one part: its fenced blocks. They need no tying — they stand inside
+ * the part's own text, which is where the owner writes a journal, a plan or a scheme.
+ * The name is the nearest "###" heading above the block, and the part's own name when
+ * there is none. An unclosed fence still gives its block, as the renderer does.
+ */
+export function printoutsOf(part: StoryPart): SceneHandout[] {
+  const lines = part.text.replace(/\r\n/g, '\n').split('\n');
+  const out: SceneHandout[] = [];
+  let title = part.title;
+  let held: string[] | null = null;
+  const keep = (): void => {
+    const value = (held ?? []).join('\n');
+    if (value.trim() !== '') out.push({ key: `pre${out.length}`, kind: 'text', title, value, why: 'у тексті частини' });
+  };
+  for (const line of lines) {
+    if (line.trim().startsWith('```')) {
+      if (held === null) held = [];
+      else {
+        keep();
+        held = null;
+      }
+      continue;
+    }
+    if (held !== null) {
+      held.push(line);
+      continue;
+    }
+    const heading = /^#{3,6}\s+(.+?)\s*$/.exec(line.trim());
+    if (heading !== null) title = heading[1] ?? part.title;
+  }
+  if (held !== null) keep();
+  return out;
+}
+
+/**
+ * The pictures tied to one part. Two ties, and both are the owner's to make without
+ * learning anything new:
+ *
+ * 1. the part NAMES the picture — its file name stands in the text, as a plain word or
+ *    inside a Markdown link; this is the tie he controls exactly;
+ * 2. the picture lies in a FOLDER named after the part.
+ *
+ * A guess by number is deliberately not made: his pictures are numbered in the order
+ * they are handed out, not by scene, so "04" belonging to scene 4 would be a confident
+ * wrong answer — and a wrong picture one press away is worse than no tie at all.
+ * Everything untied stays reachable in the list under the scene.
+ */
+export function picturesOfPart(part: StoryPart, pictures: StoryFile[]): SceneHandout[] {
+  const text = plain(part.text);
+  const title = plain(part.title);
+  const out: SceneHandout[] = [];
+  for (const picture of pictures) {
+    const shown = pictureTitle(picture.name);
+    const named = [plain(shown), plain(picture.name)]
+      .some((what) => what.length >= NAME_MIN && text.includes(what));
+    const folders = picture.name.split('/').slice(0, -1).map(plain).filter((f) => f.length >= NAME_MIN);
+    const foldered = title.length >= NAME_MIN && folders.some((f) => title.includes(f) || f.includes(title));
+    if (named || foldered) {
+      out.push({
+        key: picture.name,
+        kind: 'picture',
+        title: shown,
+        path: picture.name,
+        why: named ? 'названа в тексті' : 'з теки частини',
+      });
+    }
+  }
+  return out;
+}
+
+/** Everything the part can hand out, printouts first: they are inside its own text. */
+export function handoutsOfPart(part: StoryPart, pictures: StoryFile[]): SceneHandout[] {
+  return [...printoutsOf(part), ...picturesOfPart(part, pictures)];
+}
+
+/** A printout longer than a handout may carry: the press is refused, with the count. */
+export const tooLong = (item: SceneHandout): boolean => item.kind === 'text' && item.value.length > HANDOUT_TEXT_MAX;
+
+/**
+ * What one press of the send button does: the item goes to the phones, and this says
+ * what happened. It has no way to put anything over the scene, the point of F-168.
+ */
+export function handOver(item: SceneHandout, to: string[], send: Sender): string {
+  const title = handoutTitle(item.title === '' ? 'Роздаток' : item.title);
+  if (item.kind === 'picture') send(title, '', to, { picture: item.path });
+  else send(title, item.value, to, { mono: true });
+  return to.length === 0 ? 'Надіслано всім' : `Надіслано: ${to.map(nameOf).join(', ')}`;
+}
+
+/**
+ * The first line of a printout, so a row says which journal it is without opening it.
+ * Cut here rather than by CSS: the paper guard in F-030 reads the tail of the stylesheet
+ * and rightly refuses "overflow: hidden" there, and a clipped sheet is a worse bug than
+ * a shorter peek.
+ */
+const peek = (value: string): string => {
+  const first = value.split('\n').find((l) => l.trim() !== '') ?? '';
+  return first.length <= 32 ? first : `${first.slice(0, 31)}…`;
+};
+
+/** What the GM pressed last, and what came of it, shown beside that very row. */
+export interface Handed { at: string; text: string }
+
+/**
+ * The part the table stands on: its text, and its own handouts beside it. Both are grid
+ * children of `.story-two`, so the scene never leaves the screen while a handout goes.
+ */
+export function StoryScene({ part, pictures = [], to = [], send, show, handed = null, onHanded, onTap }: {
+  part: StoryPart;
+  pictures?: StoryFile[];
+  /** Who gets it: empty means the whole party, as the handouts desk reads it (F-163). */
+  to?: string[];
+  send?: Sender;
+  /** Throws the item on the television — only when the GM asks for it. */
+  show?: (item: SceneHandout) => void;
+  handed?: Handed | null;
+  onHanded?: (handed: Handed) => void;
+  onTap?: (e: ReactMouseEvent<HTMLDivElement>) => void;
+}): JSX.Element {
+  const mine = handoutsOfPart(part, pictures);
+  const taken = new Set(mine.map((item) => item.key));
+  const rest = pictures.filter((p) => !taken.has(p.name));
+  return (
+    <>
+      <div className="story-body" onClick={onTap}>
+        <h3>{part.title}</h3>
+        <Markdown text={part.text} />
+      </div>
+      <aside className="story-near" aria-label="Роздатки цієї частини">
+        <h4>Роздатки цієї частини — {mine.length}</h4>
+        {mine.length === 0 && (
+          <p className="hint">
+            Напиши назву картинки в тексті частини — і вона стане тут. Текст у трьох лапках
+            стає роздатком сам.
+          </p>
+        )}
+        {mine.map((item) => (
+          <div className="story-one" key={item.key}>
+            {item.kind === 'picture' && <img src={pictureUrl(item.path)} alt={item.title} loading="lazy" />}
+            <b>{item.title}</b>
+            {item.kind === 'text' && <span className="story-one-peek">{peek(item.value)}</span>}
+            <small className="story-one-why">{item.why}</small>
+            <div className="story-one-do">
+              {send !== undefined && (
+                <button
+                  type="button"
+                  className="story-send"
+                  disabled={tooLong(item)}
+                  onClick={() => onHanded?.({ at: item.key, text: handOver(item, to, send) })}
+                >
+                  На телефони
+                </button>
+              )}
+              {show !== undefined && (
+                <button type="button" className="story-show" onClick={() => show(item)}>На екран</button>
+              )}
+            </div>
+            {handed !== null && handed.at === item.key && <small className="story-handed">{handed.text}</small>}
+            {item.kind === 'text' && tooLong(item) && (
+              <small className="refusal">задовге для роздатки — {item.value.length} знаків із {HANDOUT_TEXT_MAX}</small>
+            )}
+          </div>
+        ))}
+        {send !== undefined && (
+          <small className="story-near-to">Кому: {to.length === 0 ? 'усім' : to.map(nameOf).join(', ')}</small>
+        )}
+        {rest.length > 0 && <Pictures pictures={rest} show={show} summary={`Решта картинок — ${rest.length}`} />}
+      </aside>
+    </>
+  );
+}
+
+/** The folder's pictures as thumbnails; a click throws one on the television. */
+function Pictures({ pictures, show, summary }: {
+  pictures: StoryFile[];
+  show?: (item: SceneHandout) => void;
+  summary: string;
+}): JSX.Element {
+  return (
+    <details className="story-pics">
+      <summary>{summary}</summary>
+      <div className="story-thumbs">
+        {pictures.map((p) => (
+          <button
+            key={p.name}
+            type="button"
+            title={p.name}
+            onClick={() => show?.({ key: p.name, kind: 'picture', title: pictureTitle(p.name), path: p.name, why: 'з теки' })}
+          >
+            <img src={pictureUrl(p.name)} alt={pictureTitle(p.name)} loading="lazy" />
+            <span>{pictureTitle(p.name)}</span>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function Story({ party = [], send }: {
   /** The party, by slug: who a handout can be sent to (F-163). */
   party?: string[];
-  send?: (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }) => void;
+  send?: Sender;
   // No `= {}` default here on purpose: it makes the props an optional ARGUMENT, and then
   // createElement(Story, { party }) matches the overload that takes no props at all and
   // the typecheck fails. Both fields stay optional, so createElement(Story) still works.
@@ -99,7 +321,7 @@ export function Story({ party = [], send }: {
   const [trouble, setTrouble] = useState<string | null>(null);
   const [big, setBig] = useState<Big | null>(null);
   const [to, setTo] = useState<string[]>([]);
-  const [handed, setHanded] = useState<string | null>(null);
+  const [handed, setHanded] = useState<Handed | null>(null);
 
   const open = useCallback(async (file: string): Promise<void> => {
     setName(file);
@@ -149,6 +371,14 @@ export function Story({ party = [], send }: {
     return () => window.removeEventListener('keydown', off);
   }, [big]);
 
+  /** Throws one of the part's handouts on the television, on the GM's own ask. */
+  const throwBig = (item: SceneHandout): void => {
+    setHanded(null);
+    setBig(item.kind === 'picture'
+      ? { kind: 'picture', title: item.title, value: pictureUrl(item.path), path: item.path }
+      : { kind: 'text', title: item.title, value: item.value });
+  };
+
   /**
    * A handout inside the text is a fenced block, and the GM shows it by tapping it.
    * Catching the tap on the whole body means every block works, now and in any file
@@ -163,6 +393,7 @@ export function Story({ party = [], send }: {
   };
 
   const here = parts[at];
+  const pictures = list?.pictures ?? [];
   return (
     <div className="story">
       <h2>Сюжет</h2>
@@ -181,23 +412,10 @@ export function Story({ party = [], send }: {
         <button type="button" className="quiet" onClick={() => void load()}>Оновити</button>
       </div>
 
-      {(list?.pictures ?? []).length > 0 && (
-        <details className="story-pics">
-          <summary>Картинки — {(list?.pictures ?? []).length}. Клік кидає на весь екран</summary>
-          <div className="story-thumbs">
-            {(list?.pictures ?? []).map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                title={p.name}
-                onClick={() => { setHanded(null); setBig({ kind: 'picture', title: pictureTitle(p.name), value: pictureUrl(p.name), path: p.name }); }}
-              >
-                <img src={pictureUrl(p.name)} alt={pictureTitle(p.name)} loading="lazy" />
-                <span>{pictureTitle(p.name)}</span>
-              </button>
-            ))}
-          </div>
-        </details>
+      {/* With a part open the pictures stand beside it (F-168); with no text file in the
+          folder at all they would be unreachable, so then the old list stays. */}
+      {parts.length === 0 && pictures.length > 0 && (
+        <Pictures pictures={pictures} show={throwBig} summary={`Картинки — ${pictures.length}. Клік кидає на весь екран`} />
       )}
 
       {list !== null && list.problem !== null && (
@@ -205,11 +423,11 @@ export function Story({ party = [], send }: {
       )}
       {trouble !== null && <p className="refusal">{trouble}</p>}
 
-      {parts.length > 0 && (
+      {parts.length > 0 && here !== undefined && (
         <>
           <div className="story-where">
             <button type="button" onClick={() => go(at - 1)} disabled={at === 0}>‹ попередня</button>
-            <b>Ми тут: {here?.title ?? ''}</b>
+            <b>Ми тут: {here.title}</b>
             <button type="button" onClick={() => go(at + 1)} disabled={at >= parts.length - 1}>наступна ›</button>
             <small>{at + 1} з {parts.length}</small>
           </div>
@@ -226,10 +444,16 @@ export function Story({ party = [], send }: {
                 </button>
               ))}
             </nav>
-            <div className="story-body" onClick={tapped}>
-              <h3>{here?.title ?? ''}</h3>
-              <Markdown text={here?.text ?? ''} />
-            </div>
+            <StoryScene
+              part={here}
+              pictures={pictures}
+              to={to}
+              send={send}
+              show={throwBig}
+              handed={handed}
+              onHanded={setHanded}
+              onTap={tapped}
+            />
           </div>
         </>
       )}
@@ -257,15 +481,15 @@ export function Story({ party = [], send }: {
                 className="story-send"
                 disabled={big.kind === 'text' && big.value.length > HANDOUT_TEXT_MAX}
                 onClick={() => {
-                  const title = handoutTitle(big.title === '' ? 'Роздаток' : big.title);
-                  if (big.kind === 'picture') send(title, '', to, { picture: big.path });
-                  else send(title, big.value, to, { mono: true });
-                  setHanded(to.length === 0 ? 'Надіслано всім' : `Надіслано: ${to.map(nameOf).join(', ')}`);
+                  const item: SceneHandout = big.kind === 'picture'
+                    ? { key: 'big', kind: 'picture', title: big.title, path: big.path, why: 'на весь екран' }
+                    : { key: 'big', kind: 'text', title: big.title, value: big.value, why: 'на весь екран' };
+                  setHanded({ at: 'big', text: handOver(item, to, send) });
                 }}
               >
                 На телефони
               </button>
-              {handed !== null && <small className="story-handed">{handed}</small>}
+              {handed !== null && handed.at === 'big' && <small className="story-handed">{handed.text}</small>}
               {big.kind === 'text' && big.value.length > HANDOUT_TEXT_MAX && (
                 <small className="refusal">задовге для роздатки — {big.value.length} знаків із {HANDOUT_TEXT_MAX}</small>
               )}
