@@ -1846,7 +1846,9 @@ export async function start(
           ...(sent.picture === undefined ? {} : { picture: sent.picture }),
         };
         log.append(handout);
-        handouts.push(handout);
+        // The line on disk carries no session number; the copy the screens get does, and
+        // it is the one the log would give back on the next read (F-170).
+        handouts.push({ ...handout, session: log.sessionNumber });
         for (const c of connected.values()) sendHandouts(c);
         return;
       }

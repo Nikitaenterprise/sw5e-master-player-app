@@ -133,7 +133,9 @@ export class Log {
       const part = Log.readFile(Log.fileFor(this.dir, n));
       events.push(...part.events);
       combat.push(...part.combat);
-      handouts.push(...part.handouts);
+      // Which evening a handout belongs to is the file it lies in (F-170), so it is
+      // stamped on the way out instead of being written into the line.
+      handouts.push(...part.handouts.map((h) => (h.type === 'handout.sent' ? { ...h, session: n } : h)));
       npcs.push(...part.npcs);
       scene.push(...part.scene);
       ships.push(...part.ships);

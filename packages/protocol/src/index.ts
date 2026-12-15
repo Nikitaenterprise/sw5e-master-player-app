@@ -3001,6 +3001,12 @@ export interface Handout {
   picture?: string;
   /** Who gets it, by slug. Empty — everyone at the table. */
   to: string[];
+  /**
+   * Which evening it was handed out on (F-170): the number of the log file it was read
+   * from. Never written to disk — the file the line lives in already says it, and a
+   * number stored twice is a number that can disagree with itself (ADR 0003).
+   */
+  session?: number;
   /** For the GM's screen (F-105): taken back from everyone. Never written to the log. */
   withdrawn?: boolean;
   /** For the GM's screen (F-105): taken back from these players. Never written to the log. */

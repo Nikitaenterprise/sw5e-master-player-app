@@ -767,6 +767,7 @@ export function GmScreen({
             <Session
               session={snapshot.session}
               lastClosed={snapshot.lastClosed}
+              handouts={snapshot.handouts}
               close={() => controls.current?.closeSession()}
             />
             <nav className="views">
@@ -3767,28 +3768,43 @@ export function Session({
   session,
   lastClosed,
   close,
+  handouts = [],
 }: {
   session: number;
   lastClosed: SessionClosed | null;
   close: () => void;
+  /** Everything handed out so far: what this evening holds is counted from it (F-170). */
+  handouts?: Handout[];
 }): JSX.Element {
+  const mine = handouts.filter((h) => h.session === session).length;
   return (
     <section className="session">
       <h2>Сесія {session === 0 ? '…' : nn(session)}</h2>
+      {/* F-170: the button was pressed not once in thirteen games, and no wonder — it
+          said nothing about what it would do or what was already behind it. */}
+      <p className="hint">
+        У цій сесії роздатків — {mine}.
+        {session > 1 && ` Раніше закриті: сесії 1–${nn(session - 1)}.`}
+      </p>
+      <p className="hint">
+        Закриття запише теку state у git окремим комітом і відкриє сесію {session === 0 ? '…' : nn(session + 1)}.
+        ХП, пули, умови й роздатки лишаються як є — новим стає лише файл журналу.
+      </p>
       {lastClosed !== null && (
         <p className={lastClosed.save.saved ? 'saved' : 'refusal'}>{closedText(lastClosed)}</p>
       )}
       <div className="buttons">
-        <button
-          type="button"
-          disabled={session === 0}
-          onClick={() => {
-            if (confirm(`Закрити сесію ${nn(session)} і зберегти її в git?`)) close();
-          }}
-        >
-          Закрити сесію
-          <small>зберегти в git і почати наступну; ХП і пули не скидаються</small>
-        </button>
+        {session === 0 ? (
+          // Until the server says which session this is, there is nothing to close.
+          <button type="button" disabled>Закрити сесію</button>
+        ) : (
+          <ConfirmButton
+            label="Закрити сесію"
+            question={`Закрити сесію ${nn(session)} і зберегти її в git?`}
+            yes={`так, закрити ${nn(session)}`}
+            onConfirm={close}
+          />
+        )}
       </div>
     </section>
   );
