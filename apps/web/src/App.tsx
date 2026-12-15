@@ -2446,6 +2446,7 @@ function EnemyDetails({
           <>КБ <b>{e.ac}</b> · щити <b>{e.ship.shields}</b>/{e.ship.maxShields} · корпус <b>{e.hp}</b>/{e.maxHp}</>
         ) : (
           <>
+            {e.challenge !== '' && <>CR <b>{e.challenge}</b> · </>}
             КБ <b>{e.ac}</b> · ХП <b>{e.hp}</b>/{e.maxHp}
             <Tip className="hp-from" text={e.hpFrom === 'gm' ? 'ХП кинув майстер' : `середнє з книги; кидок: ${e.hpRoll}`}>
               {e.hpFrom === 'gm' ? ' кинуто' : ' сер.'}
@@ -2519,11 +2520,35 @@ function EnemyDetails({
  * leave hit points to the book's average or type what the dice gave — the app never
  * rolls them.
  */
+/** A creature the search found: its key, its name, and how hard it is (F-171). */
+export interface EnemyHit { key: string; name: string; line?: string }
+
+/**
+ * What the search offers (F-171). The owner's note: "the search shows NPCs that match the
+ * name but not their stats, so how hard the NPC is is anything but clear". The numbers
+ * were in the archive the whole time — the search simply did not carry them out.
+ */
+export function EnemyHits({ hits, pick }: { hits: EnemyHit[]; pick: (hit: EnemyHit) => void }): JSX.Element {
+  const term = useTerm();
+  return (
+    <ul className="enemy-hits">
+      {hits.map((h) => (
+        <li key={h.key}>
+          <button type="button" onClick={() => pick(h)}>
+            <b>{term('monster', h.name)}</b>
+            {h.line !== undefined && <small className="enemy-stats">{h.line}</small>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AddEnemies({ add }: { add: (monster: string, count: number, hp?: number) => void }): JSX.Element {
   const term = useTerm();
   const [q, setQ] = useState('');
-  const [hits, setHits] = useState<{ key: string; name: string }[]>([]);
-  const [picked, setPicked] = useState<{ key: string; name: string } | null>(null);
+  const [hits, setHits] = useState<EnemyHit[]>([]);
+  const [picked, setPicked] = useState<EnemyHit | null>(null);
   const [count, setCount] = useState('1');
   const [hp, setHp] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -2535,7 +2560,7 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
     }
     const timer = setTimeout(() => {
       fetch(`/api/search?type=monster&q=${encodeURIComponent(q)}`)
-        .then((r) => r.json() as Promise<{ key: string; name: string }[]>)
+        .then((r) => r.json() as Promise<EnemyHit[]>)
         .then((found) => setHits(found.slice(0, 8)))
         .catch(() => setHits([]));
     }, 200);
@@ -2559,17 +2584,7 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
       {picked === null && q.trim().length < 2 && <p className="hint">Почни писати — від дві літери зʼявляться підказки.</p>}
       {picked === null && q.trim().length >= 2 && hits.length === 0 && <p className="hint">Нічого не знайшлося — спробуй інакше.</p>}
       {picked === null ? (
-        hits.length > 0 && (
-          <ul className="enemy-hits">
-            {hits.map((h) => (
-              <li key={h.key}>
-                <button type="button" onClick={() => setPicked(h)}>
-                  {term('monster', h.name)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )
+        hits.length > 0 && <EnemyHits hits={hits} pick={setPicked} />
       ) : (
         <form
           className="add"
@@ -2596,6 +2611,7 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
           }}
         >
           <b className="picked">{term('monster', picked.name)}</b>
+          {picked.line !== undefined && <small className="enemy-stats">{picked.line}</small>}
           <label className="roll-field">
             <span>Скільки</span>
             <input type="number" min={1} max={20} value={count} onChange={(e) => setCount(e.target.value)} aria-label="Скільки" />

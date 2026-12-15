@@ -15,18 +15,38 @@ const PERIOD_UK: Record<string, string> = { action: 'дія', bonusAction: 'бо
 const field = (doc: CompendiumDoc, name: string): unknown => doc[name];
 const text = (value: unknown): string => (typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '');
 
-function monsterRow(doc: CompendiumDoc): CatalogRow {
+/**
+ * How hard this creature is, in one line: its challenge rating, size, kind, armour class
+ * and average hit points. The GM reads it in the catalogue and, since F-171, in the
+ * search while picking who to bring into the fight — the numbers were always in the
+ * archive, they just never left it. A creature the archive says nothing about gives a
+ * shorter line, never a broken one.
+ */
+export function monsterLine(doc: CompendiumDoc): string {
   const cr = text(field(doc, 'challengeRating'));
   const size = text(field(doc, 'size')).toLowerCase();
   const types = field(doc, 'types');
   const type = Array.isArray(types) && typeof types[0] === 'string' ? types[0].toLowerCase() : '';
   const armor = field(doc, 'armor') as { class?: number } | undefined;
   const hp = field(doc, 'hitPoints') as { average?: number } | undefined;
+  return [
+    cr === '' ? '' : `CR ${cr}`,
+    SIZE_UK[size] ?? size,
+    type,
+    armor?.class === undefined ? '' : `КБ ${armor.class}`,
+    hp?.average === undefined ? '' : `ХП ${hp.average}`,
+  ].filter((x) => x !== '').join(' · ');
+}
+
+function monsterRow(doc: CompendiumDoc): CatalogRow {
+  const cr = text(field(doc, 'challengeRating'));
+  const size = text(field(doc, 'size')).toLowerCase();
+  const types = field(doc, 'types');
+  const type = Array.isArray(types) && typeof types[0] === 'string' ? types[0].toLowerCase() : '';
   return {
     type: 'monster', key: doc.key, name: doc.name,
     facets: { cr, size: SIZE_UK[size] ?? size, creature: type },
-    line: [`CR ${cr}`, SIZE_UK[size] ?? size, type, armor?.class === undefined ? '' : `КБ ${armor.class}`, hp?.average === undefined ? '' : `ХП ${hp.average}`]
-      .filter((x) => x !== '').join(' · '),
+    line: monsterLine(doc),
   };
 }
 

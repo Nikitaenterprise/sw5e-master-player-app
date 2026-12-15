@@ -1543,6 +1543,11 @@ export interface RefHit {
   anchor?: string;
   /** What kind of thing it is, in Ukrainian words for the reader: a power, an item, a rule. */
   typeLabel: string;
+  /**
+   * For a creature (F-171): how hard it is, in one line — CR, size, kind, AC and HP.
+   * Without it the GM picked a name out of a list and only then saw what he had taken.
+   */
+  line?: string;
 }
 
 /** A document as the reference page shows it: short facts, then the book's text. */

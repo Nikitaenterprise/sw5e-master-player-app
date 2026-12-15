@@ -13,6 +13,7 @@
 import { normalizeName, type Compendium, type CompendiumDoc, type ContentType } from '@holotable/compendium';
 import { FEATURE_TYPES } from './termIndex.js';
 import { anchorOf, termKey, ATTITUDE_RULE, type GlossaryRow, type RefDoc, type RefHit, type TermKind } from '@holotable/protocol';
+import { monsterLine } from './catalog.js';
 
 export const TYPE_LABELS: Record<string, string> = {
   archetype: 'архетип', 'armor-property': 'властивість броні', background: 'передісторія', class: 'клас',
@@ -84,6 +85,14 @@ export function searchReference(
     const id = `${hit.type}/${hit.key}#${hit.anchor ?? ''}`;
     if (seen.has(id) || hits.length >= LIMIT) return;
     seen.add(id);
+    // A creature goes out with its numbers (F-171): the GM is choosing a fight, and the
+    // name alone says nothing about what he is choosing.
+    if (hit.type === 'monster') {
+      const doc = compendium.get('monster', hit.key);
+      const line = doc === undefined ? '' : monsterLine(doc);
+      hits.push(line === '' ? hit : { ...hit, line });
+      return;
+    }
     hits.push(hit);
   };
 
