@@ -2498,11 +2498,30 @@ function EnemyDetails({
       </span>
       {e.attacks.length > 0 && (
         <span className="enemy-attacks">
+          Атаки:
           {e.attacks.map((a) => (
             <Tip key={a.name} text={a.text}>
               {a.name} {signed(a.toHit)}
               <RollMode mode={a.mode} />
             </Tip>
+          ))}
+        </span>
+      )}
+      {/* Everything the creature has that is not an attack (F-172): the shield, the ball
+          form, the multiattack. Apart from the attacks, so neither is hunted in the other;
+          the book's text stays a tip, so the card does not swell. */}
+      {e.features.length > 0 && (
+        <span className="enemy-features">
+          Особливості:
+          {e.features.map((f) => (
+            <Tip key={f.name} text={f.text === '' ? 'бестіарій опису не дає' : f.text}>{f.name}</Tip>
+          ))}
+        </span>
+      )}
+      {e.notes.length > 0 && (
+        <span className="enemy-notes">
+          {e.notes.map((note) => (
+            <span key={note.label}><i>{note.label}</i> {note.value}</span>
           ))}
         </span>
       )}

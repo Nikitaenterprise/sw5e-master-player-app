@@ -21,7 +21,7 @@ const hero = (id: string, name: string, roll: number | null): Fighter => ({
 });
 const pirate: Fighter = {
   id: 'pirate-1', kind: 'enemy', character: '', name: 'Pirate', monster: 'Pirate', number: 1, modifier: 1, roll: 10, total: 11, said: null, counts: 'app', dexterity: 1,
-  enemy: { key: 'pirate', ac: 13, hp: 7, maxHp: 11, hpFrom: 'average', hpRoll: '2d8+2', challenge: '1/8', speed: '30 ft', attacks: [], saves: [], effects: [] },
+  enemy: { key: 'pirate', ac: 13, hp: 7, maxHp: 11, hpFrom: 'average', hpRoll: '2d8+2', challenge: '1/8', speed: '30 ft', attacks: [], features: [], notes: [], saves: [], effects: [] },
 };
 const noop = (): undefined => undefined;
 const board = (combat: CombatState): string => renderToStaticMarkup(createElement(CombatBoard, {

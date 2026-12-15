@@ -603,6 +603,12 @@ a.ref-link:hover { color: var(--accent); }
 }
 .combat .add-enemies .add button, .combat .enemy-hits button { flex: 0 0 auto; display: inline-block; }
 
+/* What the creature can do besides attacking, and what the book says about hurting it
+   (F-172). Both read like the saves line: a label, then chips with the book's text. */
+.enemy-features { display: flex; flex-wrap: wrap; gap: .25rem .4rem; align-items: baseline; margin-top: .3rem; font-size: .8rem; color: var(--muted); }
+.enemy-notes { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .3rem; font-size: .78rem; color: var(--muted); }
+.enemy-notes i { font-style: normal; font-weight: 600; color: var(--text); }
+
 /* ── Conditions on participants (F-056) ────────────────────────────────── */
 .conditions-edit { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; margin-top: .4rem; font-size: .8rem; }
 .conditions-edit .cond {

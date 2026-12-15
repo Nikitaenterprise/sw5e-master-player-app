@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Compendium, CompendiumDoc } from '@holotable/compendium';
 // The engine is a plain source folder, not a workspace package (see sheets.ts).
-import { monsterSaves } from '../../../packages/engine/src/monsters.js';
+import { monsterNotes, monsterSaves } from '../../../packages/engine/src/monsters.js';
 import { computeShip, enemyShip, type ComputedShip } from '../../../packages/engine/src/index.js';
 import {
   checkDeclaredTotal,
@@ -393,6 +393,9 @@ export class CombatTracker {
       hpFrom: 'average',
       hpRoll: `${summary.hull.dice.count}${summary.hull.dice.size}`,
       challenge: `тір ${ship.tier}`,
+      // A ship has no bestiary entry: its own panel holds everything about it (F-124).
+      features: [],
+      notes: [],
       speed: summary.speed === null ? '' : String(summary.speed),
       // A crewed gun: the ship's weapon ability plus a gunner's proficiency (+2 at the start).
       attacks: summary.weapons.map((w) => ({
@@ -439,6 +442,7 @@ export class CombatTracker {
     const hp = maxHp - enemy.lost;
     const name = String(doc?.name ?? enemy.monster);
     const behaviors = (doc?.['behaviors'] as { name?: string; attackType?: string; attackBonus?: number; description?: string }[] | undefined) ?? [];
+    const isAttack = (b: { attackType?: string }): boolean => b.attackType !== undefined && b.attackType !== 'none';
     const saves: EnemySave[] = monsterSaves(doc).map((save) => {
       const effect = bonusFor(`save:${save.ability}`);
       const mode = modeFor(`save:${save.ability}`);
@@ -465,13 +469,19 @@ export class CombatTracker {
       challenge: String(doc?.['challengeRating'] ?? ''),
       speed: String((doc?.['speed'] as { text?: string } | undefined)?.text ?? ''),
       attacks: behaviors
-        .filter((b) => b.attackType !== undefined && b.attackType !== 'none')
+        .filter(isAttack)
         .map((b) => ({
           name: String(b.name ?? ''),
           toHit: (b.attackBonus ?? 0) + attackEffect,
           text: String(b.description ?? ''),
           ...(attackMode === undefined ? {} : { mode: attackMode }),
         })),
+      // Everything that is not an attack is still the creature (F-172).
+      features: behaviors
+        .filter((b) => !isAttack(b))
+        .map((b) => ({ name: String(b.name ?? ''), text: String(b.description ?? '') }))
+        .filter((f) => f.name !== ''),
+      notes: monsterNotes(doc),
       saves,
       effects: [...enemy.effects],
       ...(initiativeMode === undefined ? {} : { initiativeMode }),

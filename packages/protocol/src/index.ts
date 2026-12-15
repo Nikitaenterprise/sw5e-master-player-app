@@ -2019,6 +2019,18 @@ export interface EnemyInfo {
   speed: string;
   /** `mode` — advantage or disadvantage on this attack, from an effect (F-084). */
   attacks: { name: string; toHit: number; text: string; mode?: 'advantage' | 'disadvantage' | 'both' }[];
+  /**
+   * Everything else the book gives the creature (F-172): traits, reactions, a multiattack.
+   * They were thrown away on the way out, and the GM saw a destroyer droid with one gun
+   * and nothing else — no shield, no ball form, no multiattack.
+   */
+  features: { name: string; text: string }[];
+  /**
+   * What the book says about hurting it and what it notices (F-172): resistances,
+   * vulnerabilities, condition immunities, senses, skills, languages. Only the lines the
+   * bestiary actually has; a creature it says nothing about carries none.
+   */
+  notes: { label: string; value: string }[];
   /** All six saves, in the order of the rules (F-084). */
   saves: EnemySave[];
   /** Effects on this creature right now (F-084): the same effects the party gets. */

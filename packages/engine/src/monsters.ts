@@ -83,3 +83,40 @@ export function monsterSaves(doc: CompendiumDoc | undefined): MonsterSave[] {
     return { ability, modifier: said, book: true };
   });
 }
+
+/**
+ * What the bestiary says about hurting a creature and what it notices (F-172). The GM
+ * saw none of it: the fight carried the attacks over and nothing else, so "what do I hit
+ * it with" had no answer on the screen.
+ *
+ * The archive keeps these fields in two shapes, and both occur in the 271 creatures:
+ * a plain list of strings (senses, skills, languages) and an object with `types`,
+ * `conditions` and `other` lists (resistances, vulnerabilities, immunities). A field the
+ * bestiary leaves out gives no line at all, rather than an empty one.
+ */
+export function monsterNotes(doc: CompendiumDoc | undefined): { label: string; value: string }[] {
+  if (doc === undefined) return [];
+  const listed = (value: unknown): string => {
+    if (Array.isArray(value)) return value.filter((x) => typeof x === 'string').join(', ');
+    if (typeof value !== 'object' || value === null) return '';
+    const held = value as { types?: unknown; conditions?: unknown; other?: unknown };
+    return [held.types, held.conditions, held.other]
+      .flatMap((part) => (Array.isArray(part) ? part.filter((x) => typeof x === 'string') : []))
+      .join(', ');
+  };
+  const fields: [string, string][] = [
+    ['спротив', 'damageResistances'],
+    ['уразливість', 'damageVulnerabilities'],
+    ['імунітет до шкоди', 'damageImmunities'],
+    ['імунітет до умов', 'conditionImmunities'],
+    ['чуття', 'senses'],
+    ['навички', 'skills'],
+    ['мови', 'languages'],
+  ];
+  const notes: { label: string; value: string }[] = [];
+  for (const [label, key] of fields) {
+    const value = listed((doc as Record<string, unknown>)[key]);
+    if (value !== '') notes.push({ label, value });
+  }
+  return notes;
+}
