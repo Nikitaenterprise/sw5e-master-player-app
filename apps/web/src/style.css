@@ -609,6 +609,19 @@ a.ref-link:hover { color: var(--accent); }
 .enemy-notes { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .3rem; font-size: .78rem; color: var(--muted); }
 .enemy-notes i { font-style: normal; font-weight: 600; color: var(--text); }
 
+/* One press pays for a power or a maneuver (F-182): the target, the button, what is left. */
+.spend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; margin-top: .25rem; }
+.spend select { font: 500 13px/1 var(--f-body); padding: 7px 8px; min-height: 36px; color: var(--text); background: var(--tile); border: 1px solid var(--border); }
+.spend button {
+  padding: 8px 11px; min-height: 36px;
+  font: 600 13px/1 var(--f-body); color: var(--on-amber);
+  background: var(--amber); border: 1px solid var(--amber); cursor: pointer;
+}
+.spend button:disabled { color: var(--muted); background: none; border-color: var(--border); cursor: default; }
+.spend small { color: var(--muted); font-size: .76rem; }
+.actions-panel .turn-action { display: grid; gap: .2rem; padding: .35rem 0; }
+@media (max-width: 600px) { .spend button, .spend select { min-height: 44px; } }
+
 /* The magazine of a weapon (F-181): the count, and the two presses beside it. */
 .magazine { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; margin-left: .4rem; font-size: .8rem; color: var(--muted); }
 .magazine b { color: var(--text); font-family: var(--f-num); }

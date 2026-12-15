@@ -887,6 +887,67 @@ export interface TurnAction {
   problem?: string;
   /** For a weapon: its place among the sheet's attacks. */
   attack?: number;
+  /**
+   * What one press of this costs (F-182), when the books give a price: the pool and the
+   * number. The app knew the price all along and printed it in `detail` as words — but
+   * spending was still "+1" four times and a correction from the GM.
+   */
+  cost?: { pool: 'force' | 'tech' | 'superiority'; points: number };
+}
+
+/** Which state field a pool is counted in, and what it is called out loud (F-182). */
+export const POOL_FIELD: Record<'force' | 'tech' | 'superiority', StateField> = {
+  force: 'forcePointsUsed',
+  tech: 'techPointsUsed',
+  superiority: 'superiorityDiceUsed',
+};
+
+/** The count and the pool it comes from, with the Ukrainian plural in agreement. */
+export function poolWords(pool: 'force' | 'tech' | 'superiority', n: number): string {
+  if (pool === 'superiority') return `${String(n)} ${plural(n, 'кубик', 'кубики', 'кубиків')} суперіориті`;
+  const points = `${String(n)} ${plural(n, 'поінт', 'поінти', 'поінтів')}`;
+  return `${points} ${pool === 'force' ? 'Сили' : 'техніки'}`;
+}
+
+/**
+ * How much of a pool is left to spend (F-182): what the sheet gives, minus what the
+ * table has already used. Nothing here is stored — both halves are known already.
+ */
+export function poolLeft(sheet: SheetSummary, pool: 'force' | 'tech' | 'superiority', state: CharacterState): number {
+  const used = state[POOL_FIELD[pool]];
+  const spent = typeof used === 'number' ? used : 0;
+  const max = pool === 'force' ? sheet.forcePoints?.max ?? 0
+    : pool === 'tech' ? sheet.techPoints?.max ?? 0
+      : sheet.superiority?.quantity ?? 0;
+  return Math.max(0, max - spent);
+}
+
+/**
+ * What pressing a thing on the turn list does to the sheet (F-182): the change to send,
+ * or the words to show instead. One press, one line in the log, one undo.
+ */
+export function spendFor(
+  action: TurnAction,
+  sheet: SheetSummary,
+  state: CharacterState,
+  /** Who it is used on, by their name — the caller knows the roster, this file does not. */
+  targetName?: string,
+): { changes: CharacterState; base: CharacterState; note: string } | string {
+  const cost = action.cost;
+  if (cost === undefined) return 'застосунок не знає ціни цієї дії — познач її сам';
+  const field = POOL_FIELD[cost.pool];
+  const used = state[field];
+  const spent = typeof used === 'number' ? used : 0;
+  if (cost.points > 0 && poolLeft(sheet, cost.pool, state) < cost.points) {
+    return `не вистачає: треба ${poolWords(cost.pool, cost.points)}, лишилось ${String(poolLeft(sheet, cost.pool, state))}`;
+  }
+  const who = targetName === undefined || targetName.trim() === '' ? '' : ` на ${targetName.trim()}`;
+  const price = cost.points === 0 ? 'без витрат' : `−${poolWords(cost.pool, cost.points)}`;
+  return {
+    changes: { [field]: spent + cost.points },
+    base: { [field]: spent },
+    note: `застосував «${action.name}»${who} · ${price}`,
+  };
 }
 
 /** One line of a character's things (F-104): what the sheet has, what the GM added, what is left. */

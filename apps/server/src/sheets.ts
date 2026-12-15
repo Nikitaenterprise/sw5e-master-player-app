@@ -114,6 +114,9 @@ function turnActionsOf(
       out.push({
         kind: 'power', name: powerName, group: PERIOD_GROUP[period] ?? 'other',
         detail: `${level === 0 ? 'за бажанням, 0 поінтів' : POINTS(level + 1, c.kind)} · рівень ${level}${dc === '' ? '' : ` · DC ${dc}`}`,
+        // The price in numbers, so one press can pay it (F-182). The books: a power of
+        // level N costs N + 1 points, and an at-will power costs nothing.
+        cost: { pool: c.kind, points: level === 0 ? 0 : level + 1 },
       });
     }
   }
@@ -125,6 +128,7 @@ function turnActionsOf(
       out.push({
         kind: 'maneuver', name: m.name, group,
         detail: `${m.diceCost === 0 ? 'без кубика' : `${m.diceCost} ${m.diceCost === 1 ? 'кубик' : 'кубики'} переваги`}${dc === null ? '' : ` · DC ${dc}`}`,
+        cost: { pool: 'superiority', points: m.diceCost },
       });
     }
   }

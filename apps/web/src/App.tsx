@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, poolLeft, spendFor, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -1040,6 +1040,8 @@ export function PhoneScreen({
                 counts={counts}
                 attack={(weapon, value, said) => controls.current?.attackRoll(character, weapon, value, said)}
                 spend={(field) => sendChange({ [field]: (typeof state[field] === 'number' ? (state[field] as number) : 0) + 1 })}
+                use={(changes, note, base) => controls.current?.sendChange(character, changes, note, base)}
+                party={Object.keys(snapshot.sheets).filter((slug) => slug !== character).sort((a, b) => name(a).localeCompare(name(b), 'uk'))}
                 done={() => controls.current?.turnDone()}
                 {...(Object.values(snapshot.companions).some((c) => c.owner === character) ? { companionRules: snapshot.companionRules } : {})}
               />
@@ -1076,6 +1078,14 @@ export function PhoneScreen({
                 inventory={inventoryOf(sheet.equipment, snapshot.homebrew[character] ?? [], state.holotableItemsAdded, state.holotableItemsUsed)}
                 change={(changes, note, base) => controls.current?.sendChange(character, changes, note, base)}
                 spendCell={(item) => controls.current?.useItem(character, item, true)}
+              />
+            )}
+            {sheet !== undefined && (
+              <ActionsPanel
+                sheet={sheet}
+                state={state}
+                party={Object.keys(snapshot.sheets).filter((slug) => slug !== character).sort((a, b) => name(a).localeCompare(name(b), 'uk'))}
+                use={(changes, note, base) => controls.current?.sendChange(character, changes, note, base)}
               />
             )}
             <h2>Мій стан</h2>
@@ -1508,6 +1518,97 @@ function AttackHintLine({ sheet, index }: { sheet: SheetSummary; index: number }
       до d20: {h.toHit.join(' · ')}
       {h.damage !== null && <> · до шкоди: {h.damage}</>}
     </small>
+  );
+}
+
+/**
+ * Powers and maneuvers on the sheet tab, outside a fight (F-182). A power is used over
+ * dinner as often as in a fight, and until now the list of them lived on the "your turn"
+ * screen alone — so out of combat the only way to pay for one was "+1" four times.
+ *
+ * Deliberately small: everything else a character can do out of combat — rage, fighting
+ * styles, the rest of the actions — is F-174, and this panel is where it will grow.
+ */
+export function ActionsPanel({ sheet, state, party = [], use }: {
+  sheet: SheetSummary;
+  state: CharacterState;
+  party?: string[];
+  use?: (changes: CharacterState, note: string, base: CharacterState) => void;
+}): JSX.Element | null {
+  const term = useTerm();
+  const things = (sheet.turnActions ?? []).filter((x) => x.kind !== 'weapon' && x.cost !== undefined);
+  if (things.length === 0) return null;
+  return (
+    <section className="ds-panel actions-panel">
+      <h2 className="ds-label">Сили й маневри</h2>
+      <ul className="turn-actions">
+        {things.map((x) => (
+          <li key={`${x.kind}-${x.name}`} className="turn-action">
+            <span className="what">
+              <TermLink kind={x.kind === 'power' ? 'power' : 'maneuver'} english={x.name}>
+                {term(x.kind === 'power' ? 'power' : 'maneuver', x.name)}
+              </TermLink>
+              <small> {x.detail}</small>
+            </span>
+            {use !== undefined && <SpendAction action={x} sheet={sheet} state={state} party={party} spend={use} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Spending a power, a technique or a maneuver in one press (F-182).
+ *
+ * The app always knew the price — the turn list prints it in words, the cost and the
+ * level and the save DC — and the table still paid it with four presses of "+1" and a
+ * correction from the GM:
+ * sixteen seconds in the log of the first real game, for one power. Now the press pays
+ * the price, writes the name into the log, and the undo takes back exactly that.
+ *
+ * A power used on somebody is one deed with two halves, and the halves used to be
+ * written by two people on two screens — the GM gave Sandra her hit points back and
+ * Alister's points never moved. Picking a target puts both halves in one line. How much
+ * was healed the app still does not count: that is the GM's call (ADR 0007).
+ */
+export function SpendAction({ action, sheet, state, party = [], spend }: {
+  action: TurnAction;
+  sheet: SheetSummary;
+  state: CharacterState;
+  /** Who it can be used on, by slug — the party, so a power can name its target. */
+  party?: string[];
+  spend: (changes: CharacterState, note: string, base: CharacterState) => void;
+}): JSX.Element | null {
+  const [target, setTarget] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const cost = action.cost;
+  if (cost === undefined) return null;
+  const left = poolLeft(sheet, cost.pool, state);
+  const press = (): void => {
+    const done = spendFor(action, sheet, state, target === '' ? undefined : name(target));
+    if (typeof done === 'string') {
+      setProblem(done);
+      return;
+    }
+    setProblem(null);
+    spend(done.changes, done.note, done.base);
+    setTarget('');
+  };
+  return (
+    <span className="spend">
+      {party.length > 0 && (
+        <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label={`На кого: ${action.name}`}>
+          <option value="">на себе чи без цілі</option>
+          {party.map((slug) => <option key={slug} value={slug}>на {name(slug)}</option>)}
+        </select>
+      )}
+      <button type="button" onClick={press} disabled={cost.points > left}>
+        {cost.points === 0 ? 'застосувати' : `застосувати · −${cost.points}`}
+      </button>
+      {cost.points > 0 && <small>лишилось {left}</small>}
+      {problem !== null && <small className="refusal">{problem}</small>}
+    </span>
   );
 }
 
@@ -3545,6 +3646,8 @@ export function MyTurn({
   counts,
   attack,
   spend,
+  use,
+  party = [],
   done,
   companionRules,
 }: {
@@ -3555,6 +3658,10 @@ export function MyTurn({
   counts: WhoCounts;
   attack: (weapon: string, value: number, said?: number) => void;
   spend: (field: 'forcePointsUsed' | 'techPointsUsed' | 'superiorityDiceUsed') => void;
+  /** Pressing a power or a maneuver: it pays its own price in one go (F-182). */
+  use?: (changes: CharacterState, note: string, base: CharacterState) => void;
+  /** The party, so a power used on somebody can say on whom (F-182). */
+  party?: string[];
   done: () => void;
   /** The book's sentences on fighting with a companion — only for someone who has one (F-039). */
   companionRules?: string[];
@@ -3611,6 +3718,10 @@ export function MyTurn({
                         button="атака"
                         submit={(value, said) => attack(a.name, value, said)}
                       />
+                    )}
+                    {/* A power or a maneuver pays its own price in one press (F-182). */}
+                    {a === undefined && use !== undefined && (
+                      <SpendAction action={x} sheet={sheet} state={state} party={party} spend={use} />
                     )}
                   </li>
                 );
