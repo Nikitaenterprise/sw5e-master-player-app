@@ -10,6 +10,10 @@
 // press hands one over without throwing anything over the scene. The log of the first
 // real game counted 37 handouts in one evening, every one of them a trip to the top of
 // the page and back; the scene text now stays where the GM is reading it.
+//
+// F-169 finishes that road: who gets it is chosen in the same panel as the button and
+// kept between handouts, every picture of the folder sends in one press too, and the
+// television closes with a key. One move and one press for a handout to the whole party.
 import { useCallback, useEffect, useState, type JSX, type MouseEvent as ReactMouseEvent } from 'react';
 import { HANDOUT_TITLE_MAX, HANDOUT_TEXT_MAX } from '@holotable/protocol';
 import { Markdown } from './markdown.js';
@@ -198,6 +202,56 @@ export function handOver(item: SceneHandout, to: string[], send: Sender): string
 }
 
 /**
+ * Who gets the next handout, after a name is pressed (F-169). An empty list is the whole
+ * party, which is how the handouts desk reads it (F-163) and how most of an evening goes.
+ */
+export function toAfterToggle(to: string[], slug: string): string[] {
+  return to.includes(slug) ? to.filter((x) => x !== slug) : [...to, slug];
+}
+
+/** The key that takes the television down. "Esc" is what older browsers still send. */
+export const closesBig = (key: string): boolean => key === 'Escape' || key === 'Esc';
+
+/** A chip's name: the first word is enough at this table and fits beside the button. */
+const shortName = (slug: string): string => nameOf(slug).split(' ')[0] ?? nameOf(slug);
+
+/**
+ * Who the handouts go to, as chips in the panel itself (F-169). It was a row of
+ * checkboxes pinned to the bottom of the full-screen layer, a whole screen away from the
+ * button that sends — and it had to be ticked again for every handout.
+ */
+export function ToChoice({ party, to, change }: {
+  party: string[];
+  to: string[];
+  change: (to: string[]) => void;
+}): JSX.Element {
+  return (
+    <div className="story-to" role="group" aria-label="Кому йде роздаток">
+      <span>Кому</span>
+      <button
+        type="button"
+        className={to.length === 0 ? 'on' : undefined}
+        aria-pressed={to.length === 0}
+        onClick={() => change([])}
+      >
+        усім
+      </button>
+      {party.map((slug) => (
+        <button
+          key={slug}
+          type="button"
+          className={to.includes(slug) ? 'on' : undefined}
+          aria-pressed={to.includes(slug)}
+          onClick={() => change(toAfterToggle(to, slug))}
+        >
+          {shortName(slug)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The first line of a printout, so a row says which journal it is without opening it.
  * Cut here rather than by CSS: the paper guard in F-030 reads the tail of the stylesheet
  * and rightly refuses "overflow: hidden" there, and a clipped sheet is a worse bug than
@@ -215,11 +269,14 @@ export interface Handed { at: string; text: string }
  * The part the table stands on: its text, and its own handouts beside it. Both are grid
  * children of `.story-two`, so the scene never leaves the screen while a handout goes.
  */
-export function StoryScene({ part, pictures = [], to = [], send, show, handed = null, onHanded, onTap }: {
+export function StoryScene({ part, pictures = [], party = [], to = [], changeTo, send, show, handed = null, onHanded, onTap }: {
   part: StoryPart;
   pictures?: StoryFile[];
+  /** The party, by slug: the chips that say who gets it (F-169). */
+  party?: string[];
   /** Who gets it: empty means the whole party, as the handouts desk reads it (F-163). */
   to?: string[];
+  changeTo?: (to: string[]) => void;
   send?: Sender;
   /** Throws the item on the television — only when the GM asks for it. */
   show?: (item: SceneHandout) => void;
@@ -238,6 +295,9 @@ export function StoryScene({ part, pictures = [], to = [], send, show, handed = 
       </div>
       <aside className="story-near" aria-label="Роздатки цієї частини">
         <h4>Роздатки цієї частини — {mine.length}</h4>
+        {send !== undefined && changeTo !== undefined && party.length > 0 && (
+          <ToChoice party={party} to={to} change={changeTo} />
+        )}
         {mine.length === 0 && (
           <p className="hint">
             Напиши назву картинки в тексті частини — і вона стане тут. Текст у трьох лапках
@@ -271,35 +331,67 @@ export function StoryScene({ part, pictures = [], to = [], send, show, handed = 
             )}
           </div>
         ))}
-        {send !== undefined && (
+        {send !== undefined && changeTo === undefined && (
           <small className="story-near-to">Кому: {to.length === 0 ? 'усім' : to.map(nameOf).join(', ')}</small>
         )}
-        {rest.length > 0 && <Pictures pictures={rest} show={show} summary={`Решта картинок — ${rest.length}`} />}
+        {rest.length > 0 && (
+          <Pictures
+            pictures={rest}
+            show={show}
+            send={send}
+            to={to}
+            handed={handed}
+            onHanded={onHanded}
+            summary={`Решта картинок — ${rest.length}`}
+          />
+        )}
       </aside>
     </>
   );
 }
 
-/** The folder's pictures as thumbnails; a click throws one on the television. */
-function Pictures({ pictures, show, summary }: {
+/**
+ * The rest of the folder's pictures. A press on the picture throws it on the television,
+ * a press on the button hands it to the phones — one press either way (F-169), without
+ * the trip through the full-screen layer that F-168 took out of the part's own handouts.
+ */
+function Pictures({ pictures, show, send, to = [], handed = null, onHanded, summary }: {
   pictures: StoryFile[];
   show?: (item: SceneHandout) => void;
+  send?: Sender;
+  to?: string[];
+  handed?: Handed | null;
+  onHanded?: (handed: Handed) => void;
   summary: string;
 }): JSX.Element {
+  const asHandout = (p: StoryFile): SceneHandout =>
+    ({ key: p.name, kind: 'picture', title: pictureTitle(p.name), path: p.name, why: 'з теки' });
   return (
     <details className="story-pics">
       <summary>{summary}</summary>
       <div className="story-thumbs">
         {pictures.map((p) => (
-          <button
-            key={p.name}
-            type="button"
-            title={p.name}
-            onClick={() => show?.({ key: p.name, kind: 'picture', title: pictureTitle(p.name), path: p.name, why: 'з теки' })}
-          >
-            <img src={pictureUrl(p.name)} alt={pictureTitle(p.name)} loading="lazy" />
-            <span>{pictureTitle(p.name)}</span>
-          </button>
+          <div className="story-thumb" key={p.name}>
+            <button
+              type="button"
+              className="story-thumb-show"
+              title={p.name}
+              onClick={() => show?.(asHandout(p))}
+            >
+              <img src={pictureUrl(p.name)} alt={pictureTitle(p.name)} loading="lazy" />
+              <span>{pictureTitle(p.name)}</span>
+            </button>
+            {send !== undefined && (
+              <button
+                type="button"
+                className="story-send"
+                onClick={() => onHanded?.({ at: p.name, text: handOver(asHandout(p), to, send) })}
+              >
+                На телефони
+              </button>
+            )}
+            {handed !== null && handed.at === p.name && <small className="story-handed">{handed.text}</small>}
+          </div>
         ))}
       </div>
     </details>
@@ -366,7 +458,7 @@ export function Story({ party = [], send }: {
   // Escape closes the television, the same key the standalone screen uses.
   useEffect(() => {
     if (big === null) return undefined;
-    const off = (e: KeyboardEvent): void => { if (e.key === 'Escape') setBig(null); };
+    const off = (e: KeyboardEvent): void => { if (closesBig(e.key)) setBig(null); };
     window.addEventListener('keydown', off);
     return () => window.removeEventListener('keydown', off);
   }, [big]);
@@ -415,7 +507,15 @@ export function Story({ party = [], send }: {
       {/* With a part open the pictures stand beside it (F-168); with no text file in the
           folder at all they would be unreachable, so then the old list stays. */}
       {parts.length === 0 && pictures.length > 0 && (
-        <Pictures pictures={pictures} show={throwBig} summary={`Картинки — ${pictures.length}. Клік кидає на весь екран`} />
+        <Pictures
+          pictures={pictures}
+          show={throwBig}
+          send={send}
+          to={to}
+          handed={handed}
+          onHanded={setHanded}
+          summary={`Картинки — ${pictures.length}`}
+        />
       )}
 
       {list !== null && list.problem !== null && (
@@ -447,7 +547,9 @@ export function Story({ party = [], send }: {
             <StoryScene
               part={here}
               pictures={pictures}
+              party={party}
               to={to}
+              changeTo={setTo}
               send={send}
               show={throwBig}
               handed={handed}
@@ -464,18 +566,9 @@ export function Story({ party = [], send }: {
             : <pre>{big.value}</pre>}
           {send !== undefined && (
             <div className="story-hand" onClick={(e) => e.stopPropagation()}>
-              <span className="story-hand-to">Кому:</span>
-              {party.map((slug) => (
-                <label key={slug}>
-                  <input
-                    type="checkbox"
-                    checked={to.includes(slug)}
-                    onChange={(e) => setTo(e.target.checked ? [...to, slug] : to.filter((x) => x !== slug))}
-                  />
-                  {nameOf(slug)}
-                </label>
-              ))}
-              <small>{to.length === 0 ? 'нікого не позначено — отримають усі' : `лише: ${to.map(nameOf).join(', ')}`}</small>
+              {/* The same chips as in the panel (F-169), so the choice is one thing in
+                  two places and carries over between handouts. */}
+              <ToChoice party={party} to={to} change={setTo} />
               <button
                 type="button"
                 className="story-send"
