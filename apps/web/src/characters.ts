@@ -32,4 +32,5 @@ export const LABELS: Record<StateField, string> = {
   holotableAlignment: 'Схильність',
   holotableCreditsGiven: 'Кредити від майстра',
   holotableCreditsTaken: 'Кредити, забрані майстром',
+  holotableAmmoUsed: 'Набої',
 };

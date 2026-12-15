@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -1068,7 +1068,16 @@ export function PhoneScreen({
               <DeathSavesBlock state={state} roll={(value) => controls.current?.deathSave(character, value)} />
             )}
             {sheet !== undefined && <AbilitiesPanel sheet={sheet} />}
-            {sheet !== undefined && <WeaponsPanel sheet={sheet} counts={counts} />}
+            {sheet !== undefined && (
+              <WeaponsPanel
+                sheet={sheet}
+                counts={counts}
+                state={state}
+                inventory={inventoryOf(sheet.equipment, snapshot.homebrew[character] ?? [], state.holotableItemsAdded, state.holotableItemsUsed)}
+                change={(changes, note, base) => controls.current?.sendChange(character, changes, note, base)}
+                spendCell={(item) => controls.current?.useItem(character, item, true)}
+              />
+            )}
             <h2>Мій стан</h2>
             <Managed
               state={state}
@@ -1503,12 +1512,72 @@ function AttackHintLine({ sheet, index }: { sheet: SheetSummary; index: number }
 }
 
 /**
+ * One weapon's magazine (F-181): how many shots are left, a press for a shot and a press
+ * to reload. The app counts and shows; the person presses (ADR 0007), because only they
+ * know whether the trigger was actually pulled.
+ *
+ * Reloading spends a cell out of the pack and says which one on the button, so a guess
+ * about which cell this weapon takes is a guess the player can see and refuse.
+ */
+export function Magazine({ row, state = {}, change, spendCell }: {
+  row?: AmmoRow;
+  state?: CharacterState;
+  change?: (changes: CharacterState, note: string, base?: CharacterState) => void;
+  /**
+   * Spending the cell goes through "use item", not through a plain change: a player may
+   * not write their own inventory (F-067, F-104), and the server rightly refuses it.
+   */
+  spendCell?: (item: string) => void;
+}): JSX.Element | null {
+  if (row === undefined) return null;
+  const used = state.holotableAmmoUsed;
+  const map = typeof used === 'object' && used !== null && !Array.isArray(used) ? used as Record<string, number> : {};
+  // What was on the screen when the button was pressed, so two people shooting two
+  // different weapons at once do not overwrite each other (F-045).
+  const base: CharacterState = { holotableAmmoUsed: { ...map } };
+  const spend = (): void => {
+    change?.({ holotableAmmoUsed: { ...map, [row.weapon]: row.used + 1 } }, `постріл: ${row.weapon}`, base);
+  };
+  const reload = (): void => {
+    const cell = row.cell;
+    change?.({ holotableAmmoUsed: { ...map, [row.weapon]: 0 } },
+      cell === null ? `перезарядив ${row.weapon}` : `перезарядив ${row.weapon}: ${cell.name}`, base);
+    if (cell !== null) spendCell?.(cell.name);
+  };
+  return (
+    <span className={row.left === 0 ? 'magazine empty' : 'magazine'}>
+      <b>набої {row.left}</b>/{row.max}
+      {row.left === 0 && <i>порожньо — перезарядься</i>}
+      {change !== undefined && (
+        <>
+          <button type="button" disabled={row.left === 0} onClick={spend}>постріл</button>
+          <button type="button" disabled={row.used === 0} onClick={reload}>
+            {row.cell === null ? 'перезарядити' : `перезарядити · ${row.cell.name}`}
+          </button>
+        </>
+      )}
+      {change !== undefined && row.cell === null && row.used > 0 && <i>комірки в пакунку немає — лише лічильник</i>}
+    </span>
+  );
+}
+
+/**
  * The weapons on the phone's sheet tab (F-120): each with its dice and, part by part, what
  * the player adds. With the player counting there is no sum — they keep track themselves.
  */
-export function WeaponsPanel({ sheet, counts }: { sheet: SheetSummary; counts: WhoCounts }): JSX.Element | null {
+export function WeaponsPanel({ sheet, counts, state = {}, inventory = [], change, spendCell }: {
+  sheet: SheetSummary;
+  counts: WhoCounts;
+  /** For the magazines (F-181): how many shots are already out of each weapon. */
+  state?: CharacterState;
+  /** The pack, so a reload can spend a real cell and say which one (F-181). */
+  inventory?: InventoryRow[];
+  change?: (changes: CharacterState, note: string, base?: CharacterState) => void;
+  spendCell?: (item: string) => void;
+}): JSX.Element | null {
   const term = useTerm();
   if (sheet.attacks.length === 0) return null;
+  const magazines = ammoOf(sheet.attacks, state.holotableAmmoUsed, inventory);
   return (
     <section className="ds-panel weapons-panel">
       <h2 className="ds-label">Зброя</h2>
@@ -1520,6 +1589,12 @@ export function WeaponsPanel({ sheet, counts }: { sheet: SheetSummary; counts: W
               <small> d20 · шкода {diceOnly(a.damageDice ?? a.damage)} {term('damage', a.damageType ?? '')}</small>
               {counts === 'app' && <small> · разом {signed(a.toHit)}</small>}
             </span>
+            <Magazine
+              row={magazines.find((m) => m.weapon === a.name)}
+              state={state}
+              change={change}
+              {...(spendCell === undefined ? {} : { spendCell })}
+            />
             <AttackHintLine sheet={sheet} index={i} />
             <WeaponPartsLine parts={sheet.weaponParts?.find((w) => w.weapon === a.name)?.parts} />
           </li>
@@ -4392,6 +4467,9 @@ export function Card({
                     {a.damageDice} <TermLink kind="damage" english={a.damageType}>{term('damage', a.damageType)}</TermLink>
                   </>
                 )}
+                {/* The magazine, so the GM sees an empty blaster before the player says so
+                    (F-181). The card shows it; pressing belongs to the player. */}
+                <Magazine row={ammoOf(sheet.attacks, state.holotableAmmoUsed).find((m) => m.weapon === a.name)} />
               </span>
             </li>
           ))}

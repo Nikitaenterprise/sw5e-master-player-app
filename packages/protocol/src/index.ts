@@ -284,6 +284,10 @@ export const STATE_FIELDS = [
   // balance is the sheet's own credits (as sw5e.com wrote them) plus given minus taken.
   'holotableCreditsGiven',
   'holotableCreditsTaken',
+  // Shots fired out of the weapon's magazine, by the weapon's name (F-181). What is left
+  // is the book's "reload N" minus this; reloading sets it back to zero. The magazine
+  // size itself is never stored — it is the weapon's own property (ADR 0003).
+  'holotableAmmoUsed',
 ] as const;
 
 /** The reference's lists for the GM's tabs (F-122). */
@@ -886,6 +890,87 @@ export interface TurnAction {
 }
 
 /** One line of a character's things (F-104): what the sheet has, what the GM added, what is left. */
+// ─────────────────────────────────────────────────────────────────────────────
+// Ammunition (F-181). The books give a blaster a magazine — "reload 16" — and the app
+// never had the idea at all: not a field, not a counter, nothing to press. The owner's
+// note after the first real game says the ammunition count never changed, and it is
+// true, because there was nothing to change.
+//
+// The app counts, the person presses (ADR 0007): a shot is one press, a reload is one
+// press, and neither happens by guessing what a roll meant.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** A "thing → how many" map out of a state field, or an empty one. */
+function counts(value: StateValue | undefined): Record<string, number> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, number>) : {};
+}
+
+/** "reload 16" → 16. A weapon the books give no magazine → null. */
+export function magazineOf(properties: string[]): number | null {
+  for (const property of properties) {
+    const found = /^\s*reload\s+(\d+)/i.exec(property);
+    if (found !== null) return Number(found[1]);
+  }
+  return null;
+}
+
+/** "power cell (range 50/200)" → "power cell": what the weapon is loaded with. */
+export function ammoTypeOf(properties: string[]): string | null {
+  for (const property of properties) {
+    const found = /^\s*(.+?)\s*\(range\s/i.exec(property);
+    if (found !== null && found[1] !== undefined && found[1].trim() !== '') return found[1].trim().toLowerCase();
+  }
+  return null;
+}
+
+/**
+ * Which thing in the pack a reload spends. The weapon's own words first ("power cell" →
+ * "Power cell"), and failing that anything of that family left in the pack — a cryo
+ * pistol is reloaded with the cryo cells the character actually carries. The name is
+ * shown on the button, so a guess is a guess the player can see.
+ */
+export function cellFor(ammoType: string | null, inventory: InventoryRow[]): InventoryRow | null {
+  if (ammoType === null) return null;
+  const left = inventory.filter((row) => row.left > 0);
+  const exact = left.find((row) => row.name.toLowerCase().includes(ammoType));
+  if (exact !== undefined) return exact;
+  const word = ammoType.split(/\s+/).at(-1) ?? ammoType;
+  return left.find((row) => row.name.toLowerCase().includes(word)) ?? null;
+}
+
+/** One weapon's magazine right now (F-181). Computed from the sheet and the state. */
+export interface AmmoRow {
+  weapon: string;
+  max: number;
+  used: number;
+  left: number;
+  /** What a reload spends, when the pack holds anything of the kind. */
+  cell: InventoryRow | null;
+}
+
+/** The magazines of every weapon that has one, in the order of the sheet's attacks. */
+export function ammoOf(
+  attacks: { name: string; properties: string[] }[],
+  used: StateValue | undefined,
+  inventory: InventoryRow[] = [],
+): AmmoRow[] {
+  const counted = counts(used);
+  const rows: AmmoRow[] = [];
+  for (const attack of attacks) {
+    const max = magazineOf(attack.properties);
+    if (max === null) continue;
+    const spent = Math.min(Math.max(counted[attack.name] ?? 0, 0), max);
+    rows.push({
+      weapon: attack.name,
+      max,
+      used: spent,
+      left: max - spent,
+      cell: cellFor(ammoTypeOf(attack.properties), inventory),
+    });
+  }
+  return rows;
+}
+
 export interface InventoryRow {
   name: string;
   key: string;
@@ -1802,7 +1887,7 @@ function checkFields(changes: Record<string, unknown>): CharacterState | string 
       const problem = checkDeathSaves(value);
       if (problem !== null) return problem;
       checked[field] = value as HitDiceUsed;
-    } else if (field === 'holotableItemsUsed' || field === 'holotableItemsAdded') {
+    } else if (field === 'holotableItemsUsed' || field === 'holotableItemsAdded' || field === 'holotableAmmoUsed') {
       const problem = checkItemsUsed(value);
       if (problem !== null) return problem;
       checked[field] = value as HitDiceUsed;

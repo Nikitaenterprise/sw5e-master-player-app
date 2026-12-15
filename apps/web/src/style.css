@@ -609,6 +609,19 @@ a.ref-link:hover { color: var(--accent); }
 .enemy-notes { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .3rem; font-size: .78rem; color: var(--muted); }
 .enemy-notes i { font-style: normal; font-weight: 600; color: var(--text); }
 
+/* The magazine of a weapon (F-181): the count, and the two presses beside it. */
+.magazine { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; margin-left: .4rem; font-size: .8rem; color: var(--muted); }
+.magazine b { color: var(--text); font-family: var(--f-num); }
+.magazine.empty b { color: var(--alert); }
+.magazine i { font-style: normal; color: var(--alert); font-size: .76rem; }
+.magazine button {
+  padding: 7px 9px; min-height: 34px;
+  font: 600 12.5px/1 var(--f-body); color: var(--text);
+  background: var(--tile); border: 1px solid var(--border); cursor: pointer;
+}
+.magazine button:disabled { color: var(--muted); background: none; cursor: default; }
+@media (max-width: 600px) { .magazine button { min-height: 44px; } }
+
 /* ── Conditions on participants (F-056) ────────────────────────────────── */
 .conditions-edit { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; margin-top: .4rem; font-size: .8rem; }
 .conditions-edit .cond {
