@@ -93,6 +93,7 @@ import {
   HISTORY_LIMIT,
   creditsOf,
   inventoryOf,
+  parseCombatNote,
   parseCombatStart,
   parseEnemyShipsAdd,
   parseRawChoice,
@@ -1048,6 +1049,27 @@ export async function start(
         ...(who.character === undefined ? {} : { character: who.character }),
       });
       const kind = (data as { type?: unknown }).type;
+
+      // What happened on a turn that left no trace (F-183): the GM's own words, after
+      // the fact. The app never guesses them (ADR 0007).
+      if (kind === 'combat-note') {
+        if (who.role !== 'gm') {
+          send(socket, { type: 'refused', reason: 'записує хід майстер' });
+          return;
+        }
+        const note = parseCombatNote(data);
+        if (typeof note === 'string') {
+          send(socket, { type: 'refused', reason: note });
+          return;
+        }
+        const written = combat.note(authorOf(), note.turn, note.round, note.what);
+        if (typeof written === 'string') {
+          send(socket, { type: 'refused', reason: written });
+          return;
+        }
+        broadcastCombat();
+        return;
+      }
 
       // The fight (F-054). The GM runs it: starts it, moves the turn, ends it. A roll is
       // the one thing a player sends, and only for their own character — with the GM

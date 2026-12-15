@@ -146,6 +146,7 @@ export type ToServer =
   | CombatStart
   | CombatRoll
   | CombatTurn
+  | CombatNote
   | CombatEnd
   | CountsSet
   | EnemiesAdd
@@ -2387,6 +2388,13 @@ export interface CombatState {
   lastAttack?: LastAttack;
   /** The last thing thrown at the enemy, until the GM is done with it (F-149). */
   lastThrow?: ThrownItem;
+  /**
+   * When each turn of this fight began (F-183), in the order they were taken. The log
+   * has it already — this carries it to the GM's screen, so an empty turn can be seen.
+   */
+  turns?: { id: string; round: number; at: number }[];
+  /** What the GM wrote down about a turn after the fact (F-183), by "<round>:<id>". */
+  noted?: Record<string, string>;
 }
 
 /** One attack roll from a phone: what came up, what the person made of it, and our sum. */
@@ -2553,7 +2561,9 @@ export type CombatEventType =
   // F-124: enemy ships come into a space fight; a ship's state after a hit.
   | 'combat.enemy-ships-added' | 'combat.enemy-ship'
   // F-149: a thing thrown at the enemy, and the GM saying he is done with it.
-  | 'combat.thrown' | 'combat.throw-done';
+  | 'combat.thrown' | 'combat.throw-done'
+  // F-183: what happened on a turn, written down after the fact by the GM.
+  | 'combat.noted';
 
 /**
  * A combat line of the log (ADR 0002), living in the same file as the state lines and
@@ -2606,6 +2616,63 @@ export interface CombatEvent {
   /** combat.enemy-effects: the list before and after — the pair that makes undo free. */
   effectsFrom?: HolotableEffect[];
   effectsTo?: HolotableEffect[];
+  /**
+   * combat.noted (F-183): what the GM says happened on a turn that left no trace, and
+   * whose turn in which round it was. An empty `what` takes the note back — the log is
+   * only ever appended to (ADR 0002).
+   */
+  what?: string;
+}
+
+/** GM → server: write down what happened on a turn that left no trace (F-183). */
+export interface CombatNote {
+  type: 'combat-note';
+  /** Whose turn, by the fighter's id in the order. */
+  turn: string;
+  round: number;
+  /** What happened, in a few words. Empty takes the note back. */
+  what: string;
+}
+
+export function parseCombatNote(data: unknown): CombatNote | string {
+  if (typeof data !== 'object' || data === null) return 'запис не обʼєкт';
+  const o = data as Record<string, unknown>;
+  if (o['type'] !== 'combat-note') return 'не запис ходу';
+  const turn = o['turn'];
+  const round = o['round'];
+  const what = o['what'];
+  if (typeof turn !== 'string' || turn === '') return 'не вказано, чий хід';
+  if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) return 'раунд — ціле число від 1';
+  if (typeof what !== 'string' || what.length > 80) return 'запис — до 80 знаків';
+  return { type: 'combat-note', turn, round, what: what.trim() };
+}
+
+/** Where a turn's trail is kept, in the state and in the notes: "<round>:<fighter id>". */
+export const turnKey = (round: number, fighter: string): string => `${String(round)}:${fighter}`;
+
+/**
+ * Which turns of this fight left no trace (F-183). Eleven of the twelve turns of the
+ * first real fight left none: the app cannot know what a player said out loud, and must
+ * not guess it (ADR 0007) — but it never showed that the turn had gone by empty either,
+ * and at the end of the evening there was nothing to count the spending from.
+ *
+ * A turn counts as written down when something of that fighter's landed in it: an attack
+ * typed on the phone, a change to their sheet, or the GM's own note after the fact.
+ */
+export function emptyTurn(
+  combat: { turns?: { id: string; round: number; at: number }[]; noted?: Record<string, string> },
+  fighter: { id: string; character?: string },
+  round: number,
+  events: { at: number; character?: string }[] = [],
+): boolean {
+  if ((combat.noted ?? {})[turnKey(round, fighter.id)] !== undefined) return false;
+  const turns = combat.turns ?? [];
+  const at = turns.findIndex((t) => t.id === fighter.id && t.round === round);
+  if (at === -1) return false;
+  const from = turns[at]?.at ?? 0;
+  const until = turns[at + 1]?.at ?? Number.MAX_SAFE_INTEGER;
+  const slug = fighter.character ?? '';
+  return !events.some((e) => e.character === slug && e.at >= from && e.at < until);
 }
 
 /** A line of the log: character state, the fight, a handout, an NPC, the scene. */

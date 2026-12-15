@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, poolLeft, spendFor, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -631,6 +631,8 @@ export function GmScreen({
             throwDone={() => controls.current?.throwDone()}
             generate={(difficulty, options) => controls.current?.generateEncounter(difficulty, options)}
             proposal={snapshot.encounter}
+            events={snapshot.events}
+            note={(turn, round, what) => controls.current?.noteTurn(turn, round, what)}
           />
         )}
 
@@ -2831,6 +2833,46 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
 }
 
 /** One line of the turn order: who, what they rolled, and whether it is their turn. */
+/** What one press of the trail writes down (F-183). The app never guesses these. */
+export const TURN_NOTES = ['атакував', 'застосував силу', 'нічого'] as const;
+
+/**
+ * Whether anything was written down on this fighter's turn, and a way to say what was
+ * (F-183). Eleven of the twelve turns of the first real fight left no trace at all: the
+ * table says what it does out loud, and the app must not invent a roll or a damage for
+ * it (ADR 0007). What it can do is show the gap and take the GM's own words.
+ */
+export function TurnTrail({ fighter, combat, events = [], note }: {
+  fighter: Fighter;
+  combat: CombatState;
+  events?: { at: number; character?: string }[];
+  note?: (turn: string, round: number, what: string) => void;
+}): JSX.Element | null {
+  const round = combat.round;
+  const said = (combat.noted ?? {})[turnKey(round, fighter.id)];
+  const started = (combat.turns ?? []).some((t) => t.id === fighter.id && t.round === round);
+  if (!started) return null;
+  if (said !== undefined) {
+    return (
+      <span className="turn-trail said">
+        {said}
+        {note !== undefined && (
+          <button type="button" onClick={() => note(fighter.id, round, '')}>прибрати</button>
+        )}
+      </span>
+    );
+  }
+  if (!emptyTurn(combat, fighter, round, events)) return null;
+  return (
+    <span className="turn-trail empty">
+      нічого не записано
+      {note !== undefined && TURN_NOTES.map((what) => (
+        <button key={what} type="button" onClick={() => note(fighter.id, round, what)}>{what}</button>
+      ))}
+    </span>
+  );
+}
+
 function OrderRow({
   fighter,
   current,
@@ -2840,6 +2882,9 @@ function OrderRow({
   setConditions,
   setEffects,
   conditionChoices,
+  combat,
+  events = [],
+  note,
 }: {
   fighter: Fighter;
   current: boolean;
@@ -2849,6 +2894,10 @@ function OrderRow({
   setConditions?: (enemy: string, list: string[]) => void;
   setEffects?: (enemy: string, list: HolotableEffect[]) => void;
   conditionChoices?: string[];
+  /** The fight itself and what happened in it, for the empty-turn line (F-183). */
+  combat?: CombatState;
+  events?: { at: number; character?: string }[];
+  note?: (turn: string, round: number, what: string) => void;
 }): JSX.Element {
   const term = useTerm();
   const who = fighterName(fighter, term);
@@ -2867,6 +2916,7 @@ function OrderRow({
       <span className="who">
         {enemy && fighter.enemy !== undefined ? <TermLink kind="monster" english={fighter.monster ?? ''}>{who}</TermLink> : who}
       </span>
+      {combat !== undefined && !enemy && <TurnTrail fighter={fighter} combat={combat} events={events} {...(note === undefined ? {} : { note })} />}
       {fighter.roll === null ? (
         <RollInput
           label={`Кидок ініціативи за ${who}`}
@@ -3054,9 +3104,15 @@ export function CombatBoard({
   throwDone,
   generate,
   proposal,
+  events = [],
+  note,
 }: {
   combat: CombatState | null;
   start: (space?: boolean) => void;
+  /** The log as the GM already has it, to see which turns left a trace (F-183). */
+  events?: { at: number; character?: string }[];
+  /** Writing down what happened on a turn, after the fact (F-183). GM only. */
+  note?: (turn: string, round: number, what: string) => void;
   roll: (character: string, value: number, said?: number) => void;
   move: (direction: 'next' | 'back') => void;
   end: (clear?: { character: string; condition: string }[]) => void;
@@ -3134,6 +3190,9 @@ export function CombatBoard({
                 fighter={f}
                 current={f.id === combat.turn}
                 roll={roll}
+                combat={combat}
+                events={events}
+                {...(note === undefined ? {} : { note })}
                 {...(damageEnemy === undefined ? {} : { damage: damageEnemy })}
                 {...(removeEnemy === undefined ? {} : { remove: removeEnemy })}
                 {...(setEnemyConditions === undefined ? {} : { setConditions: setEnemyConditions })}

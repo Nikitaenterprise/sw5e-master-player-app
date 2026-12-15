@@ -267,6 +267,8 @@ export interface Controls {
   attackRoll: (character: string, weapon: string, roll: number, said?: number) => void;
   /** "Turn over" from the phone (F-057). */
   turnDone: () => void;
+  /** Write down what happened on a turn that left no trace (F-183). GM only. */
+  noteTurn: (turn: string, round: number, what: string) => void;
   /** A death saving throw (F-058). */
   deathSave: (character: string, roll: number, said?: number) => void;
   /** Use a homebrew item; `spend: false` — the GM puts its effects on without using one up (F-067). */
@@ -732,6 +734,11 @@ export function connect(
     turnDone: () => {
       if (socket?.readyState !== 1) return;
       const message: ToServer = { type: 'turn-done' };
+      socket.send(JSON.stringify(message));
+    },
+    noteTurn: (turn, round, what) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'combat-note', turn, round, what };
       socket.send(JSON.stringify(message));
     },
     setEnemyConditions: (enemy, conditions) => {

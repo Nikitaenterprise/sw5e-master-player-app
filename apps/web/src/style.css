@@ -609,6 +609,17 @@ a.ref-link:hover { color: var(--accent); }
 .enemy-notes { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin-top: .3rem; font-size: .78rem; color: var(--muted); }
 .enemy-notes i { font-style: normal; font-weight: 600; color: var(--text); }
 
+/* An empty turn, and the GM's own words about it (F-183). */
+.turn-trail { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem .35rem; font-size: .76rem; }
+.turn-trail.empty { color: var(--muted); }
+.turn-trail.said { color: var(--ok); }
+.turn-trail button {
+  padding: 5px 8px; min-height: 30px;
+  font: 500 11.5px/1 var(--f-body); color: var(--muted);
+  background: none; border: 1px solid var(--border); cursor: pointer;
+}
+.turn-trail button:hover { color: var(--text); border-color: var(--gold); }
+
 /* One press pays for a power or a maneuver (F-182): the target, the button, what is left. */
 .spend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; margin-top: .25rem; }
 .spend select { font: 500 13px/1 var(--f-body); padding: 7px 8px; min-height: 36px; color: var(--text); background: var(--tile); border: 1px solid var(--border); }

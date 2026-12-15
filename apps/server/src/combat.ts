@@ -40,6 +40,7 @@ import {
   type SheetSummary,
   type ThrownItem,
   type WhoCounts,
+  turnKey,
 } from '@holotable/protocol';
 import type { Log } from './log.js';
 
@@ -70,6 +71,12 @@ export class CombatTracker {
   /** The last thing thrown, until the GM says he is done with it (F-149). */
   private thrown: ThrownItem | null = null;
 
+  /** When each turn of this fight began, in order (F-183). Replayed from the log. */
+  private turns: { id: string; round: number; at: number }[] = [];
+
+  /** What the GM wrote about a turn after the fact (F-183), by "<round>:<fighter id>". */
+  private readonly noted = new Map<string, string>();
+
   constructor(
     private readonly log: Log,
     private readonly sheets: Record<string, SheetSummary>,
@@ -92,6 +99,9 @@ export class CombatTracker {
       ...(this.space ? { space: true } : {}),
       ...(this.attack === null ? {} : { lastAttack: this.lastAttackView(this.attack) }),
       ...(this.thrown === null ? {} : { lastThrow: this.thrown }),
+      // When each turn began, and what the GM wrote about it afterwards (F-183).
+      turns: [...this.turns],
+      noted: Object.fromEntries(this.noted),
       order: initiativeOrder([
         ...this.characters.map((slug) => this.fighterOf(slug)),
         ...[...this.enemies.keys()].map((id) => this.enemyOf(id)),
@@ -146,6 +156,18 @@ export class CombatTracker {
       return to.turn === null ? 'ніхто ще не кинув ініціативу' : 'це початок бою, назад нікуди';
     }
     return this.write({ type: 'combat.turn', author, turn: to.turn, round: to.round });
+  }
+
+  /**
+   * The GM writes down what happened on a turn that left no trace (F-183). The app does
+   * not guess it: eleven of the twelve turns of the first real fight were silent because
+   * the table said what it did out loud, and that is allowed (ADR 0007). An empty `what`
+   * takes the note back, by a line of its own — the log is only appended to.
+   */
+  note(author: Author, turn: string, round: number, what: string): CombatEvent | string {
+    if (!this.fighting) return 'бою немає';
+    if (!this.turns.some((t) => t.id === turn && t.round === round)) return 'такого ходу в цьому бою не було';
+    return this.write({ type: 'combat.noted', author, turn, round, what });
   }
 
   /** The fight is over. Hit points, pools and conditions stay exactly as they are. */
@@ -581,6 +603,9 @@ export class CombatTracker {
         this.characters = [...(event.characters ?? [])];
         this.rolls.clear();
         this.enemies.clear();
+        // A new fight starts with an empty trail (F-183).
+        this.turns = [];
+        this.noted.clear();
         this.turn = null;
         this.round = 1;
         break;
@@ -595,7 +620,17 @@ export class CombatTracker {
       case 'combat.turn':
         this.turn = event.turn ?? null;
         if (event.round !== undefined) this.round = event.round;
+        // The trail of turns (F-183): the log already says when each one began.
+        if (event.turn !== undefined && event.turn !== null) {
+          this.turns.push({ id: event.turn, round: event.round ?? this.round, at: event.at });
+        }
         break;
+      case 'combat.noted': {
+        const key = turnKey(event.round ?? this.round, event.turn ?? '');
+        if ((event.what ?? '') === '') this.noted.delete(key);
+        else this.noted.set(key, String(event.what));
+        break;
+      }
       case 'combat.enemies-added':
         for (const e of event.enemies ?? []) {
           this.enemies.set(e.id, {
