@@ -2,8 +2,13 @@
 //
 // From the first MVP pass (28.11.2026): "the GM's UI is not full screen (laptop)" and "the
 // GM's screen follows the same rules as the players' screens". The page was one narrow
-// column of everything; now there are tabs on the left with the phone's names (and the
-// table's own), the feed on the right, and the fight as a strip at the top.
+// column of everything; now there are tabs with the phone's names (and the table's own),
+// the feed on the right, and the fight as a strip at the top.
+//
+// Where the tabs stand moved in F-185: they were a column on the left, they are a row on
+// top. What this file holds is what must be true either way — every tab is there, each one
+// carries its own work, and the GM's screen takes the whole width. The row itself, the
+// handle on the feed and the width it remembers are held by f185.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +40,7 @@ function gm(over: Partial<Snapshot> = {}, initialView?: string): string {
 }
 
 describe('F-102 · екран майстра на всю ширину й з тими самими вкладками', () => {
-  it('вкладки ліворуч — ті самі назви, що на телефоні, плюс «Партія» й «Стіл»', () => {
+  it('вкладки — ті самі назви, що на телефоні, плюс «Партія» й «Стіл»', () => {
     const text = gm();
     for (const tab of ['Партія', 'Бій', 'Сцена', 'Речі', 'Корабель', 'Роздатки', 'Стіл', 'Довідник']) {
       expect(text, `вкладка «${tab}»`).toContain(tab);
@@ -65,6 +70,8 @@ describe('F-102 · екран майстра на всю ширину й з ти
 
   it('на ноутбуці — уся ширина: жодного обмеження ширини для майстра', () => {
     expect(css).toMatch(/main\.gm \{ max-width: none; \}/);
-    expect(css).toMatch(/\.gm-layout \{ display: grid; grid-template-columns: 190px minmax\(0, 1fr\)/);
+    // Since F-185: the work takes everything the tabs and the feed do not, and the feed's
+    // width is a number the GM pulls — so what is held here is that nothing caps the GM.
+    expect(css).toMatch(/\.gm-layout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 10px var\(--feed/);
   });
 });

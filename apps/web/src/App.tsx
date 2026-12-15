@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
 import {
@@ -343,9 +343,130 @@ const GM_TABS: [GmView, string][] = [
 ];
 
 /**
- * The GM's screen (F-102): the whole width of the laptop, tabs down the left, the feed
- * down the right, the fight as a strip at the top. The same building blocks and the same
- * names as the phone — "the GM's screen follows the same rules" (canon, section 6).
+ * How wide the feed may be (F-185). The GM drags its left edge, so the numbers are the
+ * fence around that: narrower than the floor and the feed stops being readable, wider
+ * than the roof and it eats the work it is supposed to stand beside.
+ */
+export const FEED_WIDTH = { min: 240, start: 320, max: 560 } as const;
+
+/** The feed's width lives in this browser, like the place in the story (F-161). */
+const FEED_KEY = 'holotable-gm-feed';
+
+/**
+ * Keeps a width inside the fence, and on a narrow laptop leaves the work its own room:
+ * `room` is the window's width when there is one. Rounded, because half a pixel of feed
+ * is a blurred border and nothing else.
+ */
+export function clampFeed(px: number, room?: number): number {
+  const roof = room === undefined
+    ? FEED_WIDTH.max
+    : Math.max(FEED_WIDTH.min, Math.min(FEED_WIDTH.max, room - 520));
+  return Math.min(Math.max(Math.round(px), FEED_WIDTH.min), roof);
+}
+
+/** What the browser remembers, read back: anything that is not a width means "as usual". */
+export function feedFromMemory(said: string | null): number {
+  const asked = Number(said);
+  return said !== null && said.trim() !== '' && Number.isFinite(asked) && asked > 0
+    ? clampFeed(asked)
+    : FEED_WIDTH.start;
+}
+
+/** Where the edge should move to: the handle is on the LEFT, so pulling left widens. */
+export function feedAfterDrag(fromWidth: number, fromX: number, toX: number, room?: number): number {
+  return clampFeed(fromWidth + (fromX - toX), room);
+}
+
+/** The same move from the keyboard; null for a key that is not ours to take. */
+export function feedAfterKey(width: number, key: string, big: boolean, room?: number): number | null {
+  const step = big ? 48 : 16;
+  const to = key === 'ArrowLeft' ? width + step
+    : key === 'ArrowRight' ? width - step
+      : key === 'Home' ? FEED_WIDTH.max
+        : key === 'End' ? FEED_WIDTH.min
+          : null;
+  return to === null ? null : clampFeed(to, room);
+}
+
+function feedRemembered(): number {
+  try {
+    return feedFromMemory(localStorage.getItem(FEED_KEY));
+  } catch {
+    return FEED_WIDTH.start;
+  }
+}
+
+function rememberFeed(px: number): void {
+  try {
+    localStorage.setItem(FEED_KEY, String(px));
+  } catch {
+    // A browser with no storage still resizes the feed; it just forgets by morning.
+  }
+}
+
+const roomNow = (): number | undefined => (typeof window === 'undefined' ? undefined : window.innerWidth);
+
+/**
+ * The handle between the work and the feed (F-185): hold the left mouse button and pull,
+ * the way a modular window is resized. Arrows do the same from the keyboard, because the
+ * canon asks every control to be reachable that way, and a double click puts it back.
+ */
+function FeedGrip({ width, change, keep }: {
+  width: number;
+  /** While the mouse is moving: the number changes, nothing is written down yet. */
+  change: (px: number) => void;
+  /** On release, on a key, on a double click: this is the width to remember. */
+  keep: (px: number) => void;
+}): JSX.Element {
+  const pull = (e: ReactPointerEvent<HTMLDivElement>): void => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const fromX = e.clientX;
+    const fromWidth = width;
+    const room = roomNow();
+    let last = width;
+    const moved = (ev: PointerEvent): void => {
+      last = feedAfterDrag(fromWidth, fromX, ev.clientX, room);
+      change(last);
+    };
+    const let_go = (): void => {
+      window.removeEventListener('pointermove', moved);
+      window.removeEventListener('pointerup', let_go);
+      document.body.classList.remove('resizing');
+      keep(last);
+    };
+    document.body.classList.add('resizing');
+    window.addEventListener('pointermove', moved);
+    window.addEventListener('pointerup', let_go);
+  };
+  const typed = (e: ReactKeyboardEvent<HTMLDivElement>): void => {
+    const to = feedAfterKey(width, e.key, e.shiftKey, roomNow());
+    if (to === null) return;
+    e.preventDefault();
+    keep(to);
+  };
+  return (
+    <div
+      className="gm-grip"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Ширина стрічки: тягни мишкою або стрілками, подвійний клік — типова"
+      aria-valuenow={width}
+      aria-valuemin={FEED_WIDTH.min}
+      aria-valuemax={FEED_WIDTH.max}
+      tabIndex={0}
+      onPointerDown={pull}
+      onDoubleClick={() => keep(FEED_WIDTH.start)}
+      onKeyDown={typed}
+    />
+  );
+}
+
+/**
+ * The GM's screen (F-102): the whole width of the laptop, tabs in a row across the top
+ * (F-185), the feed down the right, the fight as a strip above the work. The same
+ * building blocks and the same names as the phone — "the GM's screen follows the same
+ * rules" (canon, section 6).
  */
 export function GmScreen({
   snapshot,
@@ -360,6 +481,12 @@ export function GmScreen({
   initialView?: GmView;
 }): JSX.Element {
   const [view, setView] = useState<GmView>(initialView);
+  // How wide the feed stands right now (F-185); the browser remembers it between games.
+  const [feed, setFeed] = useState<number>(feedRemembered);
+  const keepFeed = (px: number): void => {
+    setFeed(px);
+    rememberFeed(px);
+  };
   useTabInUrl(view);
   const combat = snapshot.combat;
   const current = combat?.order.find((f) => f.id === combat.turn);
@@ -390,7 +517,7 @@ export function GmScreen({
   };
 
   return (
-    <div className="gm-layout">
+    <div className="gm-layout" style={{ '--feed': `${String(feed)}px` } as CSSProperties}>
       {giving !== null && (
         <GiveItem
           party={party.map((slug) => ({ slug, name: snapshot.sheets[slug]?.name ?? name(slug) }))}
@@ -404,7 +531,7 @@ export function GmScreen({
           close={() => setGiving(null)}
         />
       )}
-      <nav className="gm-rail ds-glass" aria-label="Вкладки майстра">
+      <nav className="gm-tabs ds-glass" aria-label="Вкладки майстра">
         {GM_TABS.map(([id, label]) => (
           <button key={id} type="button" className={view === id ? 'on' : undefined} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
             {label}
@@ -649,6 +776,8 @@ export function GmScreen({
           </>
         )}
       </div>
+
+      <FeedGrip width={feed} change={setFeed} keep={keepFeed} />
 
       <aside className="gm-feed">
         <Feed

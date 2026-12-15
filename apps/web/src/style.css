@@ -1181,23 +1181,28 @@ main.player > header h1 { display: none; }
 .skill-list li.prof span { color: var(--text); font-weight: 600; }
 .skill-list li b { font-size: 15px; }
 
-/* ── The GM's screen (F-102): the whole laptop, tabs left, feed right ─────────── */
+/* ── The GM's screen (F-102): the whole laptop, tabs on top (F-185), feed right ──── */
 main.gm { max-width: none; }
-.gm-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(280px, 360px); gap: 20px; align-items: start; }
-.gm-rail {
-  position: sticky;
-  top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 8px;
+/* Three columns and two rows: the tabs run across the top, the work takes everything
+   that is left, and the feed's width is a number the GM pulls with the mouse (F-185). */
+.gm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10px var(--feed, 320px);
+  gap: 0 6px;
+  align-items: start;
+}
+.gm-tabs {
+  grid-column: 1 / -1; grid-row: 1;
+  display: flex; gap: 2px; align-items: stretch;
+  margin-bottom: 16px; padding: 4px 10px; overflow-x: auto;
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
-.gm-rail button, .gm-rail a {
+.gm-tabs button, .gm-tabs a {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  padding: 11px 10px;
+  padding: 11px 14px;
   min-height: 44px;
   background: none;
   border: 0;
@@ -1205,28 +1210,33 @@ main.gm { max-width: none; }
   font: 600 14px/1 var(--f-body);
   text-align: left;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   clip-path: none;
 }
-.gm-rail button.on { color: var(--text); background: linear-gradient(90deg, rgb(242 194 106 / .16), transparent); box-shadow: inset 2px 0 0 var(--gold); }
-.gm-rail .live { margin-left: auto; width: 8px; height: 8px; background: var(--alert); transform: rotate(45deg); box-shadow: 0 0 8px var(--alert); }
-.gm-rail a { margin-top: 8px; font-weight: 500; }
-.gm-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.gm-strip { width: 100%; border: 0; text-align: left; cursor: pointer; font: inherit; }
-.gm-strip span { flex: 1; font-size: 13px; }
-.gm-strip i { font-style: normal; font: 700 18px/1 var(--f-num); }
-.gm-feed { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; min-width: 0; }
-.gm .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-/* Narrower laptops: the feed goes under the work; a phone-wide window: tabs across the top. */
-@media (max-width: 1199px) {
-  .gm-layout { grid-template-columns: 170px minmax(0, 1fr); }
-  .gm-feed { grid-column: 2; position: static; max-height: none; }
+.gm-tabs button.on { color: var(--text); background: linear-gradient(180deg, rgb(242 194 106 / .16), transparent); box-shadow: inset 0 2px 0 var(--gold); }
+.gm-tabs .live { width: 8px; height: 8px; background: var(--alert); transform: rotate(45deg); box-shadow: 0 0 8px var(--alert); }
+.gm-tabs a { margin-left: auto; font-weight: 500; }
+.gm-main { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* The handle: a thin line that lights up under the mouse, full height beside the feed. */
+.gm-grip {
+  grid-column: 2; grid-row: 2;
+  position: sticky; top: 12px; height: calc(100dvh - 24px);
+  display: flex; justify-content: center;
+  cursor: col-resize; touch-action: none;
 }
-@media (max-width: 767px) {
+.gm-grip::before { content: ''; width: 2px; height: 100%; background: var(--border); }
+.gm-grip:hover::before, .gm-grip:focus-visible::before { background: var(--gold); }
+.gm-grip:focus-visible { outline: none; }
+/* While the edge is being pulled, nothing on the page selects itself by accident. */
+body.resizing { cursor: col-resize; user-select: none; }
+.gm-feed { grid-column: 3; grid-row: 2; position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; min-width: 0; }
+.gm .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+/* Narrower laptops: the feed goes under the work, and there is no edge left to pull. */
+@media (max-width: 1199px) {
   .gm-layout { grid-template-columns: minmax(0, 1fr); }
-  .gm-rail { position: static; flex-direction: row; overflow-x: auto; }
-  .gm-rail button, .gm-rail a { flex: none; }
-  .gm-feed { grid-column: 1; }
+  .gm-grip { display: none; }
+  .gm-feed { grid-column: 1; grid-row: 3; position: static; max-height: none; }
 }
 
 /* F-103: a number an effect changed is lit in the effect colour, and says where from. */
