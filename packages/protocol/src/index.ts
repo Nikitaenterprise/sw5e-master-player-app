@@ -3384,6 +3384,16 @@ export const ATTITUDE_RULE = { key: 'phb-adventuring', anchor: 'social-interacti
  */
 export const ATTITUDE_BRIEF_KEY = 'rule.attitude';
 
+/**
+ * Where the book answers "can I help with this check?" (F-173): the Working Together
+ * section of the ability scores chapter. A player at the table asks this out loud, so
+ * the sheet points at the rule instead of paraphrasing it.
+ */
+export const HELP_RULE = { key: 'phb-using-ability-scores', anchor: 'working-together' };
+
+/** The key the book's own sentence about helping travels under, like the attitude one. */
+export const HELP_BRIEF_KEY = 'rule.help';
+
 /** Every check a modifier may touch: any check at all, one skill, or one ability. */
 export const NPC_MODIFIER_TARGETS: string[] = [
   'all',

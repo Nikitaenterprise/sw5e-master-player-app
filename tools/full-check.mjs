@@ -178,6 +178,12 @@ try {
   await wait(gm, (g) => trandoshan(g) === undefined);
   const briefsMsg = gm.got.find((m) => m.type === 'briefs');
   ok('F-056 таблиця виснаження з книги приходить на екран', briefsMsg?.exhaustion?.length === 6 && briefsMsg.exhaustion[5] === 'Death');
+  ok('F-173 книжкове речення про допомогу приходить на телефон разом із підказками',
+    typeof briefsMsg?.briefs?.['rule.help'] === 'string' && /can only provide help/i.test(briefsMsg.briefs['rule.help']));
+  ok('F-173 у листі гравця всі вісімнадцять навичок, і володіння в них різного рівня',
+    sheets['nigra-4'].skills.length === 18
+      && sheets['nigra-4'].skills.find((k) => k.name === 'Stealth')?.proficiency === 'Proficient'
+      && sheets['nigra-4'].skills.find((k) => k.name === 'Technology')?.proficiency === 'Expertise');
   const lastCombat = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat;
   const turnNow = lastCombat(gm.got)?.turn;
   if (turnNow === 'sandra-vong') {

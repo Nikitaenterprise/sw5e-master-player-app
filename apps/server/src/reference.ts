@@ -12,7 +12,7 @@
 // rules text stays in English, as in the books.
 import { normalizeName, type Compendium, type CompendiumDoc, type ContentType } from '@holotable/compendium';
 import { FEATURE_TYPES } from './termIndex.js';
-import { anchorOf, termKey, ATTITUDE_RULE, type GlossaryRow, type RefDoc, type RefHit, type TermKind } from '@holotable/protocol';
+import { anchorOf, termKey, ATTITUDE_RULE, HELP_RULE, type GlossaryRow, type RefDoc, type RefHit, type TermKind } from '@holotable/protocol';
 import { monsterLine } from './catalog.js';
 
 export const TYPE_LABELS: Record<string, string> = {
@@ -431,6 +431,20 @@ export function attitudeSentence(compendium: Compendium): string | null {
   if (section === null) return null;
   const paragraph = section.split('\n').map((line) => line.trim())
     .find((line) => /attitude toward you/i.test(line));
+  return paragraph === undefined ? null : paragraph;
+}
+
+/**
+ * The book's own sentence about helping another character with a check (F-173), from the
+ * Working Together section. Read, not written out here: the player asks "can I help?",
+ * and the answer has to be the book's, not ours.
+ */
+export function helpSentence(compendium: Compendium): string | null {
+  const body = String(compendium.get('rule', HELP_RULE.key)?.['body'] ?? '');
+  const section = sectionText(body, HELP_RULE.anchor);
+  if (section === null) return null;
+  const paragraph = section.split('\n').map((line) => line.trim())
+    .find((line) => /can only provide help/i.test(line));
   return paragraph === undefined ? null : paragraph;
 }
 

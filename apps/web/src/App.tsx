@@ -16,8 +16,8 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, type TermMode } from '@holotable/protocol';
-import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, type TermMode } from '@holotable/protocol';
+import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useBriefs, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
 import { GlossaryEditor } from './GlossaryEditor.js';
@@ -1072,6 +1072,7 @@ export function PhoneScreen({
               <DeathSavesBlock state={state} roll={(value) => controls.current?.deathSave(character, value)} />
             )}
             {sheet !== undefined && <AbilitiesPanel sheet={sheet} />}
+            {sheet !== undefined && <SkillsPanel sheet={sheet} />}
             {sheet !== undefined && (
               <WeaponsPanel
                 sheet={sheet}
@@ -1111,7 +1112,6 @@ export function PhoneScreen({
                 send={(changes, note) => controls.current?.sendChange(character, changes, note, baseFor(state, changes))}
               />
             )}
-            {sheet !== undefined && <SkillsPanel sheet={sheet} />}
             <nav className="views">
               <a href="/?as=ref">Довідник: сили, предмети, правила →</a>
               <a href="/?choose">Інший персонаж →</a>
@@ -1763,21 +1763,49 @@ export function AbilitiesPanel({ sheet }: { sheet: SheetSummary }): JSX.Element 
   );
 }
 
-/** Skills, folded: long on a phone, looked up rather than read (F-101). */
+/** What each level of skill proficiency is called on screen, in a word (F-173). */
+const PROFICIENCY_MARK: Record<'Proficient' | 'Expertise', string> = {
+  Proficient: 'володію',
+  Expertise: 'експертиза',
+};
+
+/**
+ * Skills, open (F-173). They used to be folded (F-101), and folded is where the owner
+ * lost them: at the table on 13.12 the player read the sheet top to bottom, found no
+ * skills, and could not tell whether he was allowed to help another player's check.
+ * So: all eighteen without a press, and the two levels of proficiency named by a WORD,
+ * because the only signal before was bold text — which said nothing, and said the same
+ * for proficiency and for expertise.
+ */
 export function SkillsPanel({ sheet }: { sheet: SheetSummary }): JSX.Element {
   const term = useTerm();
+  const help = useBriefs()[HELP_BRIEF_KEY];
   return (
-    <details className="ds-panel skills">
-      <summary className="ds-label">Навички</summary>
+    <section className="ds-panel skills">
+      <h2 className="ds-label">Навички</h2>
       <ul className="skill-list">
         {sheet.skills.map((k) => (
-          <li key={k.name} className={k.proficiency === 'none' ? undefined : 'prof'}>
-            <span>{term('skill', k.name)}</span>
+          <li key={k.name} className={k.proficiency === 'none' ? 'skill' : k.proficiency === 'Expertise' ? 'skill exp' : 'skill prof'}>
+            <span className="skill-name"><TermLink kind="skill" english={k.name}>{term('skill', k.name)}</TermLink></span>
+            {k.proficiency !== 'none' && <em className="skill-mark">{PROFICIENCY_MARK[k.proficiency]}</em>}
             <b className="ds-num">{signed(k.modifier)}</b>
           </li>
         ))}
       </ul>
-    </details>
+      <p className="skill-legend">
+        <b>володію (Proficient)</b> — бонус володіння вже в числі;{' '}
+        <b>експертиза (Expertise)</b> — той самий бонус подвоєний. Допомогти іншому в
+        перевірці можна там, де впорався б і сам{' '}
+        <a
+          className="ref-link"
+          href={ruleUrl(HELP_RULE.key, HELP_RULE.anchor)}
+          {...(help === undefined ? {} : { title: help })}
+        >
+          (що каже книга)
+        </a>
+        .
+      </p>
+    </section>
   );
 }
 

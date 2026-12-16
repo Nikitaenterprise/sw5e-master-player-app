@@ -33,6 +33,7 @@ import {
   type SceneNote,
   type WeatherNow,
   ATTITUDE_BRIEF_KEY,
+  HELP_BRIEF_KEY,
   parseAttackRoll,
   parseDeathSave,
   deathSaveOutcome,
@@ -149,7 +150,7 @@ import { findPicture, listStory, readStory, storyDir } from './story.js';
 import { loadGlossary, loadSummaries, saveGlossary } from './glossary.js';
 import { loadTable, saveTable } from './table.js';
 import { buildTermCatalog, buildTermIndex, searchCatalog, shipTerms } from './termIndex.js';
-import { searchReference, presentDoc, resolveTerm, attitudeSentence, buildBriefs, exhaustionTable } from './reference.js';
+import { searchReference, presentDoc, resolveTerm, attitudeSentence, helpSentence, buildBriefs, exhaustionTable } from './reference.js';
 import { loadCompendium, CONTENT_TYPES, type ContentType } from '@holotable/compendium';
 
 const TERM_KINDS: readonly string[] = [
@@ -533,6 +534,9 @@ export async function start(
   // The book's own sentence about an NPC's attitude rides along with the term briefs (F-085).
   const attitudeLine = attitudeSentence(compendium);
   if (attitudeLine !== null) briefs[ATTITUDE_BRIEF_KEY] = attitudeLine;
+  // And the book's answer to "can I help with this check?" (F-173), for the skills panel.
+  const helpLine = helpSentence(compendium);
+  if (helpLine !== null) briefs[HELP_BRIEF_KEY] = helpLine;
   // What each level of exhaustion does, from the book's table (F-056).
   const exhaustion = exhaustionTable(compendium);
   // Who counts the modifiers, per character (F-064, ADR 0007). A plain file in state/,
