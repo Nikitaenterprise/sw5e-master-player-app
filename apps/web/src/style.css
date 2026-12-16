@@ -614,7 +614,8 @@ a.ref-link:hover { color: var(--accent); }
 .turn-trail.empty { color: var(--muted); }
 .turn-trail.said { color: var(--ok); }
 .turn-trail button {
-  padding: 5px 8px; min-height: 30px;
+  /* `.combat button` would stretch these to 10rem each — the words are the size here. */
+  flex: 0 0 auto; display: inline-block; padding: 5px 8px; min-height: 30px;
   font: 500 11.5px/1 var(--f-body); color: var(--muted);
   background: none; border: 1px solid var(--border); cursor: pointer;
 }
