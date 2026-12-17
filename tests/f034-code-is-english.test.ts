@@ -13,10 +13,16 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, relative, extname } from 'node:path';
 // TypeScript 7 is written in Go: its parser answers through the compiler process, and the
-// comment helpers work on the text. Both live under "unstable" until the API settles.
-import { API } from 'typescript/unstable/sync';
-import { getLeadingCommentRanges, getTrailingCommentRanges } from 'typescript/unstable/ast/scanner';
-import { isIdentifier } from 'typescript/unstable/ast/is';
+// comment helpers work on the text.
+//
+// These entries were under "typescript/unstable/..." in 7.0 and moved out of it in 7.1
+// (F-186) — the API graduated. That move is exactly why the version is pinned with a tilde
+// and why this file is the first thing to look at when TypeScript is raised: when the
+// paths went missing, the compiler reported three TS2307 errors and this guard did not run
+// AT ALL — "no tests" — so the language rule would have stopped being checked in silence.
+import { API } from 'typescript/sync';
+import { getLeadingCommentRanges, getTrailingCommentRanges } from 'typescript/ast/scanner';
+import { isIdentifier } from 'typescript/ast/is';
 
 const root = join(import.meta.dirname, '..');
 const CODE_DIRS = ['apps', 'packages', 'tests', 'tools'];
@@ -64,7 +70,9 @@ function parse(paths: string[]): Map<string, Parsed> {
   }));
   const api = new API({ cwd: scratch });
   try {
-    const project = api.updateSnapshot({ openProjects: [join(scratch, 'tsconfig.json')] }).getProjects()[0];
+    // createSnapshot in 7.1: updateSnapshot went private with the same move that took
+    // these entries out of "unstable" (F-186). The parameters are the same.
+    const project = api.createSnapshot({ openProjects: [join(scratch, 'tsconfig.json')] }).getProjects()[0];
     const out = new Map<string, Parsed>();
     for (const path of paths) {
       const file = project?.program.getSourceFile(path) as unknown as (TreeNode & { text: string }) | undefined;
@@ -224,6 +232,31 @@ describe('F-034 · код англійською', () => {
     }
     expect(bad, `імена у вбудованому скрипті мусять бути англійськими:\n${bad.join('\n')}`)
       .toEqual([]);
+  });
+
+  /**
+   * The guard guarding itself (F-186). Everything above says "nothing is broken", and a
+   * check that says that is also what a check says when it has stopped looking — which is
+   * exactly what nearly happened when TypeScript moved its parser entries and this file
+   * quietly reported "no tests". So: break the rule on purpose and make sure it is seen.
+   */
+  it('сторож справді ловить кирилицю — навмисно зламаним кодом', () => {
+    const codeWithName = sampleFile('const таємниця = 1;\nexport { таємниця };\n', '.ts');
+    const names = cyrillicIdentifiers(parse([codeWithName]).get(codeWithName) as Parsed).map((x) => x.name);
+    expect(names, 'кириличне імʼя мусить бути знайдене').toContain('таємниця');
+
+    const codeWithComment = sampleFile('// це коментар українською\nexport const ok = 1;\n', '.ts');
+    const read = parse([codeWithComment]).get(codeWithComment) as Parsed;
+    const comments = commentRanges(read).map(({ pos, end }) => read.text.slice(pos, end));
+    expect(comments.some((c) => CYRILLIC.test(stripAllowed(c))), 'кириличний коментар мусить бути знайдений').toBe(true);
+
+    // And the two things that are allowed to stay Cyrillic are still allowed: a character's
+    // name and a real Ukrainian file name.
+    const allowed = sampleFile('// Алістер reads docs/ПРОЦЕС.md before a commit.\nexport const fine = 1;\n', '.ts');
+    const allowedRead = parse([allowed]).get(allowed) as Parsed;
+    const allowedComments = commentRanges(allowedRead).map(({ pos, end }) => allowedRead.text.slice(pos, end));
+    expect(allowedComments.length, 'коментар прочитано').toBe(1);
+    expect(CYRILLIC.test(stripAllowed(allowedComments[0] as string)), 'імʼя персонажа й назва файла дозволені').toBe(false);
   });
 
   it('CSS-класи та id англійською', () => {
