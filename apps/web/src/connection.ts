@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
+import { rebase, type CharacterProfile, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -44,6 +44,8 @@ export interface Snapshot {
   exhaustionLevels: string[];
   /** The book's conditions, for the phone's picker (F-175). */
   conditionNames: string[];
+  /** Who the character is — biography, looks, traits (F-177). */
+  profiles: Record<string, CharacterProfile>;
   /** Fights of this session that have ended, oldest first (F-059). */
   fights: FightSummary[];
   /** Companions and their state — hit points, conditions (F-039). */
@@ -115,6 +117,7 @@ export const EMPTY: Snapshot = {
   briefs: {},
   exhaustionLevels: [],
   conditionNames: [],
+  profiles: {},
   fights: [],
   companions: {},
   companionStates: {},
@@ -451,6 +454,9 @@ export function connect(
           break;
         case 'briefs':
           update({ briefs: m.briefs, exhaustionLevels: m.exhaustion ?? [], conditionNames: m.conditions ?? [] });
+          break;
+        case 'profiles':
+          update({ profiles: m.profiles });
           break;
         case 'glossary-found':
           update({ glossaryFound: { q: m.q, rows: m.rows } });

@@ -252,6 +252,7 @@ export type FromServer =
   | RawNotesMessage
   | LevelCallMessage
   | QuestionsMessage
+  | ProfilesMessage
   | HotMessage;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1522,6 +1523,16 @@ export interface PrintData {
   companionStates?: Record<string, CharacterState>;
   /** Who the character is, for the pages the sample has and the card does not (F-144). */
   profiles?: Record<string, CharacterProfile>;
+}
+
+/**
+ * Server → screen on connect: who the character is (F-177). The same profile paper gets
+ * (F-144), which until now reached paper only — so the phone had no biography to show
+ * even if a tab for it existed. A player is sent their own; the GM is sent the party's.
+ */
+export interface ProfilesMessage {
+  type: 'profiles';
+  profiles: Record<string, CharacterProfile>;
 }
 
 /**

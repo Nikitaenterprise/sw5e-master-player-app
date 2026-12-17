@@ -1042,6 +1042,16 @@ export async function start(
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
         send(socket, { type: 'briefs', briefs, exhaustion, conditions: conditionNames() });
+        // Who the character is (F-177): the same profile paper prints (F-144). A player
+        // is sent their own biography, the GM the whole party's — it is read on a tab of
+        // its own, never on the main screen, as the owner asked.
+        const profiles = profilesForPrint(charactersDir);
+        send(socket, {
+          type: 'profiles',
+          profiles: hello.role === 'gm' || hello.character === undefined
+            ? profiles
+            : Object.fromEntries(Object.entries(profiles).filter(([slug]) => slug === hello.character)),
+        });
         // The fight comes with the greeting: a reloaded page must not lose the queue.
         send(socket, combatFor(hello.role));
         send(socket, { type: 'counts', counts: table.counts });

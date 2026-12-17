@@ -209,6 +209,12 @@ try {
     sheets['nigra-4'].equipment.find((e) => e.name === 'Combat suit')?.kind === 'wear'
       && sheets['nigra-4'].equipment.find((e) => e.name === 'Backpack')?.kind === 'none'
       && sheets['nigra-4'].equipment.find((e) => e.name === 'Bowcaster')?.kind === 'hold');
+  const mine = p1.got.find((m) => m.type === 'profiles')?.profiles ?? {};
+  const theirs = gm.got.find((m) => m.type === 'profiles')?.profiles ?? {};
+  ok('F-177 гравцеві шлють його біографію, майстрові — усієї партії',
+    Object.keys(mine).join() === 'sandra-vong'
+      && (mine['sandra-vong']?.backstory ?? '').length > 50
+      && Object.keys(theirs).length === 5);
   const lastCombat = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat;
   const turnNow = lastCombat(gm.got)?.turn;
   if (turnNow === 'sandra-vong') {

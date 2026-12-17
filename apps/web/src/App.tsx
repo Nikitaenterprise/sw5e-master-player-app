@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
+import type { CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -877,7 +877,7 @@ function useTabInUrl(view: string): void {
 }
 
 /** The tabs of the player's phone (F-101), always in the same places. */
-type PhoneView = 'sheet' | 'scene' | 'items' | 'ship' | 'handouts' | 'combat';
+type PhoneView = 'sheet' | 'scene' | 'items' | 'ship' | 'handouts' | 'about' | 'combat';
 
 const SEEN_KEY = (character: string): string => `holotable-seen-handouts-${character}`;
 
@@ -1226,10 +1226,80 @@ export function PhoneScreen({
         {view === 'handouts' && (
           snapshot.handouts.length === 0 ? <p className="hint">Роздаток від майстра ще немає.</p> : <Handouts handouts={snapshot.handouts} />
         )}
+
+        {view === 'about' && <AboutTab profile={snapshot.profiles[character]} />}
       </div>
 
       <PhoneTabs view={view} choose={(v) => (v === 'handouts' ? openHandouts() : setView(v))} unread={unread.length} />
     </div>
+  );
+}
+
+/**
+ * Who the character is (F-177): the biography the player wrote on sw5e.com — background,
+ * alignment, the four traits of the book, looks, languages and training.
+ *
+ * None of it was reaching the phone at all. The text lives in the character's export and
+ * went only to paper (F-144): `SheetDetails` carried the alignment and the languages and
+ * nothing else, so there was no biography to show even if a tab had existed. It is a tab
+ * of its own on purpose — the owner's words: this should not go on the main screen.
+ *
+ * Everything here is the player's own text, in the player's own words, and the app
+ * translates none of it.
+ */
+export function AboutTab({ profile }: { profile?: CharacterProfile }): JSX.Element {
+  if (profile === undefined) {
+    return <p className="hint">Про цього персонажа лист нічого не розповідає.</p>;
+  }
+  const { looks, traits, proficiencies, languages } = profile;
+  const empty = looks.length + traits.length + proficiencies.length + languages.length === 0
+    && profile.appearance === '' && profile.backstory === '' && profile.notes === '';
+  if (empty) return <p className="hint">Про цього персонажа лист нічого не розповідає.</p>;
+  return (
+    <>
+      {traits.length > 0 && (
+        <section className="ds-panel about-traits">
+          <h2 className="ds-label">Характер</h2>
+          {traits.map((row) => (
+            <p key={row.label} className="about-row"><b>{row.label}:</b> {row.value}</p>
+          ))}
+        </section>
+      )}
+      {(looks.length > 0 || profile.appearance !== '') && (
+        <section className="ds-panel about-looks">
+          <h2 className="ds-label">Вигляд</h2>
+          {looks.length > 0 && (
+            <p className="about-facts">
+              {looks.map((row) => (
+                <span key={row.label} className="about-fact"><small>{row.label}</small> {row.value}</span>
+              ))}
+            </p>
+          )}
+          {profile.appearance !== '' && <p className="about-row">{profile.appearance}</p>}
+        </section>
+      )}
+      {profile.backstory !== '' && (
+        <section className="ds-panel about-story">
+          <h2 className="ds-label">Передісторія</h2>
+          <p className="about-text">{profile.backstory}</p>
+        </section>
+      )}
+      {(languages.length > 0 || proficiencies.length > 0) && (
+        <section className="ds-panel about-known">
+          <h2 className="ds-label">Мови й володіння</h2>
+          {languages.length > 0 && <p className="about-row"><b>Мови:</b> {languages.join(', ')}</p>}
+          {proficiencies.map((group) => (
+            <p key={group.label} className="about-row"><b>{group.label}:</b> {group.names.join(', ')}</p>
+          ))}
+        </section>
+      )}
+      {profile.notes !== '' && (
+        <section className="ds-panel about-notes">
+          <h2 className="ds-label">Нотатки гравця</h2>
+          <p className="about-text">{profile.notes}</p>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -1488,6 +1558,10 @@ export function UrgentStrips({
 
 const PHONE_TABS: [Exclude<PhoneView, 'combat'>, string][] = [
   ['sheet', 'Лист'], ['scene', 'Сцена'], ['items', 'Речі'], ['ship', 'Корабель'], ['handouts', 'Роздатки'],
+  // The sixth (F-177), and the owner asked for it by name: the biography belongs on a tab
+  // of its own and NOT on the main screen. The canon's five (section 6) is rewritten with
+  // it, and the label is kept short so six still fit across a 360 px phone.
+  ['about', 'Про себе'],
 ];
 
 /** Five tabs at the bottom, always in the same places (canon, section 6). */

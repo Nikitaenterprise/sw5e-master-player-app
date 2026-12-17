@@ -1280,6 +1280,14 @@ main.player > header h1 { display: none; }
 .skill-legend { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .skill-legend b { color: var(--text); font-weight: 600; }
 
+/* ── Who the character is (F-177): the biography tab, the player's own words ────── */
+.about-row { margin: 0; font-size: 13px; line-height: 1.5; }
+.about-row b { color: var(--gold); font-weight: 600; }
+.about-text { margin: 0; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.about-facts { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.about-fact { white-space: nowrap; }
+.about-fact small { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+
 /* ── The GM's screen (F-102): the whole laptop, tabs on top (F-185), feed right ──── */
 main.gm { max-width: none; }
 /* Three columns and two rows: the tabs run across the top, the work takes everything
