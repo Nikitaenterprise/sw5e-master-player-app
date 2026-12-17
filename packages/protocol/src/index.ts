@@ -285,6 +285,10 @@ export const STATE_FIELDS = [
   // balance is the sheet's own credits (as sw5e.com wrote them) plus given minus taken.
   'holotableCreditsGiven',
   'holotableCreditsTaken',
+  // What is worn and what is taken off at the table (F-176), by the item's key: 1 worn,
+  // 0 off. The sheet's own "equipped" is where it starts; this is what the table changed
+  // since, and the armour class is computed from both (never stored — ADR 0003).
+  'holotableWorn',
   // Uses spent of a feature that the books count, by the feature's name (F-174): rage,
   // Force Shield, an instinct. How many there are is the book's number, worked out from
   // the class table or the feature's own text — never stored (ADR 0003); this is only
@@ -1101,6 +1105,10 @@ export function ammoOf(
 export interface InventoryRow {
   name: string;
   key: string;
+  /** What can be done with it (F-176), when the sheet says. */
+  kind?: ItemAbility;
+  /** The slot it takes when worn (F-148, F-176). */
+  slot?: string;
   /** From the sheet (or, in the demo, from the scenario). */
   base: number;
   added: number;
@@ -1126,20 +1134,97 @@ const countOf = (map: StateValue | undefined, name: string): number => {
  * what the GM added at the table, each with how many are left. Matched by name, case and
  * spaces aside; a thing appears once.
  */
+/**
+ * What can be done with a thing (F-176). The app used to offer "use" for everything that
+ * was not equipped — a backpack, a datapad, a canteen, a deck of cards — and offered no
+ * way to put armour ON at all. What a thing can do follows from what the book calls it:
+ *
+ * - `wear`: armour, clothing, a suit, a worn accessory — anything that goes ON and takes
+ *   a slot (F-148). It is put on and taken off, never "used".
+ * - `hold`: a weapon, or anything whose slot is a hand. Taken in hand and put away.
+ * - `use`: a thing that is consumed by using it. For the sheet's own items that means
+ *   what the books consume; the player's own items say so in the homebrew file (F-067).
+ * - `none`: the backpack. Nothing to press — it is simply carried (and can be dropped,
+ *   F-160).
+ */
+export type ItemAbility = 'wear' | 'hold' | 'use' | 'none';
+
+export interface EquipmentRow {
+  name: string;
+  quantity: number;
+  equipped?: boolean;
+  /** What the table can do with it (F-176). */
+  kind?: ItemAbility;
+  /** The slot it takes when worn, when the item or the book says which (F-148). */
+  slot?: string;
+}
+
+/** Whether this thing is worn right now: the sheet's own state, as changed at the table. */
+export function wornNow(row: { name: string; equipped?: boolean }, state: CharacterState): boolean {
+  const changed = counts(state.holotableWorn)[itemKey(row.name)];
+  return changed === undefined ? row.equipped === true : changed > 0;
+}
+
+/**
+ * Putting a thing on or taking it off (F-176): the change, the state it is written over,
+ * and the line the log keeps. In the words of the slot it takes, because "in hands" was
+ * what the sheet said about a worn uniform, and that was simply not true.
+ */
+export function setWorn(
+  row: { name: string; equipped?: boolean; slot?: string },
+  state: CharacterState,
+  on: boolean,
+): { changes: CharacterState; base: CharacterState; note: string } {
+  const before = counts(state.holotableWorn);
+  const key = itemKey(row.name);
+  const where = row.slot === undefined ? '' : ` · ${slotName(row.slot)}`;
+  return {
+    changes: { holotableWorn: { ...before, [key]: on ? 1 : 0 } },
+    base: { holotableWorn: { ...before } },
+    note: `${row.name.trim()}: ${on ? 'вдягнуто' : 'знято'}${on ? where : ''}`,
+  };
+}
+
+/**
+ * Where a worn thing is, in the short words the table uses. `slotName` spells the slot
+ * out in full for the list of slots; this is the line beside one thing, and the label
+ * that said "in hands" about a worn uniform is what F-176 set out to fix.
+ */
+const WORN_PLACE: Record<string, string> = {
+  'right-hand': 'у правій руці',
+  'left-hand': 'у лівій руці',
+  body: 'на тілі',
+  head: 'на голові',
+  'right-arm': 'на правому передпліччі',
+  'left-arm': 'на лівому передпліччі',
+  belt: 'на поясі',
+  back: 'за спиною',
+};
+
+export function wornWhere(slot: string | undefined, kind?: ItemAbility): string {
+  if (slot !== undefined && WORN_PLACE[slot] !== undefined) return WORN_PLACE[slot] as string;
+  return kind === 'hold' ? 'в руках' : 'вдягнуто';
+}
+
 export function inventoryOf(
-  equipment: { name: string; quantity: number; equipped?: boolean }[],
+  equipment: EquipmentRow[],
   homebrew: HomebrewItem[],
   added: StateValue | undefined,
   used: StateValue | undefined,
 ): InventoryRow[] {
   const rows = new Map<string, InventoryRow>();
-  const put = (name: string, base: number, equipped: boolean): void => {
+  const put = (name: string, base: number, equipped: boolean, kind?: ItemAbility, slot?: string): void => {
     const key = itemKey(name);
     const row = rows.get(key);
-    if (row === undefined) rows.set(key, { name: name.trim(), key, base, added: 0, used: 0, left: 0, equipped });
-    else if (equipped) row.equipped = true;
+    if (row === undefined) {
+      rows.set(key, {
+        name: name.trim(), key, base, added: 0, used: 0, left: 0, equipped,
+        ...(kind === undefined ? {} : { kind }),
+        ...(slot === undefined ? {} : { slot }),
+      });
+    } else if (equipped) row.equipped = true;
   };
-  for (const e of equipment) put(e.name, e.quantity, e.equipped === true);
+  for (const e of equipment) put(e.name, e.quantity, e.equipped === true, e.kind, e.slot);
   for (const h of homebrew) {
     if (!rows.has(itemKey(h.name))) put(h.name, h.quantity, false);
     const row = rows.get(itemKey(h.name));
@@ -1300,8 +1385,11 @@ export interface SheetSummary {
   limitedFeatures?: LimitedFeature[];
   /** Features that change how a rest goes, with the sheet's own text (F-113). */
   restTraits?: { name: string; text: string }[];
-  /** The sheet's equipment, book items and the player's own, as sw5e.com wrote it (F-104). */
-  equipment: { name: string; quantity: number; equipped?: boolean }[];
+  /**
+   * The sheet's equipment, book items and the player's own, as sw5e.com wrote it (F-104),
+   * with what each thing can actually DO (F-176) and the slot it takes when it is worn.
+   */
+  equipment: EquipmentRow[];
   /** Credits as sw5e.com wrote them (F-159); what the GM gave and took is in the state. */
   credits: number;
   /** What is worn and held, slot by slot (F-148). Computed, never stored (ADR 0003). */
@@ -2030,7 +2118,7 @@ function checkFields(changes: Record<string, unknown>): CharacterState | string 
       const problem = checkDeathSaves(value);
       if (problem !== null) return problem;
       checked[field] = value as HitDiceUsed;
-    } else if (field === 'holotableItemsUsed' || field === 'holotableItemsAdded' || field === 'holotableAmmoUsed' || field === 'holotableFeatureUses') {
+    } else if (field === 'holotableItemsUsed' || field === 'holotableItemsAdded' || field === 'holotableAmmoUsed' || field === 'holotableFeatureUses' || field === 'holotableWorn') {
       const problem = checkItemsUsed(value);
       if (problem !== null) return problem;
       checked[field] = value as HitDiceUsed;

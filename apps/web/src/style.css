@@ -1350,6 +1350,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .inventory .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .inventory .left { font: 700 14px/1 var(--f-num); color: var(--num); }
 .inventory small { color: var(--muted); }
+/* Worn or used, by what the thing is (F-176): the place it is in, then the button. */
+.item-wear { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.inventory .worn-where { color: var(--gold); font-size: .78rem; white-space: nowrap; }
 .inventory-desk { display: flex; flex-direction: column; gap: 14px; }
 .inventory-desk .add { display: flex; flex-wrap: wrap; gap: 6px; }
 .inventory-desk .add input[type="number"] { width: 5rem; }

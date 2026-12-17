@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, type LimitedFeature, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, wornNow, setWorn, wornWhere, type LimitedFeature, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useBriefs, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -1180,11 +1180,12 @@ export function PhoneScreen({
                   <li key={row.key}>
                     <span className="name">{thingName(phoneTerm, row.name)}</span>
                     <b className="left">×{row.left}</b>
-                    {row.equipped ? (
-                      <small>в руках</small>
-                    ) : (
-                      <button type="button" onClick={() => controls.current?.useItem(character, row.name, true)}>використати</button>
-                    )}
+                    <ItemAction
+                      row={row}
+                      state={state}
+                      wear={(changes, note, base) => controls.current?.sendChange(character, changes, note, base)}
+                      use={() => controls.current?.useItem(character, row.name, true)}
+                    />
                     <DropButton name={row.name} drop={() => controls.current?.dropItem(character, row.name)} />
                   </li>
                 ))}
@@ -1927,6 +1928,48 @@ export function FeatureUses({ feature, state, spend }: {
       {problem !== null && <small className="problem">{problem}</small>}
     </span>
   );
+}
+
+/**
+ * What one thing on the shelf can actually do (F-176).
+ *
+ * Before this there was one button, "use", on everything not equipped: a backpack, a
+ * datapad, a canteen, a deck of cards. There was no way to put armour ON at all, and
+ * anything worn was labelled "in hands" — for a uniform or a suit that is simply false.
+ *
+ * Now the thing itself says it: armour, clothing and anything that takes a slot are put
+ * on and taken off, and say WHERE they are when worn; what the books consume is used; a
+ * backpack gets no button, because there was never anything to press.
+ */
+export function ItemAction({ row, state, wear, use }: {
+  row: InventoryRow;
+  state: CharacterState;
+  wear: (changes: CharacterState, note: string, base: CharacterState) => void;
+  use: () => void;
+}): JSX.Element | null {
+  const worn = wornNow(row, state);
+  if (row.kind === 'wear' || row.kind === 'hold') {
+    const hand = row.kind === 'hold';
+    return (
+      <span className="item-wear">
+        {worn && <small className="worn-where">{wornWhere(row.slot, row.kind)}</small>}
+        <button
+          type="button"
+          onClick={() => {
+            const done = setWorn(row, state, !worn);
+            wear(done.changes, done.note, done.base);
+          }}
+        >
+          {worn ? (hand ? 'прибрати' : 'зняти') : hand ? 'взяти в руки' : 'вдягнути'}
+        </button>
+      </span>
+    );
+  }
+  if (row.kind === 'use') return <button type="button" onClick={use}>використати</button>;
+  // Nothing to press: it is carried, and it can still be dropped (F-160).
+  if (row.kind === 'none') return worn ? <small className="worn-where">{wornWhere(row.slot, row.kind)}</small> : null;
+  // An older sheet that says nothing about the thing: as it was before (F-104).
+  return worn ? <small className="worn-where">{wornWhere(row.slot, row.kind)}</small> : <button type="button" onClick={use}>використати</button>;
 }
 
 /** Numeric state fields, with the steps people actually use at the table. */

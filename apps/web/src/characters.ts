@@ -28,6 +28,7 @@ export const LABELS: Record<StateField, string> = {
   deathSaves: 'Рятівні від смерті',
   holotableEffects: 'Ефекти',
   holotableFeatureUses: 'Витрачені використання здібностей',
+  holotableWorn: 'Вдягнуте й зняте за столом',
   holotableItemsUsed: 'Витрачені предмети',
   holotableItemsAdded: 'Додані майстром речі',
   holotableAlignment: 'Схильність',

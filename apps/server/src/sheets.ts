@@ -10,7 +10,7 @@
 // without touching a single file in state/.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { effectsAfter, usedOf, SLOTS, featuresBackAfter, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type LimitedFeature, type SheetSummary, type SlotRow, type TurnAction } from '@holotable/protocol';
+import { effectsAfter, usedOf, itemKey, SLOTS, featuresBackAfter, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type EquipmentRow, type ItemAbility, type LimitedFeature, type SheetSummary, type SlotRow, type TurnAction } from '@holotable/protocol';
 import { loadCompendium as loadFresh, type Compendium } from '@holotable/compendium';
 
 // One compendium per root: a card is now recomputed whenever effects change (F-065),
@@ -42,13 +42,14 @@ export function computeSummaries(
   charactersDir: string,
   effectsOf: (slug: string) => HolotableEffect[] = () => [],
   slotOf: (itemName: string) => string | undefined = () => undefined,
+  wornOf: (slug: string) => Record<string, number> = () => ({}),
 ): Record<string, SheetSummary> {
   // Looked up by names screens send: no prototype, so "__proto__" finds nothing (F-070).
   const summaries: Record<string, SheetSummary> = Object.create(null) as Record<string, SheetSummary>;
   if (!existsSync(charactersDir)) return summaries;
   for (const file of readdirSync(charactersDir).filter((f) => f.endsWith('.json'))) {
     const slug = basename(file, '.json');
-    summaries[slug] = computeSummary(root, charactersDir, slug, effectsOf(slug), slotOf);
+    summaries[slug] = computeSummary(root, charactersDir, slug, effectsOf(slug), slotOf, wornOf(slug));
   }
   return summaries;
 }
@@ -60,10 +61,34 @@ export function computeSummary(
   slug: string,
   effects: HolotableEffect[] = [],
   slotOf: (itemName: string) => string | undefined = () => undefined,
+  worn: Record<string, number> = {},
 ): SheetSummary {
   const compendium = loadCompendium({ root });
-  const raw = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
+  const file = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
+  // What the table put on or took off since the sheet was written (F-176). The file is
+  // not touched: the change lives in the log, and the armour class is computed from both.
+  const raw = applyWorn(file, worn);
   return summarize(slug, computeSheet(raw, compendium, effects), raw, compendium, slotOf);
+}
+
+/**
+ * The character's own export with what the table is wearing right now (F-176).
+ *
+ * sw5e.com's `equipped` is where the evening starts; every putting on and taking off
+ * since then is an event in the log, so the sheet is computed from the file plus those
+ * events — and nothing about it is ever written back into the file (ADR 0003).
+ */
+export function applyWorn(raw: RawCharacter, worn: Record<string, number>): RawCharacter {
+  if (Object.keys(worn).length === 0) return raw;
+  const now = (item: { name: string; equipped?: boolean }): boolean => {
+    const changed = worn[itemKey(item.name)];
+    return changed === undefined ? item.equipped === true : changed > 0;
+  };
+  return {
+    ...raw,
+    ...(raw.equipment === undefined ? {} : { equipment: raw.equipment.map((e) => ({ ...e, equipped: now(e) })) }),
+    ...(raw.customEquipment === undefined ? {} : { customEquipment: raw.customEquipment.map((e) => ({ ...e, equipped: now(e) })) }),
+  };
 }
 
 const PERIOD_GROUP: Record<string, TurnAction['group']> = { action: 'action', bonusAction: 'bonus', reaction: 'reaction' };
@@ -168,14 +193,75 @@ function turnActionsOf(
 }
 
 /** The sheet's things: book equipment and the player's own items, with how many (F-104). */
-function equipmentOf(raw: RawCharacter): { name: string; quantity: number; equipped?: boolean }[] {
+/**
+ * Which categories of the archive are worn, and which are consumed by using them (F-176).
+ *
+ * Read from the book's own word for the thing: "armor", "clothing", "lifeSupport" (the
+ * suits), "weaponOrArmorAccessory" (a power belt, shock gloves) and "weapon" are put on
+ * or taken in hand; spice and drink are consumed. Everything else — a backpack, a
+ * datapad, a kit, a gaming set — is simply carried, and gets no button at all, because
+ * "use the backpack" is the question the owner asked and the app had no answer to.
+ */
+const WORN_CATEGORIES = new Set(['armor', 'clothing', 'lifeSupport', 'weaponOrArmorAccessory']);
+const HELD_CATEGORIES = new Set(['weapon']);
+const USED_UP_CATEGORIES = new Set(['spice', 'alcoholicBeverage']);
+
+/** What the book calls this thing, when the archive knows it at all. */
+function categoryOf(compendium: Compendium, name: string): string | null {
+  const doc = compendium.get('equipment', name) ?? compendium.get('enhanced-item', name);
+  const category = doc?.['category'];
+  return typeof category === 'string' ? category : null;
+}
+
+function equipmentOf(
+  raw: RawCharacter,
+  compendium: Compendium,
+  slotOf: (itemName: string) => string | undefined,
+): EquipmentRow[] {
   const amount = (q: unknown): number => {
     const n = typeof q === 'number' ? q : Number(q);
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1;
   };
+  /**
+   * What can be done with one thing. A slot declared for it (F-148) settles it on its
+   * own: a thing with a place to go is a thing that is worn.
+   */
+  const ability = (name: string, ownCategory?: string): { kind?: ItemAbility; slot?: string } => {
+    const slot = slotOf(name);
+    const known = categoryOf(compendium, name);
+    const category = ((ownCategory ?? '').trim() === '' ? known ?? '' : (ownCategory ?? '')).trim();
+    const word = category.toLowerCase();
+    const inHand = slot === 'right-hand' || slot === 'left-hand';
+    if (slot !== undefined) return { kind: inHand ? 'hold' : 'wear', slot };
+    // Which hand a blaster is in is not the app's to decide (F-148), so a weapon is held
+    // without a slot until the item itself declares one.
+    if (HELD_CATEGORIES.has(category) || word === 'weapon') return { kind: 'hold' };
+    if (WORN_CATEGORIES.has(category) || word === 'armor' || word === 'clothing') {
+      // Armour the book knows goes on the body; for the rest the sheet does not say where.
+      return word === 'armor' ? { kind: 'wear', slot: 'body' } : { kind: 'wear' };
+    }
+    if (USED_UP_CATEGORIES.has(category)) return { kind: 'use' };
+    // A thing neither the archive nor the sheet has a word for keeps the button it
+    // always had (F-104): a thing typed in by hand is whatever the owner meant by it, and
+    // sw5e.com's own word for those is "Gear", which says nothing either way. The app
+    // takes a press away only from things the BOOK describes — a backpack, a datapad.
+    if (category === '' || word === 'gear') return {};
+    return { kind: 'none' };
+  };
   return [
-    ...(raw.equipment ?? []).map((e) => ({ name: e.name, quantity: amount(e.quantity), ...(e.equipped === true ? { equipped: true } : {}) })),
-    ...(raw.customEquipment ?? []).map((e) => ({ name: e.name, quantity: amount(e.quantity), ...(e.equipped === true ? { equipped: true } : {}) })),
+    ...(raw.equipment ?? []).map((e) => ({
+      name: e.name,
+      quantity: amount(e.quantity),
+      ...(e.equipped === true ? { equipped: true } : {}),
+      ...ability(e.name),
+    })),
+    ...(raw.customEquipment ?? []).map((e) => ({
+      name: e.name,
+      quantity: amount(e.quantity),
+      ...(e.equipped === true ? { equipped: true } : {}),
+      // sw5e.com writes the category of a hand-made item itself ("Armor" for the uniform).
+      ...ability(e.name, String(e.equipmentCategory ?? '')),
+    })),
   ];
 }
 
@@ -340,7 +426,7 @@ function summarize(
     ...(features.length === 0 ? {} : { featureEffects: features }),
     ...(limited.length === 0 ? {} : { limitedFeatures: limited }),
     ...(restTraits(raw).length === 0 ? {} : { restTraits: restTraits(raw) }),
-    equipment: equipmentOf(raw),
+    equipment: equipmentOf(raw, compendium, slotOf),
     credits: typeof (raw as { credits?: unknown }).credits === 'number' ? Math.max(0, Math.floor((raw as { credits: number }).credits)) : 0,
     slots: slotsOf(raw, compendium, slotOf),
     turnActions: turnActionsOf(sheet, why, compendium),

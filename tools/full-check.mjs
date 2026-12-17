@@ -198,6 +198,17 @@ try {
     (p1Briefs?.conditions ?? []).includes('Frightened')
       && !(p1Briefs?.conditions ?? []).includes('Exhaustion')
       && !p1.got.some((m) => m.type === 'glossary-index'));
+  const suitBefore = (gm.got.find((m) => m.type === 'sheets')?.sheets ?? {})['nigra-4']?.armorClass;
+  p2.ws.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableWorn: { 'combat suit': 1 } }, note: 'Combat suit: вдягнуто' }));
+  ok('F-176 гравець вдягає костюм — КБ перераховано й розіслано всім',
+    await wait(gm, (g) => {
+      const last = [...g].reverse().find((m) => m.type === 'sheets');
+      return (last?.sheets?.['nigra-4']?.armorClass ?? 0) > (suitBefore ?? 99);
+    }));
+  ok('F-176 книга каже, що з річчю робити: броню вдягають, рюкзак лише носять',
+    sheets['nigra-4'].equipment.find((e) => e.name === 'Combat suit')?.kind === 'wear'
+      && sheets['nigra-4'].equipment.find((e) => e.name === 'Backpack')?.kind === 'none'
+      && sheets['nigra-4'].equipment.find((e) => e.name === 'Bowcaster')?.kind === 'hold');
   const lastCombat = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat;
   const turnNow = lastCombat(gm.got)?.turn;
   if (turnNow === 'sandra-vong') {

@@ -437,10 +437,18 @@ export async function start(
   // the body; the sheets are computed again the moment the file is in.
   let slotCatalogue: Map<string, string> = new Map();
   const slotOf = (itemName: string): string | undefined => slotCatalogue.get(itemKey(itemName));
-  const sheets = computeSummaries(ROOT, charactersDir, sheetEffectsOf, slotOf);
+  // What the table is wearing right now (F-176): the sheet's own "equipped" plus every
+  // putting on and taking off since, which live in the log like everything else.
+  const wornOf = (slug: string): Record<string, number> => {
+    const value = state.one(slug)?.holotableWorn;
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, number>)
+      : {};
+  };
+  const sheets = computeSummaries(ROOT, charactersDir, sheetEffectsOf, slotOf, wornOf);
   /** One character's card: the engine's numbers, and the parts in its weapons (F-088). */
   function sheetOf(slug: string): SheetSummary {
-    const summary = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug), slotOf);
+    const summary = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug), slotOf, wornOf(slug));
     const own = parts[slug]?.parts ?? [];
     return own.length === 0 ? summary : { ...summary, weaponParts: own };
   }
@@ -666,7 +674,7 @@ export async function start(
    */
   const publish = (event: GameEvent): void => {
     broadcastAll({ type: 'event', event, state: state.one(event.character) ?? {} });
-    if (event.changes.some((c) => c.field === 'holotableEffects') && sheets[event.character] !== undefined) {
+    if (event.changes.some((c) => c.field === 'holotableEffects' || c.field === 'holotableWorn') && sheets[event.character] !== undefined) {
       sheets[event.character] = sheetOf(event.character);
       broadcastAll({ type: 'sheets', sheets });
     }
