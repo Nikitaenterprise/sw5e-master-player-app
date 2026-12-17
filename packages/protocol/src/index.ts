@@ -1802,6 +1802,12 @@ export interface Briefs {
    * (F-056). The effects add up: level 2 is level 1's effect and its own.
    */
   exhaustion?: string[];
+  /**
+   * The book's conditions, by their English names (F-175). The glossary index goes to
+   * the GM alone and is large; the phone needs this one short list to offer the same
+   * choice the GM has, so it rides along with the briefs, which every screen gets.
+   */
+  conditions?: string[];
 }
 
 /** The effects of an exhaustion level, all of them, as the book says they add up (F-056). */

@@ -538,6 +538,12 @@ export async function start(
   // And the book's answer to "can I help with this check?" (F-173), for the skills panel.
   const helpLine = helpSentence(compendium);
   if (helpLine !== null) briefs[HELP_BRIEF_KEY] = helpLine;
+  // The book's conditions, for the pickers on both screens (F-175). Read from the same
+  // term index the GM's own picker is built from, so the two lists cannot drift apart.
+  const conditionNames = (): string[] => termIndex
+    .filter((row) => row.kind === 'condition' && row.english !== 'Exhaustion')
+    .map((row) => row.english)
+    .sort((a, b) => a.localeCompare(b));
   // What each level of exhaustion does, from the book's table (F-056).
   const exhaustion = exhaustionTable(compendium);
   // Who counts the modifiers, per character (F-064, ADR 0007). A plain file in state/,
@@ -1027,7 +1033,7 @@ export async function start(
         if (hello.role === 'gm' && hotProblem !== null) send(socket, { type: 'hot', reload: false, problem: hotProblem });
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
-        send(socket, { type: 'briefs', briefs, exhaustion });
+        send(socket, { type: 'briefs', briefs, exhaustion, conditions: conditionNames() });
         // The fight comes with the greeting: a reloaded page must not lose the queue.
         send(socket, combatFor(hello.role));
         send(socket, { type: 'counts', counts: table.counts });

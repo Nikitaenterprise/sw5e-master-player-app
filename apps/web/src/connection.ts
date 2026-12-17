@@ -42,6 +42,8 @@ export interface Snapshot {
   briefs: Record<string, string>;
   /** What each exhaustion level does, from the book's table (F-056). */
   exhaustionLevels: string[];
+  /** The book's conditions, for the phone's picker (F-175). */
+  conditionNames: string[];
   /** Fights of this session that have ended, oldest first (F-059). */
   fights: FightSummary[];
   /** Companions and their state — hit points, conditions (F-039). */
@@ -112,6 +114,7 @@ export const EMPTY: Snapshot = {
   glossaryIndex: [],
   briefs: {},
   exhaustionLevels: [],
+  conditionNames: [],
   fights: [],
   companions: {},
   companionStates: {},
@@ -447,7 +450,7 @@ export function connect(
           update({ fights: [...snapshot.fights, m.summary] });
           break;
         case 'briefs':
-          update({ briefs: m.briefs, exhaustionLevels: m.exhaustion ?? [] });
+          update({ briefs: m.briefs, exhaustionLevels: m.exhaustion ?? [], conditionNames: m.conditions ?? [] });
           break;
         case 'glossary-found':
           update({ glossaryFound: { q: m.q, rows: m.rows } });

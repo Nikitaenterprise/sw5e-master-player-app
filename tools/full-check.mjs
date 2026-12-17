@@ -193,6 +193,11 @@ try {
   ok('F-174 книга рахує лють по таблиці класу, а текст здібностей листа доходить до телефона',
     sheets['anam-melekh'].limitedFeatures?.find((f) => f.name === 'Rage')?.total === 3
       && (sheets['anam-melekh'].details.customFeatures ?? []).every((f) => typeof f.text === 'string' && f.text.length > 20));
+  const p1Briefs = p1.got.find((m) => m.type === 'briefs');
+  ok('F-175 список умов книги приходить і на телефон гравця, а індекс глосарію — ні',
+    (p1Briefs?.conditions ?? []).includes('Frightened')
+      && !(p1Briefs?.conditions ?? []).includes('Exhaustion')
+      && !p1.got.some((m) => m.type === 'glossary-index'));
   const lastCombat = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat;
   const turnNow = lastCombat(gm.got)?.turn;
   if (turnNow === 'sandra-vong') {

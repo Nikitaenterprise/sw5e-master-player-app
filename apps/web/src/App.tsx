@@ -77,11 +77,11 @@ export function App(): JSX.Element {
   const header = raising !== null ? (view === 'tier' ? 'Підняти тір' : 'Підняти ранг') : levelingUp !== null ? 'Підняти рівень' : editingItems ? 'Хомбрю-предмети' : editingGlossary ? 'Глосарій' : gm ? 'Екран майстра' : name(character);
   const [mode, setMode] = useState<TermMode>(readMode);
   const term: Term = (kind, english) => showTerm(snapshot.glossary, mode, kind, english);
-  // The book's conditions, for the GM's picker (F-056). Exhaustion has its own levels.
-  const conditionChoices = snapshot.glossaryIndex
-    .filter((r) => r.kind === 'condition' && r.english !== 'Exhaustion')
-    .map((r) => r.english)
-    .sort((a, b) => a.localeCompare(b));
+  // The book's conditions for the GM's pickers (F-056): the GM alone gets the glossary
+  // index, and the phone is sent the short list of its own (F-175).
+  const conditionChoices = snapshot.glossaryIndex.length > 0
+    ? conditionsOf(snapshot.glossaryIndex)
+    : snapshot.conditionNames;
 
   return (
     <TermContext.Provider value={term}>
@@ -906,6 +906,18 @@ const PHONE_ABILITIES: [string, string][] = [
 ];
 
 /**
+ * The book's conditions to choose from (F-056), without exhaustion, which has levels of
+ * its own. One list for both screens: the phone used to have no list at all and took a
+ * typed word instead (F-175), so a misspelling made a condition the books never heard of.
+ */
+export function conditionsOf(glossaryIndex: { kind: string; english: string }[]): string[] {
+  return glossaryIndex
+    .filter((r) => r.kind === 'condition' && r.english !== 'Exhaustion')
+    .map((r) => r.english)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
  * The player's phone (F-101): the status strip with the numbers that matter right now,
  * the urgent strips for combat and handouts at the top, five tabs at the bottom, and the
  * combat screen over the tabs. The layout is the canon's, section 6.
@@ -1103,6 +1115,7 @@ export function PhoneScreen({
               state={state}
               waiting={waiting}
               sendChange={sendChange}
+              choices={snapshot.conditionNames}
               {...(sheet === undefined ? {} : { maxHitPoints: sheet.maxHitPoints })}
               restTraits={sheet?.restTraits ?? []}
             />
@@ -1932,6 +1945,7 @@ export function Managed({
   sendChange,
   maxHitPoints,
   restTraits = [],
+  choices = [],
 }: {
   state: CharacterState;
   /** Fields with a change the server has not confirmed yet. */
@@ -1941,20 +1955,13 @@ export function Managed({
   maxHitPoints?: number;
   /** Features that change rests and exhaustion, shown under exhaustion (F-113). */
   restTraits?: { name: string; text: string }[];
+  /** The book's conditions to put on, the same list the GM picks from (F-175). */
+  choices?: string[];
 }): JSX.Element {
-  const [fresh, setFresh] = useState('');
   const term = useTerm();
   const conditions = (Array.isArray(state.conditions) ? state.conditions : []) as string[];
-
-  const addCondition = (): void => {
-    const cleaned = fresh.trim();
-    if (cleaned === '' || conditions.includes(cleaned)) {
-      setFresh('');
-      return;
-    }
-    sendChange({ conditions: [...conditions, cleaned] });
-    setFresh('');
-  };
+  // What is not on yet, from the book's list (F-175).
+  const free = choices.filter((c) => !conditions.some((l) => l.toLowerCase() === c.toLowerCase()));
 
   return (
     <div className="managed">
@@ -1997,39 +2004,54 @@ export function Managed({
         )}
       </div>
 
+      {/*
+        Conditions (F-175). This used to be a free text field: nobody knew what could be
+        typed into it, a misspelling made a condition the books do not have — and then
+        neither the hint nor the effect line had anything to say about it — and the
+        condition itself was a button that TOOK IT OFF, with nothing saying so. The GM's
+        screen had this right all along, so the phone now shows the same thing: the
+        book's list, the name as a link into the reference, a remove button of its own,
+        and the line that says what the condition does.
+      */}
       <div className="conditions-block">
         <span className="label">{LABELS.conditions}</span>
         <div className="chips">
           {conditions.length === 0 && <span className="empty">немає</span>}
           {conditions.map((u) => (
             <span key={u} className="chip-pair">
-              <button
-                type="button"
-                className="chip"
-                onClick={() => sendChange({ conditions: conditions.filter((i) => i !== u) })}
-              >
-                {term('condition', u)} <span aria-hidden="true">×</span>
-              </button>
+              <span className="cond">
+                <TermLink kind="condition" english={u}>{term('condition', u)}</TermLink>
+                <button
+                  type="button"
+                  title="зняти"
+                  aria-label={`Зняти «${u}»`}
+                  onClick={() => sendChange({ conditions: conditions.filter((i) => i !== u) })}
+                >
+                  ×
+                </button>
+              </span>
               <ConditionHelp name={u} />
               <ConditionEffect name={u} />
             </span>
           ))}
         </div>
-        <form
-          className="add"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            addCondition();
-          }}
-        >
-          <input
-            value={fresh}
-            onChange={(ev) => setFresh(ev.target.value)}
-            placeholder="додати умову"
-            aria-label="Нова умова"
-          />
-          <button type="submit">+</button>
-        </form>
+        {free.length > 0 && (
+          <select
+            className="add-condition"
+            value=""
+            aria-label="Накласти умову"
+            onChange={(ev) => {
+              if (ev.target.value !== '') sendChange({ conditions: [...conditions, ev.target.value] });
+            }}
+          >
+            <option value="">+ умова зі списку книги</option>
+            {free.map((c) => (
+              <option key={c} value={c}>
+                {term('condition', c)}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
     </div>
   );
