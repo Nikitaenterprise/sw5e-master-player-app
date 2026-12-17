@@ -1280,6 +1280,33 @@ main.player > header h1 { display: none; }
 .skill-legend { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .skill-legend b { color: var(--text); font-weight: 600; }
 
+/* ── Messages at the table (F-187): conversations left, the open one right ──────── */
+.chat { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .chat { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); align-items: start; } }
+.chat-threads { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.chat-thread {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; text-align: left;
+  padding: 8px 10px; background: var(--tile); border: 0; border-left: 2px solid transparent;
+  color: var(--text); font: inherit; cursor: pointer; min-height: 44px;
+}
+.chat-thread.on { border-left-color: var(--gold); }
+.chat-thread b { font-size: 13px; overflow-wrap: anywhere; }
+.chat-thread small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.chat-thread .badge { align-self: center; min-width: 18px; height: 18px; padding: 0 5px; background: var(--alert); color: var(--on-amber); font: 700 11px/18px var(--f-num); text-align: center; }
+.chat-new { font-size: 13px; }
+.chat-new summary { cursor: pointer; color: var(--gold); padding: 8px 10px; }
+.chat-new label { display: flex; align-items: center; gap: 6px; padding: 4px 10px; min-height: 36px; }
+.chat-open { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chat-messages { gap: 6px; }
+.chat-message { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 10px; background: var(--tile); border: 0; }
+.chat-message.mine { background: var(--raise); }
+.chat-message .who { font: 600 11px/1.2 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.chat-message.mine .who { color: var(--muted); }
+.chat-message .said { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat-message .at { color: var(--muted); font: 400 11px/1.2 var(--f-num); }
+.chat-write { display: flex; gap: 6px; }
+.chat-write input { flex: 1; min-width: 0; padding: 10px; min-height: 44px; color: var(--text); background: var(--tile); border: 1px solid var(--border); font: inherit; }
+
 /* ── Who the character is (F-177): the biography tab, the player's own words ────── */
 .about-row { margin: 0; font-size: 13px; line-height: 1.5; }
 .about-row b { color: var(--gold); font-weight: 600; }

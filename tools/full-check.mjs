@@ -215,6 +215,15 @@ try {
     Object.keys(mine).join() === 'sandra-vong'
       && (mine['sandra-vong']?.backstory ?? '').length > 50
       && Object.keys(theirs).length === 5);
+  p1.ws.send(JSON.stringify({ type: 'chat-send', members: ['sandra-vong', 'nigra-4'], text: 'прикрий мене' }));
+  ok('F-187 повідомлення доходить до обох учасників розмови',
+    (await wait(p1, (g) => (g.filter((m) => m.type === 'chat').at(-1)?.messages ?? []).some((m) => m.text === 'прикрий мене')))
+      && (await wait(p2, (g) => (g.filter((m) => m.type === 'chat').at(-1)?.messages ?? []).some((m) => m.text === 'прикрий мене'))));
+  ok('F-187 майстер цієї розмови не бачить — його в ній немає',
+    !JSON.stringify(gm.got.filter((m) => m.type === 'chat')).includes('прикрий мене'));
+  p1.ws.send(JSON.stringify({ type: 'chat-send', members: ['alister', 'nigra-4'], text: 'підслухаю' }));
+  ok('F-187 у чужу розмову гравець не напише',
+    await wait(p1, (g) => g.some((m) => m.type === 'refused' && m.reason.includes('де ти сам'))));
   const lastCombat = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat;
   const turnNow = lastCombat(gm.got)?.turn;
   if (turnNow === 'sandra-vong') {

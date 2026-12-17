@@ -164,6 +164,7 @@ export type ToServer =
   | UseFeature
   | HandoutSend
   | HandoutWithdraw
+  | ChatSend
   | NpcSet
   | NpcUse
   | NpcUseUndo
@@ -253,6 +254,7 @@ export type FromServer =
   | LevelCallMessage
   | QuestionsMessage
   | ProfilesMessage
+  | ChatMessagesMessage
   | HotMessage;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -2856,7 +2858,7 @@ export function emptyTurn(
 }
 
 /** A line of the log: character state, the fight, a handout, an NPC, the scene. */
-export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent | LevelLine | QuestionLine;
+export type LogLine = GameEvent | CombatEvent | HandoutLine | NpcEvent | SceneEvent | ShipEvent | ShipCrewEvent | RawEvent | LevelLine | QuestionLine | ChatLine;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The ship at the table (F-060). A ship is a living thing like a character: its state
@@ -3465,6 +3467,112 @@ export interface HandoutWithdrawn {
 }
 
 /** A handout line in the log: one sent, or one taken back. */
+/**
+ * A message at the table (F-187). People sit next to each other, so a chat here is not
+ * for convenience — it is for SECRETS: telling the GM you are quietly going through
+ * somebody's pockets, agreeing something between two players without the rest hearing,
+ * getting from the GM what only your character sees. Until now the only such channel was
+ * handouts (F-071), and they go one way: GM to players.
+ *
+ * A conversation IS its set of members. Sandra with Alister is one; Sandra with Krinzh-Dor
+ * and Anam is another; they do not meet and know nothing of each other. Nothing else is
+ * stored — no conversation objects, no names, no "created at": the set of members is the
+ * identity, so there is nothing to keep in step with anything (ADR 0003).
+ *
+ * The GM is a member only when they are in the conversation. By default they are not in
+ * one between players — the owner's question is open, and the quiet default is the one
+ * where a secret is really a secret.
+ */
+export interface ChatMessage {
+  type: 'chat.message';
+  id: string;
+  at: number;
+  author: Author;
+  /**
+   * Everyone in this conversation: character slugs, plus `gm` for the GM. Always sorted,
+   * so the same people are always the same conversation.
+   */
+  members: string[];
+  text: string;
+}
+
+export type ChatLine = ChatMessage;
+
+/** The GM's place in a conversation's member list: they have no character slug. */
+export const CHAT_GM = 'gm';
+export const CHAT_TEXT_MAX = 2000;
+export const CHAT_MEMBERS_MAX = 12;
+
+/** Player or GM → server: a message to these people (F-187). */
+export interface ChatSend {
+  type: 'chat-send';
+  members: string[];
+  text: string;
+}
+
+export function parseChatSend(data: unknown): ChatSend | string {
+  if (typeof data !== 'object' || data === null) return 'повідомлення не обʼєкт';
+  const o = data as Record<string, unknown>;
+  if (o['type'] !== 'chat-send') return 'не повідомлення чату';
+  const text = typeof o['text'] === 'string' ? o['text'].trim() : '';
+  if (text === '' || text.length > CHAT_TEXT_MAX) return `текст повідомлення — від 1 до ${CHAT_TEXT_MAX} знаків`;
+  const members = o['members'] ?? [];
+  if (!Array.isArray(members) || !members.every((x) => typeof x === 'string' && x.trim() !== '')) {
+    return 'учасники — список персонажів';
+  }
+  const unique = [...new Set((members as string[]).map((m) => m.trim()))].sort();
+  // Two is the smallest conversation there is: writing to yourself is a note, not a chat.
+  if (unique.length < 2) return 'у розмові мусить бути щонайменше двоє';
+  if (unique.length > CHAT_MEMBERS_MAX) return `у розмові щонайбільше ${CHAT_MEMBERS_MAX} учасників`;
+  return { type: 'chat-send', members: unique, text };
+}
+
+/** Who this viewer is in a conversation's member list (F-187). */
+export function chatSelf(role: 'gm' | 'player', character?: string): string | null {
+  if (role === 'gm') return CHAT_GM;
+  return character === undefined || character === '' ? null : character;
+}
+
+/**
+ * The messages this screen may read (F-187): the ones from conversations it is in, and
+ * nothing else. The server filters with this before anything leaves it — a message
+ * somebody else's phone is not supposed to have must not be in its JSON at all, the same
+ * rule the enemies' numbers follow (F-055).
+ */
+export function chatFor(lines: ChatLine[], role: 'gm' | 'player', character?: string): ChatMessage[] {
+  const self = chatSelf(role, character);
+  if (self === null) return [];
+  return lines.filter((line) => line.members.includes(self));
+}
+
+/** One conversation: who is in it, and what was said, oldest first. */
+export interface ChatThread {
+  /** The member list as one string, for keys and lookups. Never stored. */
+  key: string;
+  members: string[];
+  messages: ChatMessage[];
+}
+
+export const chatKey = (members: string[]): string => [...new Set(members)].sort().join('\u0000');
+
+/** Messages grouped into conversations, the one spoken in last on top (F-187). */
+export function chatThreads(messages: ChatMessage[]): ChatThread[] {
+  const threads = new Map<string, ChatThread>();
+  for (const message of messages) {
+    const key = chatKey(message.members);
+    const thread = threads.get(key);
+    if (thread === undefined) threads.set(key, { key, members: [...message.members].sort(), messages: [message] });
+    else thread.messages.push(message);
+  }
+  return [...threads.values()].sort((a, b) => (b.messages.at(-1)?.at ?? 0) - (a.messages.at(-1)?.at ?? 0));
+}
+
+/** Server → one screen: every message it may read (F-187). Replaces, never appends. */
+export interface ChatMessagesMessage {
+  type: 'chat';
+  messages: ChatMessage[];
+}
+
 export type HandoutLine = Handout | HandoutWithdrawn;
 
 /**
@@ -4169,6 +4277,11 @@ export function isNpcEvent(line: LogLine): line is NpcEvent {
 /** Whether this log line is a handout: one sent, or one taken back (F-105). */
 export function isHandout(line: LogLine): line is HandoutLine {
   return line.type === 'handout.sent' || line.type === 'handout.withdrawn';
+}
+
+/** Whether this log line is a message at the table (F-187). */
+export function isChatLine(line: LogLine): line is ChatLine {
+  return line.type === 'chat.message';
 }
 
 /** Whether this log line is about the fight. */

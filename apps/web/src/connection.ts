@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type CharacterProfile, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
+import { rebase, type CharacterProfile, type ChatMessage, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -46,6 +46,8 @@ export interface Snapshot {
   conditionNames: string[];
   /** Who the character is — biography, looks, traits (F-177). */
   profiles: Record<string, CharacterProfile>;
+  /** Messages this screen may read, oldest first (F-187). */
+  chat: ChatMessage[];
   /** Fights of this session that have ended, oldest first (F-059). */
   fights: FightSummary[];
   /** Companions and their state — hit points, conditions (F-039). */
@@ -118,6 +120,7 @@ export const EMPTY: Snapshot = {
   exhaustionLevels: [],
   conditionNames: [],
   profiles: {},
+  chat: [],
   fights: [],
   companions: {},
   companionStates: {},
@@ -283,6 +286,8 @@ export interface Controls {
   dropItem: (character: string, item: string) => void;
   /** Send a handout to some players, or to all with an empty list. GM only (F-071). */
   sendHandout: (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }) => void;
+  /** Write a message to these people — the conversation IS its members (F-187). */
+  sendChat: (members: string[], text: string) => void;
   /** Take a handout back from these players, or from everyone (F-105). */
   withdrawHandout: (handout: string, from: string[]) => void;
   /** Damage to a ship — shields first; or a change to its state. GM only (F-060). */
@@ -457,6 +462,9 @@ export function connect(
           break;
         case 'profiles':
           update({ profiles: m.profiles });
+          break;
+        case 'chat':
+          update({ chat: m.messages });
           break;
         case 'glossary-found':
           update({ glossaryFound: { q: m.q, rows: m.rows } });
@@ -668,6 +676,11 @@ export function connect(
         ...(extra?.mono === true ? { mono: true } : {}),
         ...(extra?.picture === undefined ? {} : { picture: extra.picture }),
       };
+      socket.send(JSON.stringify(message));
+    },
+    sendChat: (members, text) => {
+      if (socket?.readyState !== 1) return;
+      const message: ToServer = { type: 'chat-send', members, text };
       socket.send(JSON.stringify(message));
     },
     withdrawHandout: (handout, from) => {

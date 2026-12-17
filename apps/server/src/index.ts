@@ -60,6 +60,10 @@ import {
   parseHomebrewSet,
   parseUseFeature,
   spendFeature,
+  parseChatSend,
+  chatFor,
+  chatSelf,
+  CHAT_GM,
   parseHandoutSend,
   parseShipDamage,
   parseShipSet,
@@ -82,6 +86,8 @@ import {
   nextTurnRound,
   handoutsFor,
   type Handout,
+  type ChatLine,
+  type ChatMessage,
   type HandoutLine,
   type HandoutWithdrawn,
   parseHandoutWithdraw,
@@ -289,6 +295,13 @@ export async function start(
   const handouts: HandoutLine[] = log.readAll().handouts;
   const sendHandouts = (c: { socket: WebSocket; role: string; character?: string }): void =>
     send(c.socket, { type: 'handouts', handouts: handoutsFor(handouts, c.role === 'gm' ? 'gm' : 'player', c.character) });
+  // Messages at the table (F-187): every session's, like the handouts — a chat from last
+  // month is still there when somebody looks. The server holds them all and gives each
+  // screen only the conversations it is in: a message somebody is not in must not be in
+  // their JSON at all, the rule the enemies' numbers follow (F-055).
+  const chat: ChatLine[] = log.readAll().chat;
+  const sendChat = (c: { socket: WebSocket; role: string; character?: string }): void =>
+    send(c.socket, { type: 'chat', messages: chatFor(chat, c.role === 'gm' ? 'gm' : 'player', c.character) });
   // The scene's NPCs (F-085): rebuilt from the log, like the fight.
   const npcs = new SceneNpcs(log, () => glossary.terms);
   /** The weather as one screen gets it: the file's problems are the GM's alone (F-086). */
@@ -1030,6 +1043,7 @@ export async function start(
         if (hello.role === 'gm') send(socket, homebrewFileMessage());
         send(socket, { type: 'state', characters: state.all(), companions: state.companions() });
         sendHandouts({ socket, role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) });
+        sendChat({ socket, role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) });
         send(socket, shipsMessage());
         if (hello.role !== 'gm') send(socket, roleCardFor(hello.character));
         send(socket, { type: 'npcs', npcs: npcs.view(hello.role === 'gm' ? 'gm' : 'player') });
@@ -1871,6 +1885,46 @@ export async function start(
         }
         broadcastAll(shipsMessage());
         broadcastRoleCards();
+        return;
+      }
+
+      // A message at the table (F-187). Who may write it: anyone who is IN the
+      // conversation — the GM to players, a player to the GM, players to each other. A
+      // player cannot write themselves into somebody else's conversation, and cannot
+      // write as somebody else: the author is taken from the connection, never from the
+      // message.
+      if (kind === 'chat-send') {
+        const sent = parseChatSend(data);
+        if (typeof sent === 'string') {
+          send(socket, { type: 'refused', reason: sent });
+          return;
+        }
+        const self = chatSelf(who.role === 'gm' ? 'gm' : 'player', who.character);
+        if (self === null) {
+          send(socket, { type: 'refused', reason: 'ти підключився без персонажа' });
+          return;
+        }
+        if (!sent.members.includes(self)) {
+          send(socket, { type: 'refused', reason: 'писати можна лише в розмову, де ти сам' });
+          return;
+        }
+        const party = state.party();
+        const strangers = sent.members.filter((m) => m !== CHAT_GM && !party.includes(m));
+        if (strangers.length > 0) {
+          send(socket, { type: 'refused', reason: `немає таких гравців: ${strangers.join(', ')}` });
+          return;
+        }
+        const message: ChatMessage = {
+          type: 'chat.message', id: randomUUID(), at: Date.now(), author: authorOf(),
+          members: sent.members, text: sent.text,
+        };
+        log.append(message);
+        chat.push(message);
+        // Only the members hear it; everyone else is not told that anything happened.
+        for (const c of connected.values()) {
+          const them = chatSelf(c.role === 'gm' ? 'gm' : 'player', c.character);
+          if (them !== null && sent.members.includes(them)) sendChat(c);
+        }
         return;
       }
 

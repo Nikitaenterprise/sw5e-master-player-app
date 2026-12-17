@@ -16,13 +16,14 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, wornNow, setWorn, wornWhere, type LimitedFeature, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, wornNow, setWorn, wornWhere, CHAT_GM, type LimitedFeature, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useBriefs, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
 import { GlossaryEditor } from './GlossaryEditor.js';
 import { ItemsEditor } from './ItemsEditor.js';
 import { HandoutDesk, Handouts } from './Handouts.js';
+import { Chat } from './Chat.js';
 import { ShipPanel, ShipStrip, SpaceFight, StationTurn, SIZE_UK } from './Ship.js';
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
@@ -333,11 +334,11 @@ function InventoryOf({
 }
 
 /** The tabs of the GM's screen (F-102): the same names as on the phone, plus the table. */
-type GmView = 'party' | 'story' | 'combat' | 'scene' | 'items' | 'ship' | 'handouts' | 'table' | 'bestiary' | 'gear' | 'powers';
+type GmView = 'party' | 'story' | 'combat' | 'scene' | 'items' | 'ship' | 'handouts' | 'chat' | 'table' | 'bestiary' | 'gear' | 'powers';
 
 const GM_TABS: [GmView, string][] = [
   ['party', 'Партія'], ['story', 'Сюжет'], ['combat', 'Бій'], ['scene', 'Сцена'], ['items', 'Речі'],
-  ['ship', 'Корабель'], ['handouts', 'Роздатки'], ['table', 'Стіл'],
+  ['ship', 'Корабель'], ['handouts', 'Роздатки'], ['chat', 'Чат'], ['table', 'Стіл'],
   // The reference as tabs, with search and filters (F-122).
   ['bestiary', 'Бестіарій'], ['gear', 'Предмети'], ['powers', 'Сили й маневри'],
 ];
@@ -728,6 +729,15 @@ export function GmScreen({
           )
         )}
 
+        {view === 'chat' && (
+          <Chat
+            self={CHAT_GM}
+            party={party}
+            messages={snapshot.chat}
+            send={(members, text) => controls.current?.sendChat(members, text)}
+          />
+        )}
+
         {view === 'handouts' && (
           <HandoutDesk
             party={party}
@@ -877,9 +887,10 @@ function useTabInUrl(view: string): void {
 }
 
 /** The tabs of the player's phone (F-101), always in the same places. */
-type PhoneView = 'sheet' | 'scene' | 'items' | 'ship' | 'handouts' | 'about' | 'combat';
+type PhoneView = 'sheet' | 'scene' | 'items' | 'ship' | 'handouts' | 'about' | 'chat' | 'combat';
 
 const SEEN_KEY = (character: string): string => `holotable-seen-handouts-${character}`;
+const CHAT_SEEN_KEY = (character: string): string => `holotable-seen-chat-${character}`;
 
 /** Handouts this phone has already opened: kept in the browser, a person's own memory. */
 function readSeen(character: string): string[] {
@@ -889,6 +900,25 @@ function readSeen(character: string): string[] {
     return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
   } catch {
     return [];
+  }
+}
+
+/** Messages this phone has already read (F-187): the same per-browser memory. */
+function readChatSeen(character: string): string[] {
+  try {
+    const raw = localStorage.getItem(CHAT_SEEN_KEY(character));
+    const list: unknown = raw === null ? [] : JSON.parse(raw);
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeChatSeen(character: string, ids: string[]): void {
+  try {
+    localStorage.setItem(CHAT_SEEN_KEY(character), JSON.stringify(ids));
+  } catch {
+    // Same as above: a private window just shows the mark again after a reload.
   }
 }
 
@@ -937,6 +967,7 @@ export function PhoneScreen({
   const phoneTerm = useTerm();
   const [chosen, setView] = useState<PhoneView>(initialView);
   const [seen, setSeen] = useState<string[]>(() => readSeen(character));
+  const [chatSeen, setChatSeen] = useState<string[]>(() => readChatSeen(character));
   const state = withQueued(snapshot.characters[character], snapshot.queued, character) ?? {};
   const waiting = queuedFields(snapshot.queued, character);
   const sheet = snapshot.sheets[character];
@@ -951,6 +982,16 @@ export function PhoneScreen({
   const view: PhoneView = chosen === 'combat' && combat === null ? 'sheet' : chosen;
   useTabInUrl(view);
   const unread = snapshot.handouts.filter((h) => !seen.includes(h.id));
+  // Messages nobody on this phone has read yet (F-187): a player's own messages are read
+  // by definition — they wrote them.
+  const unreadChat = snapshot.chat
+    .filter((m) => m.author.character !== character && !chatSeen.includes(m.id))
+    .map((m) => m.id);
+  const markChatRead = (ids: string[]): void => {
+    const all = [...new Set([...chatSeen, ...ids])];
+    setChatSeen(all);
+    writeChatSeen(character, all);
+  };
   const openHandouts = (): void => {
     const ids = snapshot.handouts.map((h) => h.id);
     setSeen(ids);
@@ -998,8 +1039,10 @@ export function PhoneScreen({
         combat={combat}
         character={character}
         unread={unread}
+        unreadChat={unreadChat.length}
         openCombat={() => setView('combat')}
         openHandouts={openHandouts}
+        openChat={() => setView('chat')}
       />
       <PhoneQuestions questions={snapshot.questions} answer={(question, ability) => controls.current?.answer(question, ability)} />
       {(() => {
@@ -1228,6 +1271,17 @@ export function PhoneScreen({
         )}
 
         {view === 'about' && <AboutTab profile={snapshot.profiles[character]} />}
+
+        {view === 'chat' && (
+          <Chat
+            self={character}
+            party={[CHAT_GM, ...Object.keys(snapshot.sheets).filter((slug) => slug !== character).sort((a, b) => name(a).localeCompare(name(b), 'uk'))]}
+            messages={snapshot.chat}
+            unread={unreadChat}
+            send={(members, text) => controls.current?.sendChat(members, text)}
+            onRead={markChatRead}
+          />
+        )}
       </div>
 
       <PhoneTabs view={view} choose={(v) => (v === 'handouts' ? openHandouts() : setView(v))} unread={unread.length} />
@@ -1516,18 +1570,23 @@ export function UrgentStrips({
   combat,
   character,
   unread,
+  unreadChat = 0,
   openCombat,
   openHandouts,
+  openChat,
 }: {
   combat: CombatState | null;
   character: string;
   unread: Handout[];
+  /** How many messages nobody has read on this phone yet (F-187). */
+  unreadChat?: number;
   openCombat: () => void;
   openHandouts: () => void;
+  openChat?: () => void;
 }): JSX.Element | null {
   const mine = combat?.order.find((f) => f.character === character && f.kind === 'character');
   const current = combat?.order.find((f) => f.id === combat.turn);
-  if (combat === null && unread.length === 0) return null;
+  if (combat === null && unread.length === 0 && unreadChat === 0) return null;
   const newest = unread[unread.length - 1];
   return (
     <div className="urgent">
@@ -1552,6 +1611,17 @@ export function UrgentStrips({
           <b>✉ Нова роздатка</b><span>{newest.title}{unread.length > 1 ? ` · і ще ${unread.length - 1}` : ''}</span><i>›</i>
         </button>
       )}
+      {/*
+        A message is as urgent as a handout and arrives the same way (F-187): a strip from
+        the top, wherever the player is standing, because the thing a chat is for at this
+        table is a secret somebody needs right now.
+      */}
+      {unreadChat > 0 && openChat !== undefined && (
+        <button type="button" className="ds-strip mail live" onClick={openChat}>
+          <b>💬 Нове повідомлення</b>
+          <span>{unreadChat === 1 ? 'одне, непрочитане' : `непрочитаних: ${unreadChat}`}</span><i>›</i>
+        </button>
+      )}
     </div>
   );
 }
@@ -1562,6 +1632,10 @@ const PHONE_TABS: [Exclude<PhoneView, 'combat'>, string][] = [
   // of its own and NOT on the main screen. The canon's five (section 6) is rewritten with
   // it, and the label is kept short so six still fit across a 360 px phone.
   ['about', 'Про себе'],
+  // The seventh (F-187), the owner's order of 17.12: a chat is for secrets at the table,
+  // and a secret has to be reachable from wherever the player is. Three letters, so the
+  // row still fits; the canon says the eighth must replace a tab rather than join them.
+  ['chat', 'Чат'],
 ];
 
 /** Five tabs at the bottom, always in the same places (canon, section 6). */
