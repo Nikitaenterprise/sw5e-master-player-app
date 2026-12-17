@@ -20,6 +20,7 @@ import { attackEffectHits, computeWeapons, isAttackTarget, type WeaponAttack } f
 import { computeCasting, type CastingResult } from './casting.js';
 import { computeManeuvers, type SuperiorityResult } from './maneuvers.js';
 import { SKILLS, SKILL_ABILITY } from './skills.js';
+import { halfProficiency } from './halfProficiency.js';
 
 /** Where an ability score came from. The owner asks "why is this 18"; this answers. */
 export interface AbilityBreakdown {
@@ -44,6 +45,12 @@ export interface SkillValue {
   ability: AbilityName;
   proficiency: ProficiencyLevel | 'none';
   modifier: number;
+  /**
+   * Half the proficiency bonus, from a class feature that gives it on checks with no
+   * proficiency of their own (F-178): the Sentinel's "Led by the Force". Absent when the
+   * character has no such feature, or when this skill already counts proficiency.
+   */
+  halfProficiency?: { feature: string; bonus: number };
 }
 
 /**
@@ -411,15 +418,29 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
     }
   }
 
+  // Half the proficiency bonus on checks that do not already include it (F-178):
+  // the owner chose the book over sw5e.com here, and the golden test's twelve numbers for
+  // Alister were rewritten to match.
+  const half = halfProficiency(
+    raw.classes.map((cls) => ({ name: cls.name, levels: cls.levels })),
+    bonus,
+    compendium,
+    warnings,
+  );
+
   const skills = {} as Record<SkillName, SkillValue>;
   for (const skill of SKILLS) {
     const ability = SKILL_ABILITY[skill];
     const proficiency = skillProficiency.get(skill) ?? 'none';
     const extra = proficiency === 'Expertise' ? bonus * 2 : proficiency === 'Proficient' ? bonus : 0;
+    // "...to any ability check you make that doesn't already include your proficiency
+    // bonus": so a skill the character is proficient in gets nothing from it.
+    const halfHere = proficiency === 'none' && half !== null && half.bonus > 0 ? half : null;
     skills[skill] = {
       ability,
       proficiency,
-      modifier: abilities[ability].modifier + extra + bonusFor(`skill:${skill}`),
+      modifier: abilities[ability].modifier + extra + (halfHere?.bonus ?? 0) + bonusFor(`skill:${skill}`),
+      ...(halfHere === null ? {} : { halfProficiency: { feature: halfHere.feature, bonus: halfHere.bonus } }),
     };
   }
 
@@ -520,6 +541,7 @@ export { computeHandEdits, isDebt, type HandEdit, type HandEditVerdict } from '.
 export { speciesSpeed, type Speed } from './speed.js';
 export { featureEffects, type FeatureEffect, type FeatureEffectSpec } from './featureEffects.js';
 export { limitFromText, limitFromTable, type FeatureLimit, type Recharge } from './featureUses.js';
+export { halfProficiency, type HalfProficiency } from './halfProficiency.js';
 export { monsterSaves, toMonsterAbility, type MonsterSave } from './monsters.js';
 export { computeShip, tableCell, SHIP_SYSTEMS, type ComputedShip, type ShipWeapon, type ShipSystem } from './ship.js';
 export { enemyShip } from './enemyShip.js';

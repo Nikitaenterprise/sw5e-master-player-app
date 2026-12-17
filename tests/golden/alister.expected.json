@@ -24,23 +24,23 @@
   },
   "skillModifiers": {
     "Acrobatics": 6,
-    "Animal Handling": 3,
-    "Athletics": 0,
-    "Deception": 1,
-    "Insight": 3,
-    "Intimidation": 1,
+    "Animal Handling": 4,
+    "Athletics": 1,
+    "Deception": 2,
+    "Insight": 4,
+    "Intimidation": 2,
     "Investigation": 2,
     "Lore": 2,
-    "Medicine": 3,
-    "Nature": 0,
+    "Medicine": 4,
+    "Nature": 1,
     "Perception": 5,
-    "Performance": 1,
-    "Persuasion": 1,
+    "Performance": 2,
+    "Persuasion": 2,
     "Piloting": 2,
-    "Sleight of Hand": 4,
+    "Sleight of Hand": 5,
     "Stealth": 6,
-    "Survival": 3,
-    "Technology": 0
+    "Survival": 4,
+    "Technology": 1
   },
   "attacks": [
     {
@@ -58,5 +58,6 @@
   "maneuversKnown": [],
   "powersKnown": [
     null
-  ]
+  ],
+  "_розходження": "РОЗХОДЖЕННЯ ЗІ sw5e.com — СВІДОМЕ, НЕ ВИПРАВЛЯТИ НАЗАД (F-178, рішення власника Л-13 від 13.12.2026). Дванадцять навичок, якими Алістер НЕ володіє, тут на 1 більші, ніж показує sw5e.com: Animal Handling, Athletics, Deception, Insight, Intimidation, Medicine, Nature, Performance, Persuasion, Sleight of Hand, Survival, Technology. Причина: здібність класу Led by the Force (Sentinel, 1 рівень) — «You can add half your proficiency bonus to any ability check you make that doesn't already include your proficiency bonus»; бонус майстерності 2, половина — +1. sw5e.com цього в списку навичок не враховує, книга — враховує, і власник обрав книгу. Решта чисел у цьому файлі — як на sw5e.com. Якщо колись звірятимеш лист на сайті й побачиш там на 1 менше — це не помилка рушія, це саме цей вибір. Ініціатива й пасивна увага тут НЕ змінені: за книгою половина йшла б і в ініціативу (це теж перевірка Спритності), але це окреме питання до власника (Л-16), і доки він не відповів, застосунок туди нічого не додає."
 }

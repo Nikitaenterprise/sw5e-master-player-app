@@ -160,8 +160,12 @@ describe('F-012 · рушій: базові характеристики', () =>
         const extra = value.proficiency === 'Expertise'
           ? computed.proficiencyBonus * 2
           : value.proficiency === 'Proficient' ? computed.proficiencyBonus : 0;
+        // And, for a class that grants it, half the bonus on checks that have none of
+        // their own (F-178): the Sentinel's "Led by the Force". It is never both.
+        const half = value.halfProficiency?.bonus ?? 0;
+        if (half > 0) expect(value.proficiency, `${file}: «${skill}» — половина поверх володіння`).toBe('none');
         expect(value.modifier, `${file}: «${skill}»`)
-          .toBe(computed.abilities[value.ability].modifier + extra);
+          .toBe(computed.abilities[value.ability].modifier + extra + half);
       }
       expect(computed.passivePerception, `${file}: пасивна увага`)
         .toBe(10 + computed.skills.Perception.modifier);

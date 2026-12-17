@@ -111,6 +111,11 @@ export function explainSheet(sheet: ComputedSheet): SheetExplanations {
     const parts: Part[] = [abilityPart(sheet, value.ability)];
     if (value.proficiency === 'Proficient') parts.push({ label: 'володіння', value: pb });
     if (value.proficiency === 'Expertise') parts.push({ label: 'експертиза (подвійне володіння)', value: pb * 2 });
+    // Half the proficiency bonus from a class feature (F-178): named, so the player can
+    // see what to leave out — the book says "you CAN add" (ADR 0007).
+    if (value.halfProficiency !== undefined) {
+      parts.push({ label: `половина майстерності (${value.halfProficiency.feature})`, value: value.halfProficiency.bonus });
+    }
     skills[skill] = { total: value.modifier, parts, notes: [] };
   }
 
