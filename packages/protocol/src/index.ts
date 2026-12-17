@@ -285,6 +285,11 @@ export const STATE_FIELDS = [
   // balance is the sheet's own credits (as sw5e.com wrote them) plus given minus taken.
   'holotableCreditsGiven',
   'holotableCreditsTaken',
+  // Uses spent of a feature that the books count, by the feature's name (F-174): rage,
+  // Force Shield, an instinct. How many there are is the book's number, worked out from
+  // the class table or the feature's own text — never stored (ADR 0003); this is only
+  // what was spent at the table, and a rest sets it back.
+  'holotableFeatureUses',
   // Shots fired out of the weapon's magazine, by the weapon's name (F-181). What is left
   // is the book's "reload N" minus this; reloading sets it back to zero. The magazine
   // size itself is never stored — it is the weapon's own property (ADR 0003).
@@ -1010,6 +1015,66 @@ export interface AmmoRow {
   cell: InventoryRow | null;
 }
 
+/**
+ * A feature the books count the uses of (F-174): rage, Force Shield, an instinct.
+ *
+ * How many uses there are is the book's number, worked out by the engine from the class
+ * table or from the feature's own text; what has been spent lives in the log, like every
+ * other thing spent at the table.
+ */
+export interface LimitedFeature {
+  /** The feature's name, as the book writes it. */
+  name: string;
+  /** Where it comes from: the class, the archetype, or the sheet itself. */
+  from: string;
+  /** Uses at this level. */
+  total: number;
+  /** Which rest gives them back, as the feature's own text says. */
+  recharge: 'long-rest' | 'short-rest';
+  /** The book's text, for the player to read — the reason the counter means anything. */
+  text: string;
+}
+
+/** How many uses of this feature are left: the book's number less what was spent. */
+export function usesLeft(feature: LimitedFeature, state: CharacterState): number {
+  const spent = counts(state.holotableFeatureUses)[feature.name] ?? 0;
+  return Math.max(0, feature.total - Math.max(0, spent));
+}
+
+/**
+ * Spending one use of a feature in one press (F-174), the way a power is spent (F-182):
+ * the change, the state it is written over, and the line the log keeps.
+ *
+ * Returns words instead when there is nothing left to spend — the player reads why, and
+ * nothing is written. What the feature DOES is still nobody's business but the table's:
+ * the app counts the use and quotes the book (ADR 0007).
+ */
+export function spendFeature(
+  feature: LimitedFeature,
+  state: CharacterState,
+): { changes: CharacterState; base: CharacterState; note: string } | string {
+  const left = usesLeft(feature, state);
+  if (left === 0) {
+    const when = feature.recharge === 'short-rest' ? 'короткого' : 'тривалого';
+    return `${feature.name}: використань не лишилось — повернуться після ${when} відпочинку`;
+  }
+  const before = counts(state.holotableFeatureUses);
+  const spent = Math.max(0, before[feature.name] ?? 0);
+  return {
+    changes: { holotableFeatureUses: { ...before, [feature.name]: spent + 1 } },
+    base: { holotableFeatureUses: { ...before } },
+    note: `${feature.name}: використання ${spent + 1} з ${feature.total}, лишилось ${left - 1}`,
+  };
+}
+
+/** Which features of this sheet a rest gives the uses back to (F-174). */
+export function featuresBackAfter(
+  features: LimitedFeature[],
+  kind: 'short' | 'long',
+): string[] {
+  return features.filter((f) => kind === 'long' || f.recharge === 'short-rest').map((f) => f.name);
+}
+
 /** The magazines of every weapon that has one, in the order of the sheet's attacks. */
 export function ammoOf(
   attacks: { name: string; properties: string[] }[],
@@ -1228,6 +1293,11 @@ export interface SheetSummary {
   rollModes?: Record<string, 'advantage' | 'disadvantage' | 'both'>;
   /** Features that give an effect the GM can put on (F-069). Absent when there are none. */
   featureEffects?: FeatureEffectSummary[];
+  /**
+   * Features the books count the uses of (F-174), with the book's text. Absent when the
+   * character has none the engine can count.
+   */
+  limitedFeatures?: LimitedFeature[];
   /** Features that change how a rest goes, with the sheet's own text (F-113). */
   restTraits?: { name: string; text: string }[];
   /** The sheet's equipment, book items and the player's own, as sw5e.com wrote it (F-104). */
@@ -1331,7 +1401,12 @@ export interface SheetDetails {
     customPowers: string[];
   }[];
   feats: string[];
-  customFeatures: string[];
+  /**
+   * What the sheet itself carries as a written feature — fighting styles, instincts,
+   * ideals — with the text sw5e.com holds for it. Names alone used to come through here,
+   * and the text only ever reached paper (F-174).
+   */
+  customFeatures: { name: string; text: string }[];
   languages: string[];
 }
 
@@ -1949,7 +2024,7 @@ function checkFields(changes: Record<string, unknown>): CharacterState | string 
       const problem = checkDeathSaves(value);
       if (problem !== null) return problem;
       checked[field] = value as HitDiceUsed;
-    } else if (field === 'holotableItemsUsed' || field === 'holotableItemsAdded' || field === 'holotableAmmoUsed') {
+    } else if (field === 'holotableItemsUsed' || field === 'holotableItemsAdded' || field === 'holotableAmmoUsed' || field === 'holotableFeatureUses') {
       const problem = checkItemsUsed(value);
       if (problem !== null) return problem;
       checked[field] = value as HitDiceUsed;

@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, type LimitedFeature, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useBriefs, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -1074,6 +1074,13 @@ export function PhoneScreen({
             {sheet !== undefined && <AbilitiesPanel sheet={sheet} />}
             {sheet !== undefined && <SkillsPanel sheet={sheet} />}
             {sheet !== undefined && (
+              <FeaturesPanel
+                sheet={sheet}
+                state={state}
+                spend={(changes, note, base) => controls.current?.sendChange(character, changes, note, base)}
+              />
+            )}
+            {sheet !== undefined && (
               <WeaponsPanel
                 sheet={sheet}
                 counts={counts}
@@ -1809,6 +1816,106 @@ export function SkillsPanel({ sheet }: { sheet: SheetSummary }): JSX.Element {
   );
 }
 
+/**
+ * Everything the character can do that is not a weapon, a power or a maneuver (F-174):
+ * the class and archetype features, the fighting styles and instincts written into the
+ * sheet, with the book's own text — and, where the books count the uses, how many are
+ * left and a press that spends one.
+ *
+ * Why it exists. The whole list lived in one place, `MyTurn`, which is drawn only during
+ * a fight and only on the turn of the player it belongs to. Out of a fight — talking to
+ * an NPC, the very thing the note was about — the player saw not one of their features.
+ * Anam's rage sat in the data with the book's text and its effects, and was drawn on the
+ * GM's card alone; the fighting styles came through the protocol as bare names and
+ * reached paper only.
+ *
+ * What it does NOT do: apply anything. The press counts one use and writes the line;
+ * what the feature does at the table is the table's business (ADR 0007), and the effects
+ * are still put on by the GM (F-069).
+ */
+export function FeaturesPanel({ sheet, state, spend }: {
+  sheet: SheetSummary;
+  state: CharacterState;
+  spend?: (changes: CharacterState, note: string, base: CharacterState) => void;
+}): JSX.Element | null {
+  const term = useTerm();
+  const limited = sheet.limitedFeatures ?? [];
+  const written = sheet.details.customFeatures ?? [];
+  const effects = (sheet.featureEffects ?? []).filter((f) => !limited.some((l) => l.name === f.feature));
+  if (limited.length + written.length + effects.length === 0) return null;
+  const counted = (name: string): LimitedFeature | undefined => limited.find((f) => f.name === name);
+  // A feature whose effects the GM puts on is counted there, in the press the table
+  // already makes (F-069, F-174) — counting it here too would spend the rage twice.
+  const byGm = (name: string): boolean => (sheet.featureEffects ?? []).some((f) => f.feature === name);
+  return (
+    <section className="ds-panel features-panel">
+      <h2 className="ds-label">Що я вмію</h2>
+      <ul className="feature-list">
+        {limited.map((f) => (
+          <li key={f.name} className="feature-row counted">
+            <span className="what">
+              <TermLink kind="feature" english={f.name}>{term('feature', f.name)}</TermLink>
+              <small> — {f.from}</small>
+            </span>
+            <FeatureUses feature={f} state={state} {...(spend === undefined || byGm(f.name) ? {} : { spend })} />
+            <p className="feature-text">{f.text}</p>
+          </li>
+        ))}
+        {effects.map((f) => (
+          <li key={f.feature} className="feature-row">
+            <span className="what">
+              <TermLink kind="feature" english={f.feature}>{term('feature', f.feature)}</TermLink>
+              <small> — {f.from}</small>
+            </span>
+            <p className="feature-text">{f.sentence}</p>
+          </li>
+        ))}
+        {written.filter((f) => counted(f.name) === undefined).map((f) => (
+          <li key={f.name} className="feature-row">
+            <span className="what">
+              <TermLink kind="feature" english={f.name}>{term('feature', f.name)}</TermLink>
+            </span>
+            <p className="feature-text">{f.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** How many uses are left, and the press that spends one (F-174). */
+export function FeatureUses({ feature, state, spend }: {
+  feature: LimitedFeature;
+  state: CharacterState;
+  spend?: (changes: CharacterState, note: string, base: CharacterState) => void;
+}): JSX.Element {
+  const [problem, setProblem] = useState<string | null>(null);
+  const left = usesLeft(feature, state);
+  const press = (): void => {
+    const done = spendFeature(feature, state);
+    if (typeof done === 'string') {
+      setProblem(done);
+      return;
+    }
+    setProblem(null);
+    spend?.(done.changes, done.note, done.base);
+  };
+  return (
+    <span className="feature-uses">
+      <b className={left === 0 ? 'ds-num empty' : 'ds-num'}>{left}</b>
+      <small>
+        з {feature.total} · повертаються після {feature.recharge === 'short-rest' ? 'короткого' : 'тривалого'} відпочинку
+      </small>
+      {spend !== undefined ? (
+        <button type="button" className="ds-btn" disabled={left === 0} onClick={press}>використати</button>
+      ) : (
+        <small className="by-gm">рахується, коли майстер накладає</small>
+      )}
+      {problem !== null && <small className="problem">{problem}</small>}
+    </span>
+  );
+}
+
 /** Numeric state fields, with the steps people actually use at the table. */
 const STEPS: Array<{ field: 'hitPointsLost' | 'temporaryHitPoints' | 'forcePointsUsed' | 'techPointsUsed' | 'superiorityDiceUsed' | 'exhaustion'; steps: number[] }> = [
   { field: 'hitPointsLost', steps: [-5, -1, 1, 5] },
@@ -2322,10 +2429,15 @@ export function FeatureButton({
   feature,
   allies,
   use,
+  left,
+  total,
 }: {
   feature: FeatureEffectSummary;
   allies: string[];
   use: (allies: string[]) => void;
+  /** Uses left and the book's number, when the books count this feature (F-174). */
+  left?: number;
+  total?: number;
 }): JSX.Element {
   const term = useTerm();
   const skill = (x: string): string => term('skill', x);
@@ -2342,6 +2454,9 @@ export function FeatureButton({
         {what}
       </button>
       <small className="feature-from"> — {feature.from}</small>
+      {left !== undefined && total !== undefined && (
+        <small className={left === 0 ? 'feature-left empty' : 'feature-left'}> · лишилось {left} з {total}</small>
+      )}
       {open && (
         <div className="feature-allies">
           <small>{feature.sentence}</small>
@@ -4734,7 +4849,18 @@ export function Card({
         spend={false}
       />
       {useFeature !== undefined && (sheet?.featureEffects ?? []).map((f) => (
-        <FeatureButton key={f.feature} feature={f} allies={party.filter((p) => p !== slug)} use={(allies) => useFeature(f.feature, allies)} />
+        <FeatureButton
+          key={f.feature}
+          feature={f}
+          allies={party.filter((p) => p !== slug)}
+          use={(allies) => useFeature(f.feature, allies)}
+          {...(() => {
+            // How many uses are left, right here on the card (F-174): the GM presses this
+            // button, and the press is what spends one.
+            const counted = (sheet?.limitedFeatures ?? []).find((l) => l.name === f.feature);
+            return counted === undefined ? {} : { left: usesLeft(counted, state), total: counted.total };
+          })()}
+        />
       ))}
       <ExhaustionLine level={exhaustion} />
       {setConditions !== undefined ? (

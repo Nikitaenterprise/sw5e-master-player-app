@@ -188,9 +188,11 @@ export function describeSheet(
   // Often it is a book feature after all (a lightsaber form, a fighting style): then it
   // gets its glossary word like any other (F-154); a name the book does not know stays.
   for (const own of sheet.details.customFeatures) {
-    const plainName = own.replace(/’/g, "'").trim();
+    const plainName = own.name.replace(/’/g, "'").trim();
     const known = FEATURE_TYPES.some((type) => compendium.get(type, plainName) !== undefined) || options.has(plainName);
-    features.push({ name: own, ...(known ? { kind: 'feature' as const } : {}), from: 'вписано руками', facts: [], text: '' });
+    // The sheet's own text now travels with the name (F-174), so the word in the glossary
+    // is no longer the only thing the table has about a fighting style.
+    features.push({ name: own.name, ...(known ? { kind: 'feature' as const } : {}), from: 'вписано руками', facts: [], text: own.text });
   }
 
   return { powers, maneuvers, features };

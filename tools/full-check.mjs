@@ -184,6 +184,15 @@ try {
     sheets['nigra-4'].skills.length === 18
       && sheets['nigra-4'].skills.find((k) => k.name === 'Stealth')?.proficiency === 'Proficient'
       && sheets['nigra-4'].skills.find((k) => k.name === 'Technology')?.proficiency === 'Expertise');
+  gm.ws.send(JSON.stringify({ type: 'use-feature', character: 'anam-melekh', feature: 'Rage', allies: [] }));
+  ok('F-174 майстер накладає лють — використання списано рядком журналу',
+    await wait(gm, (g) => g.some((m) => m.type === 'event'
+      && m.event.character === 'anam-melekh'
+      && m.event.changes.some((c) => c.field === 'holotableFeatureUses')
+      && (m.event.note ?? '').includes('Rage'))));
+  ok('F-174 книга рахує лють по таблиці класу, а текст здібностей листа доходить до телефона',
+    sheets['anam-melekh'].limitedFeatures?.find((f) => f.name === 'Rage')?.total === 3
+      && (sheets['anam-melekh'].details.customFeatures ?? []).every((f) => typeof f.text === 'string' && f.text.length > 20));
   const lastCombat = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat;
   const turnNow = lastCombat(gm.got)?.turn;
   if (turnNow === 'sandra-vong') {

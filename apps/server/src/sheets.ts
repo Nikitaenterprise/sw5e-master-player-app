@@ -10,7 +10,7 @@
 // without touching a single file in state/.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { effectsAfter, usedOf, SLOTS, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type SheetSummary, type SlotRow, type TurnAction } from '@holotable/protocol';
+import { effectsAfter, usedOf, SLOTS, featuresBackAfter, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type LimitedFeature, type SheetSummary, type SlotRow, type TurnAction } from '@holotable/protocol';
 import { loadCompendium as loadFresh, type Compendium } from '@holotable/compendium';
 
 // One compendium per root: a card is now recomputed whenever effects change (F-065),
@@ -27,7 +27,7 @@ function loadCompendium(options: { root: string }): Compendium {
 // are imported by path. Giving them a package.json would mean a new link in
 // node_modules, which means the owner has to run ВСТАНОВИТИ.bat again before the app
 // starts — and "double-click to run" is a hard requirement, not a nicety.
-import { choiceGaps, nextLevel, companionLevelPlan, computeCompanion, computeSheet, computeHandEdits, explainSheet, featureEffects, listFeats, restPlan, restTraits, type RawCompanion, type RestPlan, type RestKind } from '../../../packages/engine/src/index.js';
+import { choiceGaps, nextLevel, companionLevelPlan, computeCompanion, computeSheet, computeHandEdits, explainSheet, featureEffects, limitFromTable, limitFromText, listFeats, restPlan, restTraits, type FeatureLimit, type RawCompanion, type RestPlan, type RestKind } from '../../../packages/engine/src/index.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 
 const signedText = (n: number): string => (n >= 0 ? `+${n}` : String(n));
@@ -78,6 +78,38 @@ const POINTS = (n: number, kind: 'force' | 'tech'): string =>
  * red when the character is not proficient or falls short of its Strength or Dexterity
  * number ("you have disadvantage on attack rolls unless you meet the requirement").
  */
+/**
+ * The features of this character whose uses the books count (F-174).
+ *
+ * Two sources, and both are the book's: a feature that gives an effect carries the book's
+ * own sentence already (F-069), and the sheet's own written features carry sw5e.com's
+ * text. A feature whose text declares no limit gets no counter — only a text to read.
+ */
+function limitedFeaturesOf(
+  sheet: ReturnType<typeof computeSheet>,
+  raw: RawCharacter,
+  compendium: Compendium,
+  effects: ReturnType<typeof featureEffects>,
+): LimitedFeature[] {
+  const out: LimitedFeature[] = [];
+  const level = sheet.level;
+  const add = (name: string, from: string, text: string, limit: FeatureLimit | null): void => {
+    if (limit === null || out.some((f) => f.name === name)) return;
+    out.push({ name, from, total: limit.total, recharge: limit.recharge, text });
+  };
+  for (const effect of effects) {
+    // The class table first (rage is counted there), then the feature's own words.
+    add(effect.feature, effect.from, effect.sentence,
+      limitFromTable(sheet, compendium, effect.feature) ?? limitFromText(effect.sentence, level));
+  }
+  for (const own of raw.customFeatures ?? []) {
+    const name = own.name.trim();
+    add(name, 'лист персонажа', own.content.trim(),
+      limitFromTable(sheet, compendium, name) ?? limitFromText(own.content, level));
+  }
+  return out;
+}
+
 function turnActionsOf(
   sheet: ReturnType<typeof computeSheet>,
   why: ReturnType<typeof explainSheet>,
@@ -199,6 +231,7 @@ function summarize(
   slotOf: (itemName: string) => string | undefined = () => undefined,
 ): SheetSummary {
   const features = featureEffects(sheet, compendium);
+  const limited = limitedFeaturesOf(sheet, raw, compendium, features);
   const abilityModifiers: Record<string, number> = {};
   const savingThrows: Record<string, number> = {};
   for (const ability of ABILITIES) {
@@ -294,7 +327,7 @@ function summarize(
         customPowers: c.customPowers,
       })),
       feats: listFeats(raw),
-      customFeatures: (raw.customFeatures ?? []).map((f) => f.name.trim()),
+      customFeatures: (raw.customFeatures ?? []).map((f) => ({ name: f.name.trim(), text: f.content.trim() })),
       languages: raw.customLanguages ?? [],
     },
     species,
@@ -305,6 +338,7 @@ function summarize(
     explain,
     rollModes: sheet.rollModes,
     ...(features.length === 0 ? {} : { featureEffects: features }),
+    ...(limited.length === 0 ? {} : { limitedFeatures: limited }),
     ...(restTraits(raw).length === 0 ? {} : { restTraits: restTraits(raw) }),
     equipment: equipmentOf(raw),
     credits: typeof (raw as { credits?: unknown }).credits === 'number' ? Math.max(0, Math.floor((raw as { credits: number }).credits)) : 0,
@@ -348,7 +382,7 @@ export function computeRestPlans(
  * Only fields that would really change are returned: resting when nothing was spent is
  * not an event, and the GM's feed should not fill up with lines that did nothing.
  */
-export function applyRest(plan: RestPlan, current: CharacterState): CharacterState {
+export function applyRest(plan: RestPlan, current: CharacterState, limited: LimitedFeature[] = []): CharacterState {
   const changes: CharacterState = {};
   for (const field of plan.zeroed) {
     const now = current[field as keyof CharacterState];
@@ -379,6 +413,20 @@ export function applyRest(plan: RestPlan, current: CharacterState): CharacterSta
     const saves = current.deathSaves as { successes?: number; failures?: number } | undefined;
     if ((saves?.successes ?? 0) > 0 || (saves?.failures ?? 0) > 0) changes.deathSaves = { successes: 0, failures: 0 };
   }
+  // Uses of a counted feature come back with the rest its own text names (F-174): rage
+  // and Force Shield on a long rest, anything whose text says "short rest" on both.
+  const back = featuresBackAfter(limited, plan.kind);
+  if (back.length > 0 && typeof current.holotableFeatureUses === 'object' && current.holotableFeatureUses !== null) {
+    const spent = { ...(current.holotableFeatureUses as Record<string, number>) };
+    let changed = false;
+    for (const name of back) {
+      if ((spent[name] ?? 0) > 0) {
+        spent[name] = 0;
+        changed = true;
+      }
+    }
+    if (changed) changes.holotableFeatureUses = spent;
+  }
   if (plan.exhaustionDown > 0) {
     const now = current.exhaustion;
     if (typeof now === 'number' && now > 0) {
@@ -386,6 +434,20 @@ export function applyRest(plan: RestPlan, current: CharacterState): CharacterSta
     }
   }
   return changes;
+}
+
+/**
+ * Whether the spent uses of a feature fit the character (F-174): a feature the books
+ * count for them, and no more uses than the book gives. Returns why not, or null.
+ */
+export function checkFeatureUses(summary: SheetSummary | undefined, value: Record<string, number>): string | null {
+  if (summary === undefined) return 'для цього персонажа немає обчисленого листа';
+  for (const [name, used] of Object.entries(value)) {
+    const feature = (summary.limitedFeatures ?? []).find((f) => f.name === name);
+    if (feature === undefined) return `у листі немає здібності «${name}», використання якої рахують`;
+    if (used > feature.total) return `${name}: використань усього ${feature.total}, а списано ${used}`;
+  }
+  return null;
 }
 
 /**

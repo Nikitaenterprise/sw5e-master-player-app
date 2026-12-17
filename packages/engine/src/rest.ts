@@ -199,6 +199,13 @@ export function restSummary(changes: Values, before: Values): string {
     const dice = diceTotal(before['hitDiceUsed']) - diceTotal(changes['hitDiceUsed']);
     if (dice > 0) back.push(`кубики здоровʼя +${dice}`);
   }
+  // Uses of a counted feature (F-174): how many came back, not which — the names are in
+  // the log line of each use, and the rest's line stays one line.
+  if ('holotableFeatureUses' in changes) {
+    const spent = (v: unknown): number => diceTotal(v);
+    const uses = spent(before['holotableFeatureUses']) - spent(changes['holotableFeatureUses']);
+    if (uses > 0) back.push(`використання здібностей +${uses}`);
+  }
   const parts: string[] = back.length > 0 ? [`повернулось: ${back.join(', ')}`] : [];
   if ('exhaustion' in changes && gained('exhaustion') > 0) parts.push(`виснаження −${gained('exhaustion')}`);
   if ('temporaryHitPoints' in changes && num(before['temporaryHitPoints']) > 0) parts.push('тимчасові ХП скінчились');

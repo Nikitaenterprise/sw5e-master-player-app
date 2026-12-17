@@ -59,6 +59,7 @@ import {
   parseThrowItem,
   parseHomebrewSet,
   parseUseFeature,
+  spendFeature,
   parseHandoutSend,
   parseShipDamage,
   parseShipSet,
@@ -133,7 +134,7 @@ import { loadModifications, partsOf, type HomebrewPart } from './parts.js';
 import { rankChanges, rankPlan, tierChanges, tierPlan } from './shipLevels.js';
 import type { RawShip } from '../../../packages/schema/src/rawShip.js';
 import type { RawDeploymentSheet } from '../../../packages/schema/src/rawDeployment.js';
-import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
+import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, checkFeatureUses, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import {
   partyProfile, encounterBudget, pickEnemies, monsterProfile, DIFFICULTIES,
@@ -1535,7 +1536,7 @@ export async function start(
         for (const [slug, current] of Object.entries(state.all())) {
           const plan = restPlans[slug]?.[rest.kind];
           if (plan === undefined) continue;
-          const changes = applyRest(plan, current);
+          const changes = applyRest(plan, current, sheets[slug]?.limitedFeatures ?? []);
           lines[slug] = restSummary(changes, current);
           // At 0 a short rest gives back no hit points by itself: only hit dice the player
           // spends, healing, or 1d4 hours for a stable one (the book; F-117).
@@ -2308,6 +2309,23 @@ export async function start(
           send(socket, { type: 'refused', reason: 'союзники — лише інші члени партії, і лише для здібності, що діє на них' });
           return;
         }
+        // A feature the books count (F-174) is counted exactly once — here, where its
+        // effects go on, because that is the press the table already makes. The player's
+        // own panel only counts the features that give no effect at all.
+        const counted = (owner.limitedFeatures ?? []).find((f) => f.name === use.feature);
+        if (counted !== undefined) {
+          const spent = spendFeature(counted, state.one(use.character) ?? {});
+          if (typeof spent === 'string') {
+            send(socket, { type: 'refused', reason: spent });
+            return;
+          }
+          const written = state.apply(use.character, spent.changes, authorOf(), spent.note);
+          if (typeof written === 'string') {
+            send(socket, { type: 'refused', reason: written });
+            return;
+          }
+          publish(written);
+        }
         const source = featureSource(feature.feature, owner.name);
         const targets = new Set([use.character, ...use.allies]);
         const round = combat.view()?.round ?? null;
@@ -2496,6 +2514,15 @@ export async function start(
 
       if (changes.hitDiceUsed !== undefined) {
         const problem = checkHitDice(sheets[intent.character], changes.hitDiceUsed as Record<string, number>);
+        if (problem !== null) {
+          refuse(problem);
+          return;
+        }
+      }
+
+      // A counted feature cannot be spent past the book's number (F-174), from either screen.
+      if (changes.holotableFeatureUses !== undefined) {
+        const problem = checkFeatureUses(sheets[intent.character], changes.holotableFeatureUses as Record<string, number>);
         if (problem !== null) {
           refuse(problem);
           return;

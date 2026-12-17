@@ -780,6 +780,8 @@ a.ref-link:hover { color: var(--accent); }
   background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); padding: .1rem .5rem; font: inherit; cursor: pointer;
 }
 .feature-effect .feature-from { color: var(--muted); }
+.feature-effect .feature-left { color: var(--muted); font-variant-numeric: tabular-nums; }
+.feature-effect .feature-left.empty { color: var(--alert); }
 .feature-allies { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: center; }
 .feature-allies > small { flex-basis: 100%; color: var(--muted); font-style: italic; }
 .feature-allies label { display: inline-flex; gap: .25rem; align-items: center; }
@@ -1243,6 +1245,21 @@ main.player > header h1 { display: none; }
 .skill-list li.exp { border-left: 2px solid var(--gold); }
 .skill-list li.exp .skill-mark { color: var(--gold); }
 .skill-list li b { font-size: 15px; }
+/* What I can do (F-174): the feature, what the book says, and the uses left. */
+.feature-list { gap: 10px; }
+.feature-row { display: grid; gap: 4px; padding: 8px; background: var(--tile); border-top: 1px solid transparent; }
+.feature-row.counted { border-top-color: var(--tile-line); }
+.feature-row .what { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.feature-row .what small { color: var(--muted); font-weight: 400; }
+.feature-text { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.feature-uses { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.feature-uses .ds-num { font-size: 19px; }
+.feature-uses .ds-num.empty { color: var(--alert); text-shadow: none; }
+.feature-uses small { font-size: 11px; color: var(--muted); }
+.feature-uses .by-gm { font-style: italic; }
+.feature-uses .problem { flex-basis: 100%; color: var(--alert); font-style: normal; }
+.feature-uses button { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+@media (max-width: 600px) { .feature-uses button { min-height: 44px; } }
 .skill-legend { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .skill-legend b { color: var(--text); font-weight: 600; }
 
