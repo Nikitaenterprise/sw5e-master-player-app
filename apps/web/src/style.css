@@ -1799,6 +1799,16 @@ main.choose { display: flex; flex-direction: column; gap: 12px; }
 .story-one .story-handed, .story-one .refusal { order: 4; flex: 1 1 100%; }
 .story-near .story-send { margin-left: 0; flex: 0 1 auto; padding: 11px 10px; }
 
+/* F-180: the one file to take away. The path is read off a laptop screen at midnight and
+   then typed into Explorer, so the folder and the name stand on lines of their own, in the
+   monospace of numbers, and the frame is gold — this is the thing not to walk away from. */
+.take-away { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--gold); background: var(--tile); }
+.take-away > b { font: 600 13.5px/1.35 var(--f-body); color: var(--gold); }
+.take-away code { font: 500 13px/1.4 var(--f-num); color: var(--text); overflow-wrap: anywhere; }
+.take-away-dir { color: var(--muted); }
+.take-away-file { font-weight: 700; }
+.take-away > small { color: var(--muted); font: 500 12.5px/1.45 var(--f-body); }
+
 /* F-188: the buttons of the scene's machine block. They stand above the handouts, in a
    frame of their own, because starting a fight is not handing out a note: the GM must see
    at a glance which of the two he is about to press. */

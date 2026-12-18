@@ -153,6 +153,7 @@ import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
 import { commitState } from './git.js';
+import { saveDir, writeSessionBundle } from './handoff.js';
 import { findPicture, listStory, readStory, storyDir, storySources } from './story.js';
 import { loadGlossary, loadSummaries, saveGlossary } from './glossary.js';
 import { loadTable, saveTable } from './table.js';
@@ -221,6 +222,12 @@ export interface Options {
    * a scratch folder, so no test ever reads the owner's own sessions.
    */
   storyDir?: string;
+  /**
+   * Where the one file of a closed session goes (F-180). Default: beside the repository,
+   * so deleting the repository folder does not take it along. Tests point it at a scratch
+   * folder, so no test ever writes next to the owner's own repository.
+   */
+  saveDir?: string;
   /**
    * Demo mode (F-037): the four-screen demo writes into its own throwaway log and never
    * commits, so acceptance clicks do not take up real session numbers.
@@ -1636,6 +1643,12 @@ export async function start(
           if (dropped || weather.on === false) weatherChanged();
         }
         const opened = log.next();
+        // The one file to take away (F-180). Written BEFORE git is even asked, and
+        // whatever git then answers: a failed commit is exactly the moment this file is
+        // the only copy of the evening, so it must never be the thing that is skipped.
+        const bundle = writeSessionBundle(stateDir, options.saveDir ?? saveDir(repoDir, process.env, demo), closed);
+        if (bundle.made) console.log(`  Сесію ${closed} збережено одним файлом: ${bundle.file}`);
+        else console.log(`  Увага: файл сесії не записався — ${bundle.reason}`);
         const saving = demo
           ? Promise.resolve({ saved: false as const, reason: DEMO_NOT_SAVED })
           : commitState(repoDir, stateDir, sessionCommitMessage(closed, events));
@@ -1643,7 +1656,7 @@ export async function start(
           .catch((error: unknown) => ({ saved: false as const, reason: String(error) }))
           .then((save) => {
             closing = false;
-            broadcastAll({ type: 'session-closed', closed, opened, events, save });
+            broadcastAll({ type: 'session-closed', closed, opened, events, save, bundle });
           });
         return;
       }

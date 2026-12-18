@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { request } from 'node:http';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 const dir = process.argv[2] ?? join(import.meta.dirname, '..');
 const port = 7793;
@@ -499,6 +499,31 @@ try {
   const c = gm.got.find((m) => m.type === 'session-closed');
   ok('F-024/F-037 закриття сесії в демо — без коміту', closed && c.opened === 2 && c.save.saved === false && c.save.reason.includes('демо'));
   ok('F-086 закриття сесії гасить погоду', weatherOf(gm.got)?.now === null);
+
+  // ── F-180: the one file to take away, written by the real server just now ──────────
+  ok('F-180 закриття сесії віддало один файл, і він на диску',
+    c.bundle?.made === true && existsSync(c.bundle.file) && c.bundle.files > 1,
+    c.bundle?.made === true ? `${String(c.bundle.files)} файлів, ${String(c.bundle.bytes)} Б` : c.bundle?.reason);
+  if (c.bundle?.made === true) {
+    const bytes = readFileSync(c.bundle.file);
+    const names = [];
+    for (let at = 0; at + 4 <= bytes.length && bytes.readUInt32LE(at) === 0x04034b50;) {
+      const nameLength = bytes.readUInt16LE(at + 26);
+      names.push(bytes.subarray(at + 30, at + 30 + nameLength).toString('utf8'));
+      at += 30 + nameLength + bytes.readUInt16LE(at + 28) + bytes.readUInt32LE(at + 18);
+    }
+    ok('F-180 це справжній zip, і в ньому вся тека state',
+      bytes.subarray(0, 2).toString('latin1') === 'PK'
+        && bytes.readUInt32LE(bytes.length - 22) === 0x06054b50
+        && bytes.readUInt16LE(bytes.length - 12) === names.length
+        && names.includes('state/holotable/table.json')
+        && names.some((n) => n.startsWith('state/events/')),
+      `${String(names.length)} файлів усередині`);
+    // The demo keeps its own copy inside .cache/, which git ignores: acceptance clicks
+    // must not leave a file beside the owner's repository.
+    ok('F-180 у демо файл лягає в .cache, а не поруч із репозиторієм',
+      c.bundle.file.includes('.cache'));
+  }
 
   // ── F-188: the buttons of the story, on the real server ────────────────────────────
   const combatOf = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat ?? null;

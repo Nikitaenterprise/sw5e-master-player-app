@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { StorySource, StoryStatblock, CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
+import type { SessionBundle, StorySource, StoryStatblock, CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -543,6 +543,19 @@ export function GmScreen({
       </nav>
 
       <div className="gm-main">
+        {/*
+          F-180: the state of the evening lies on this computer and nowhere else until the
+          session is closed — and that button was not pressed ONCE in thirteen games. So
+          while there is something in this session's log, the strip says so and leads to it.
+          It is quiet, not alarming: nothing is wrong yet, something is simply not done.
+        */}
+        {snapshot.session > 0 && snapshot.events.length > 0 && view !== 'table' && (
+          <button type="button" className="ds-strip quiet gm-strip" onClick={() => setView('table')}>
+            <b>Сесію {nn(snapshot.session)} ще не закрито</b>
+            <span>стан вечора лежить лише на цьому компʼютері — закрий сесію, щоб забрати його одним файлом</span>
+            <i>›</i>
+          </button>
+        )}
         {combat !== null && view !== 'combat' && (
           <button type="button" className="ds-strip quiet gm-strip" onClick={() => setView(combat.space === true ? 'ship' : 'combat')}>
             <b>⚔ {combatName(combat)} · раунд {combat.round}</b>
@@ -4501,6 +4514,40 @@ export function closedText(c: SessionClosed): string {
     : `${head} У git НЕ збережено: ${c.save.reason}.`;
 }
 
+/** How many kilobytes the one file weighs — the owner is looking for it in Explorer. */
+const weigh = (bytes: number): string => (bytes < 1024
+  ? `${String(bytes)} Б`
+  : bytes < 1024 * 1024 ? `${String(Math.round(bytes / 1024))} КБ` : `${(bytes / 1048576).toFixed(1)} МБ`);
+
+/**
+ * The one file to take away (F-180), said in the plainest words there are: which file,
+ * where it lies, and what happens if it is left behind. The folder goes on its own line
+ * and the name on the next one, because this is read off a laptop screen at midnight and
+ * then typed into Explorer.
+ */
+export function TakeAway({ bundle }: { bundle: SessionBundle }): JSX.Element {
+  if (!bundle.made) {
+    return (
+      <p className="refusal">
+        Один файл сесії НЕ записався: {bundle.reason}. Стан усе одно лежить у теці state —
+        скопіюй її руками, перш ніж щось робити з текою застосунку.
+      </p>
+    );
+  }
+  const cut = Math.max(bundle.file.lastIndexOf('/'), bundle.file.lastIndexOf('\\'));
+  return (
+    <div className="take-away">
+      <b>Забери цей один файл — у ньому вся сесія</b>
+      <code className="take-away-dir">{cut < 0 ? '' : bundle.file.slice(0, cut)}</code>
+      <code className="take-away-file">{cut < 0 ? bundle.file : bundle.file.slice(cut + 1)}</code>
+      <small>
+        Файлів усередині — {bundle.files}, разом {weigh(bundle.bytes)}. Відкривається подвійним
+        кліком. Поки його не скопійовано кудись іще, сесія лишається на цьому компʼютері.
+      </small>
+    </div>
+  );
+}
+
 /**
  * End of the evening. The log rolls over to the next session and state/ is committed
  * to git, so the campaign has a history the owner can push and restore. Nobody's hit
@@ -4532,9 +4579,16 @@ export function Session({
         Закриття запише теку state у git окремим комітом і відкриє сесію {session === 0 ? '…' : nn(session + 1)}.
         ХП, пули, умови й роздатки лишаються як є — новим стає лише файл журналу.
       </p>
+      {/* F-180: and the thing the evening of 13.12 was missing — one file to take away. */}
+      <p className="hint">
+        Окрім коміту застосунок складе <b>один файл</b> з усією текою state і покладе його
+        <b> поруч із текою застосунку</b>, а не всередині: теку можна видалити, і файл лишиться.
+        Після закриття тут буде написано, який це файл і де він.
+      </p>
       {lastClosed !== null && (
         <p className={lastClosed.save.saved ? 'saved' : 'refusal'}>{closedText(lastClosed)}</p>
       )}
+      {lastClosed?.bundle !== undefined && <TakeAway bundle={lastClosed.bundle} />}
       <div className="buttons">
         {session === 0 ? (
           // Until the server says which session this is, there is nothing to close.

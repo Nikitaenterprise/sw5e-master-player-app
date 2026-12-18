@@ -196,6 +196,14 @@ export type SessionSave =
   | { saved: false; reason: string };
 
 /**
+ * The one file the owner takes away with him (F-180). Written even when the commit
+ * failed — a failed commit is exactly when this file is the only copy there is.
+ */
+export type SessionBundle =
+  | { made: true; file: string; bytes: number; files: number }
+  | { made: false; reason: string };
+
+/**
  * Server → everyone: a session was closed and the next one opened. The session is
  * closed even when git failed — the log has already rolled over — and `save` says
  * honestly whether the commit happened.
@@ -207,6 +215,8 @@ export interface SessionClosed {
   /** How many events the closed session holds. */
   events: number;
   save: SessionSave;
+  /** F-180: the one file with all of state/, and where it lies. */
+  bundle?: SessionBundle;
 }
 
 /** Server → everyone. Someone connected or dropped — here is the new list. */
