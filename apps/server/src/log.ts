@@ -4,7 +4,7 @@
 // a day at home, and the laptop can die mid-session. Appending one line with
 // fsync is atomic: at most one event is lost, never the session. No database
 // gives that simple a guarantee for the same price.
-import { appendFileSync, openSync, fsyncSync, closeSync, readFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, openSync, fstatSync, fsyncSync, closeSync, readFileSync, readSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isChatLine, isCombatEvent, isHandout, isNpcEvent, isLevelLine, isQuestionLine, isRawEvent, isSceneEvent, isShipCrewEvent, isShipEvent, type ChatLine, type CombatEvent, type GameEvent, type HandoutLine, type LogLine, type NpcEvent, type LevelLine, type QuestionLine, type RawEvent, type SceneEvent, type ShipCrewEvent, type ShipEvent } from '@holotable/protocol';
 
@@ -38,9 +38,26 @@ export interface LogContents {
   corruptLines: number;
 }
 
+/** Whether the file stops without a line end — what a power cut in mid-write leaves. */
+function endsMidLine(file: string): boolean {
+  if (!existsSync(file)) return false;
+  const fd = openSync(file, 'r');
+  try {
+    const { size } = fstatSync(fd);
+    if (size === 0) return false;
+    const last = Buffer.alloc(1);
+    readSync(fd, last, 0, 1, size - 1);
+    return last[0] !== 0x0a;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export class Log {
   private currentFile: string;
   private currentNumber: number;
+  /** The file whose end is known to be whole: only a line from before this start can be torn. */
+  private checked: string | null = null;
 
   constructor(
     readonly dir: string,
@@ -97,7 +114,13 @@ export class Log {
    * cost is nil and the guarantee is worth it.
    */
   append(line: LogLine): void {
-    appendFileSync(this.file, `${JSON.stringify(line)}\n`, 'utf8');
+    // The power may have gone out in the middle of a line. Writing straight after it would
+    // glue this line to the torn one and lose both (F-207), so the torn one is closed first.
+    const closing = this.checked !== this.file && endsMidLine(this.file) ? '\n' : '';
+    // Not known whole until this line is in: a full disk tears a line as well.
+    this.checked = null;
+    appendFileSync(this.file, `${closing}${JSON.stringify(line)}\n`, 'utf8');
+    this.checked = this.file;
     const fd = openSync(this.file, 'r+');
     try {
       fsyncSync(fd);
