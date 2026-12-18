@@ -126,6 +126,11 @@ export class SceneNpcs {
     return this.people.size;
   }
 
+  /** The evening is over, and its lines with it (F-208): they stay in its log, not on the screen. */
+  newEvening(): void {
+    this.trace.length = 0;
+  }
+
   private write(part: Omit<NpcEvent, 'id' | 'at'>): NpcEvent {
     const event: NpcEvent = { id: randomUUID(), at: Date.now(), ...part };
     this.log.append(event);

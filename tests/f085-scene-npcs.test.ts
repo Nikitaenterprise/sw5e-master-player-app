@@ -259,7 +259,8 @@ describe('F-085 · НПС у сцені', () => {
     // Closing the session takes the scene with it, on every screen (F-024 + F-085).
     master.send({ type: 'close-session' });
     await until(() => master.npcs().length === 0 && sandra.npcs().length === 0);
-    expect(master.notes().at(-1)).toBe('сцена скінчилась — НПС прибрано');
+    expect(master.got.flatMap((m) => (m.type === 'scene-notes' ? m.notes.map((n) => n.text) : []))).toContain('сцена скінчилась — НПС прибрано');
+    await until(() => master.notes().length === 0, 'новий вечір — чистий слід, без перезапуску (F-208)');
     master.send({ type: 'npcs-clear' });
     await until(() => master.refusals().length === 2);
     expect(master.refusals().at(-1), 'прибирати вже нікого').toBe('у сцені нікого немає');

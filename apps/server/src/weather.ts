@@ -193,6 +193,11 @@ export class SceneWeather {
     return this.write({ type: 'scene.weather', author, weather, was: this.now });
   }
 
+  /** The evening is over, and its lines with it (F-208), as the NPCs' are. */
+  newEvening(): void {
+    this.trace.length = 0;
+  }
+
   private write(part: Omit<SceneEvent, 'id' | 'at'>): SceneEvent {
     const event: SceneEvent = { id: randomUUID(), at: Date.now(), ...part };
     this.log.append(event);

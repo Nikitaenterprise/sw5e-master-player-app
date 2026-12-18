@@ -284,7 +284,8 @@ describe('F-086 · погода як ефект сцени', () => {
     // Closing the session takes the weather with it — and the numbers come back.
     master.send({ type: 'close-session' });
     await until(() => master.weather()?.now === null);
-    expect(notes(master).at(-1)).toBe('Погода · Міролл: Пара → без погоди');
+    expect(master.got.flatMap((m) => (m.type === 'scene-notes' ? m.notes.map((n) => n.text) : []))).toContain('Погода · Міролл: Пара → без погоди');
+    await until(() => notes(master).length === 0, 'новий вечір — чистий слід, без перезапуску (F-208)');
     await until(() => master.sheet('sandra-vong')?.skills.find((k) => k.name === 'Perception')?.modifier === perception);
     expect(sandra.weather()?.now, 'і на телефоні погоди більше немає').toBeNull();
 

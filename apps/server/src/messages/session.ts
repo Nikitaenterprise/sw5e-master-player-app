@@ -90,6 +90,10 @@ export function sessionHandlers(game: Game) {
         if (dropped || game.weather.on === false) weatherChanged();
       }
       const opened = log.next();
+      // Their lines belong to the evening as well, and so do the undo buttons on them (F-208).
+      npcs.newEvening();
+      game.weather?.newEvening();
+      broadcastNpcs();
       // The one file to take away (F-180). Written BEFORE git is even asked, and
       // whatever git then answers: a failed commit is exactly the moment this file is
       // the only copy of the evening, so it must never be the thing that is skipped.
