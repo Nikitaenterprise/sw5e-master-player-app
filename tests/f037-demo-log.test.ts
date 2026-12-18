@@ -13,7 +13,8 @@ import { dirname, join, relative } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import type { FromServer, SessionClosed } from '../packages/protocol/src/index.js';
-import { start, demoEventsDir, demoOptions, DEMO_NOT_SAVED, type Server } from '../apps/server/src/index.js';
+import { start, demoEventsDir, demoOptions, type Server } from '../apps/server/src/index.js';
+import { DEMO_NOT_SAVED } from '../apps/server/src/messages/session.js';
 import { DemoBanner } from '../apps/web/src/App.js';
 
 const root = join(import.meta.dirname, '..');

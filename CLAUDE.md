@@ -90,7 +90,7 @@ Excel з ініціативою, лист корабля в PowerPoint і обм
 | `packages/engine` | Сирі вибори → повний лист. Порт `CharacterEngine` зі sw5e.com |
 | `packages/compendium` | Нормалізовані дані правил + індекс пошуку |
 | `packages/protocol` | Типи подій, спільні для сервера й клієнта |
-| `apps/server` | HTTP + WebSocket, журнал, права, QR |
+| `apps/server` | HTTP + WebSocket, журнал, права, QR. Відповіді на повідомлення екранів — `src/messages/` |
 | `apps/web` | Клієнт: екрани майстра й гравця |
 | `screens/` | Підключувані екрани (погода, сюжет…) |
 | `state/` | **Дані власника.** Персонажі, кораблі (`state/ships/`), журнали, хомбрю, глосарій |
