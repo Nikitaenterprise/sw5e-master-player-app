@@ -11,6 +11,7 @@
 // at the table are on the network, so for them the story does not exist.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { storyBlocksIn, type StoryRow, type StorySource } from '@holotable/protocol';
 
 /** What the GM may open: plain text that the Markdown renderer can show. */
 const SUFFIXES = ['.md', '.txt'];
@@ -148,4 +149,49 @@ export function findPicture(dir: string, name: string): { path: string; type: st
   const type = PICTURES[dot];
   if (type === undefined) return { error: 'невідомий тип картинки' };
   return { path: join(dir, ...listed.name.split('/')), type, size: listed.size };
+}
+
+/**
+ * The owner's own creatures, ships and things, read out of the machine blocks of his story
+ * files (F-188). This is what makes the search lists grow: he starts a fight by hand and a
+ * creature he invented last night is there beside the bestiary, marked as his.
+ *
+ * Read, never written, like everything else here. Files are parsed on demand and kept by
+ * their size and mtime, so a search during a fight costs nothing while nothing changed —
+ * and picks up a statblock he added to the file a minute ago.
+ */
+const cache = new Map<string, { at: number; size: number; rows: StoryRow[] }>();
+
+/** The most statblocks the lists carry at once: his sessions, not an archive. */
+export const STORY_SOURCES_MAX = 200;
+
+export function storySources(dir: string): { sources: StorySource[]; problems: string[] } {
+  const sources: StorySource[] = [];
+  const problems: string[] = [];
+  for (const file of listStory(dir).files) {
+    if (sources.length >= STORY_SOURCES_MAX) break;
+    if (file.size > STORY_MAX_BYTES) continue;
+    const known = cache.get(file.name);
+    let rows: StoryRow[];
+    if (known !== undefined && known.at === file.modified && known.size === file.size) {
+      rows = known.rows;
+    } else {
+      let text: string;
+      try {
+        text = readFileSync(join(dir, ...file.name.split('/')), 'utf8');
+      } catch {
+        continue;
+      }
+      // A block with no machine rows is the common case — most files have none at all.
+      const read = storyBlocksIn(text);
+      rows = read.rows;
+      cache.set(file.name, { at: file.modified, size: file.size, rows });
+      for (const problem of read.problems) problems.push(`${file.name}: ${problem}`);
+    }
+    for (const row of rows) {
+      if (sources.length >= STORY_SOURCES_MAX) break;
+      sources.push({ file: file.name, row });
+    }
+  }
+  return { sources, problems };
 }

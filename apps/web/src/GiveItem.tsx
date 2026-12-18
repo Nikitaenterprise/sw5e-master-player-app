@@ -7,7 +7,7 @@
 // letter — which is then just a thing in the inventory. What is given is a line in the
 // log (`holotableItemsAdded`); what is taken back is counted as gone (`holotableItemsUsed`).
 import { useEffect, useMemo, useState, type JSX } from 'react';
-import { itemKey, type CatalogRow, type HomebrewDef, type InventoryRow } from '@holotable/protocol';
+import { itemKey, type CatalogRow, type HomebrewDef, type InventoryRow, type StorySource } from '@holotable/protocol';
 import { thingName, useTerm } from './terms.js';
 
 /** One suggestion of the search: what it is called in the book or the file, and where from. */
@@ -16,7 +16,10 @@ export interface Thing {
   name: string;
   /** What the table reads: the glossary word with the English beside it. */
   shown: string;
-  from: 'хомбрю' | 'книга';
+  /** F-188: the story source means a thing out of a machine block of his own session file. */
+  from: 'хомбрю' | 'книга' | 'із сюжету';
+  /** F-188: which of his files it stands in, so two sessions do not look alike. */
+  file?: string;
 }
 
 const SHOWN = 8;
@@ -27,22 +30,25 @@ export function findThings(
   homebrew: Record<string, HomebrewDef>,
   books: CatalogRow[],
   shown: (english: string) => string,
+  /** F-188: the things of his own story blocks, so the list fills up with them too. */
+  story: StorySource[] = [],
 ): Thing[] {
   const wanted = q.trim().toLowerCase();
   if (wanted.length < 2) return [];
   const out: Thing[] = [];
   const seen = new Set<string>();
-  const push = (name: string, from: Thing['from']): void => {
+  const push = (name: string, from: Thing['from'], file?: string): void => {
     const key = itemKey(name);
     if (seen.has(key)) return;
     const label = shown(name);
     if (!name.toLowerCase().includes(wanted) && !label.toLowerCase().includes(wanted)) return;
     seen.add(key);
-    out.push({ name, shown: label, from });
+    out.push({ name, shown: label, from, ...(file === undefined ? {} : { file }) });
   };
   for (const name of Object.keys(homebrew)) push(name, 'хомбрю');
+  for (const { file, row } of story) if (row.kind === 'item') push(row.name, 'із сюжету', file);
   for (const row of books) push(row.name, 'книга');
-  // Homebrew first, always: the table's own things are few, and a book full of "Crystal …"
+  // His own things first, always: the table's own are few, and a book full of "Crystal …"
   // must not push Nigra's crystal off the list. Within each: the name itself, then names
   // that start with it, then the rest.
   const rank = (t: Thing): number => {
@@ -60,6 +66,7 @@ export function GiveItem({
   initial = '',
   homebrew,
   initialBooks,
+  initialStory,
   inventoryOf,
   give,
   take,
@@ -75,6 +82,8 @@ export function GiveItem({
   homebrew: Record<string, HomebrewDef>;
   /** The book's items, given at once — for a test; otherwise fetched. */
   initialBooks?: CatalogRow[];
+  /** His own things out of the story blocks, given at once — for a test; otherwise fetched. */
+  initialStory?: StorySource[];
   /** What a character carries now, for taking things back. */
   inventoryOf: (slug: string) => InventoryRow[];
   give: (slug: string, thing: string, count: number) => void;
@@ -85,6 +94,7 @@ export function GiveItem({
 }): JSX.Element {
   const term = useTerm();
   const [books, setBooks] = useState<CatalogRow[]>(initialBooks ?? []);
+  const [story, setStory] = useState<StorySource[]>(initialStory ?? []);
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState(initial);
   const [who, setWho] = useState(fixed ?? party[0]?.slug ?? '');
@@ -100,8 +110,18 @@ export function GiveItem({
       .catch(() => setBooks([]));
   }, [initialBooks]);
 
+  // F-188: the things he wrote into his own session files. Served to this computer only
+  // (F-161), so no phone can see a thing the party has not been handed yet.
+  useEffect(() => {
+    if (initialStory !== undefined) return;
+    fetch('/api/story/own')
+      .then((r) => r.json() as Promise<{ sources?: StorySource[] }>)
+      .then((got) => setStory(got.sources ?? []))
+      .catch(() => setStory([]));
+  }, [initialStory]);
+
   const shown = (english: string): string => thingName(term, english);
-  const found = useMemo(() => findThings(q, homebrew, books, shown), [q, homebrew, books, term]);
+  const found = useMemo(() => findThings(q, homebrew, books, shown, story), [q, homebrew, books, story, term]);
   const typedNew = q.trim() !== '' && !found.some((t) => itemKey(t.name) === itemKey(q));
   const n = Math.max(1, Math.floor(Number(count) || 1));
   const whoName = party.find((p) => p.slug === who)?.name ?? who;
@@ -136,14 +156,15 @@ export function GiveItem({
         {chosen === '' ? (
           <>
             <label className="roll-field">
-              <span>Що — з книги, з хомбрю або будь-що своєю назвою</span>
+              <span>Що — з книги, з хомбрю, зі сюжету або будь-що своєю назвою</span>
               <input type="search" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="медпак, граната, люлька…" autoFocus />
             </label>
             <ul className="give-found">
               {found.map((t) => (
                 <li key={`${t.from}-${t.name}`}>
                   <button type="button" onClick={() => setChosen(t.name)}>{t.shown}</button>
-                  <small>{t.from}</small>
+                  {/* Where the row came from (F-188), in the row itself. */}
+                  <small>{t.from}{t.from === 'із сюжету' && t.file !== undefined ? ` · ${t.file}` : ''}</small>
                 </li>
               ))}
               {typedNew && (

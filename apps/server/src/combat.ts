@@ -23,6 +23,7 @@ import {
   nextTurn,
   shipDamage,
   shipMaxima,
+  storyEnemySlug,
   whoCounts,
   MAX_SHIPS_AT_ONCE,
   type Author,
@@ -38,6 +39,7 @@ import {
   type HolotableEffect,
   type LastAttack,
   type SheetSummary,
+  type StoryStatblock,
   type ThrownItem,
   type WhoCounts,
   turnKey,
@@ -66,6 +68,8 @@ export class CombatTracker {
     effects: HolotableEffect[];
     /** An enemy ship (F-124): what it was generated from, and its state now. */
     ship?: { name: string; size: EnemyShipSize; tier: number; state: ShipState };
+    /** A statblock of the owner's own, from the story block (F-188): his numbers, not the book's. */
+    own?: StoryStatblock;
   }>();
 
   /** The last thing thrown, until the GM says he is done with it (F-149). */
@@ -263,18 +267,28 @@ export class CombatTracker {
    * Creatures from the bestiary come in — "Pirate ×3". Each gets its own number at the
    * table, continuing from those of the same kind already here, and its own hit points.
    */
-  addEnemies(author: Author, monsterKey: string, count: number, hp?: number): CombatEvent | string {
+  addEnemies(author: Author, monsterKey: string, count: number, hp?: number, own?: StoryStatblock): CombatEvent | string {
     if (!this.fighting) return 'бою немає — спершу почни бій';
-    const doc = this.compendium?.get('monster', monsterKey);
-    if (doc === undefined) return 'такої істоти в бестіарії немає';
+    // With a statblock of the owner's own (F-188) the bestiary is not consulted at all:
+    // the creature is his, and his numbers are the numbers of the fight. Without one the
+    // name must be in the book — by key or by name, which is the same lookup (F-055).
+    const doc = own === undefined ? this.compendium?.get('monster', monsterKey) : undefined;
+    if (own === undefined && doc === undefined) return 'такої істоти в бестіарії немає';
+    // Nothing is invented (F-188). A creature of his own with no armour class or no hit
+    // points is not a creature with ten and one: it is a creature whose numbers nobody has
+    // decided, and the screen asks him for them — exactly as F-055 asks for rolled points.
+    if (own !== undefined && own.ac === undefined) return 'у статблоку із сюжету немає КБ — впиши його у файл або в полі поруч';
+    if (own !== undefined && own.hp === undefined && hp === undefined) return 'у статблоку із сюжету немає ХП — впиши їх у файл або в полі поруч';
     if (count < 1 || count > MAX_ENEMIES_AT_ONCE) return `скільки — від 1 до ${MAX_ENEMIES_AT_ONCE}`;
-    const taken = [...this.enemies.values()].filter((e) => e.monster === doc.key).map((e) => e.number);
+    const key = own === undefined ? (doc as CompendiumDoc).key : storyEnemySlug(own.name);
+    const taken = [...this.enemies.values()].filter((e) => e.monster === key).map((e) => e.number);
     const first = (taken.length === 0 ? 0 : Math.max(...taken)) + 1;
     const enemies = Array.from({ length: count }, (_, i) => ({
-      id: `enemy-${doc.key}-${first + i}`,
-      monster: doc.key,
+      id: `enemy-${key}-${first + i}`,
+      monster: key,
       number: first + i,
       ...(hp === undefined ? {} : { hp }),
+      ...(own === undefined ? {} : { own }),
     }));
     return this.write({ type: 'combat.enemies-added', author, enemies });
   }
@@ -391,9 +405,12 @@ export class CombatTracker {
     return this.compendium?.get('monster', key);
   }
 
-  private maxHpOf(enemy: { monster: string; hp?: number; ship?: { size: EnemyShipSize; tier: number } }): number {
+  private maxHpOf(enemy: { monster: string; hp?: number; own?: StoryStatblock; ship?: { size: EnemyShipSize; tier: number } }): number {
     if (enemy.ship !== undefined) return this.shipSummaryOf(enemy.ship).hull.max;
+    // What the GM rolled by hand wins over everything, then what the owner wrote in the
+    // story (F-188), and only then the book's average (F-055).
     if (enemy.hp !== undefined) return enemy.hp;
+    if (enemy.own !== undefined) return Math.max(1, enemy.own.hp ?? 1);
     const hit = this.monsterOf(enemy.monster)?.['hitPoints'] as { average?: number } | undefined;
     return Math.max(1, hit?.average ?? 1);
   }
@@ -441,8 +458,9 @@ export class CombatTracker {
     if (own?.ship !== undefined) return this.shipOf(id, own.ship, own.number, own.conditions);
     const enemy = this.enemies.get(id) as {
       monster: string; number: number; hp?: number; lost: number; conditions: string[]; effects: HolotableEffect[];
+      own?: StoryStatblock;
     };
-    const doc = this.monsterOf(enemy.monster);
+    const doc = enemy.own === undefined ? this.monsterOf(enemy.monster) : undefined;
     const abilities = doc?.['abilities'] as Record<string, { modifier?: number }> | undefined;
     // Effects (F-084) are applied where the creature's own line shows a number, and
     // nowhere else: the six saves, armour class, initiative, its attacks.
@@ -462,7 +480,7 @@ export class CombatTracker {
     const roll = thrown?.roll ?? null;
     const maxHp = this.maxHpOf(enemy);
     const hp = maxHp - enemy.lost;
-    const name = String(doc?.name ?? enemy.monster);
+    const name = enemy.own?.name ?? String(doc?.name ?? enemy.monster);
     const behaviors = (doc?.['behaviors'] as { name?: string; attackType?: string; attackBonus?: number; description?: string }[] | undefined) ?? [];
     const isAttack = (b: { attackType?: string }): boolean => b.attackType !== undefined && b.attackType !== 'none';
     const saves: EnemySave[] = monsterSaves(doc).map((save) => {
@@ -481,29 +499,48 @@ export class CombatTracker {
     const attackEffect = bonusFor('attacks');
     const attackMode = modeFor('attacks');
     const initiativeMode = modeFor('initiative');
+    // His own creature says only what he wrote (F-188): no armour class is NOT ten, it is
+    // a number nobody has decided yet, and the panel says so rather than inventing one.
+    const block = enemy.own;
     const info: EnemyInfo = {
       key: enemy.monster,
-      ac: Number((doc?.['armor'] as { class?: number } | undefined)?.class ?? 10) + bonusFor('armorClass'),
+      ac: block !== undefined
+        ? (block.ac ?? 0) + bonusFor('armorClass')
+        : Number((doc?.['armor'] as { class?: number } | undefined)?.class ?? 10) + bonusFor('armorClass'),
       hp,
       maxHp,
-      hpFrom: enemy.hp === undefined ? 'average' : 'gm',
+      hpFrom: enemy.hp === undefined && block?.hp === undefined ? 'average' : 'gm',
       hpRoll: String((doc?.['hitPoints'] as { roll?: string } | undefined)?.roll ?? ''),
-      challenge: String(doc?.['challengeRating'] ?? ''),
+      challenge: block !== undefined ? (block.challenge ?? '') : String(doc?.['challengeRating'] ?? ''),
       speed: String((doc?.['speed'] as { text?: string } | undefined)?.text ?? ''),
-      attacks: behaviors
-        .filter(isAttack)
-        .map((b) => ({
-          name: String(b.name ?? ''),
-          toHit: (b.attackBonus ?? 0) + attackEffect,
-          text: String(b.description ?? ''),
+      attacks: block !== undefined
+        ? (block.attacks ?? []).map((a) => ({
+          name: a.name,
+          toHit: a.toHit + attackEffect,
+          text: a.text ?? '',
           ...(attackMode === undefined ? {} : { mode: attackMode }),
-        })),
+        }))
+        : behaviors
+          .filter(isAttack)
+          .map((b) => ({
+            name: String(b.name ?? ''),
+            toHit: (b.attackBonus ?? 0) + attackEffect,
+            text: String(b.description ?? ''),
+            ...(attackMode === undefined ? {} : { mode: attackMode }),
+          })),
       // Everything that is not an attack is still the creature (F-172).
       features: behaviors
         .filter((b) => !isAttack(b))
         .map((b) => ({ name: String(b.name ?? ''), text: String(b.description ?? '') }))
         .filter((f) => f.name !== ''),
-      notes: monsterNotes(doc),
+      notes: block !== undefined
+        ? [
+          ...(block.note === undefined ? [] : [{ label: 'Нотатка', value: block.note }]),
+          { label: 'Звідки', value: 'статблок із сюжету — числа власника, не з книги' },
+          ...(block.ac === undefined ? [{ label: 'КБ', value: 'у сюжеті не вказано — постав руками' }] : []),
+          ...(block.hp === undefined ? [{ label: 'ХП', value: 'у сюжеті не вказано — постав руками' }] : []),
+        ]
+        : monsterNotes(doc),
       saves,
       effects: [...enemy.effects],
       ...(initiativeMode === undefined ? {} : { initiativeMode }),
@@ -636,6 +673,9 @@ export class CombatTracker {
           this.enemies.set(e.id, {
             monster: e.monster, number: e.number, ...(e.hp === undefined ? {} : { hp: e.hp }),
             lost: 0, conditions: [], effects: [],
+            // F-188: his own creature comes back from the line itself, so a restart does
+            // not have to find the story file — which he may have edited since.
+            ...(e.own === undefined ? {} : { own: e.own }),
           });
         }
         break;

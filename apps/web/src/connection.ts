@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type CharacterProfile, type ChatMessage, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type ToServer } from '@holotable/protocol';
+import { rebase, type CharacterProfile, type ChatMessage, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type StoryStatblock, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -237,8 +237,11 @@ export interface Controls {
   /** End the fight. The order goes away, nobody's numbers change. GM only. */
   /** End the fight, taking off the conditions the GM ticked (F-059). */
   endCombat: (clear?: { character: string; condition: string }[]) => void;
-  /** Bring creatures from the bestiary into the fight; hp only when the GM rolled it (F-055). */
-  addEnemies: (monster: string, count: number, hp?: number) => void;
+  /**
+   * Bring creatures into the fight; hp only when the GM rolled it (F-055). With `own` the
+   * creature is the owner's, out of a story block (F-188), and his numbers are used.
+   */
+  addEnemies: (monster: string, count: number, hp?: number, own?: StoryStatblock) => void;
   /** Ask the server for enemies that fit a fight of this difficulty (F-079). */
   /** Throw a thing at the enemy: the sum the player rolled goes to the GM (F-149). */
   throwItem: (character: string, item: string, total: number) => void;
@@ -585,9 +588,12 @@ export function connect(
       const message: ToServer = { type: 'combat-end', ...(clear === undefined || clear.length === 0 ? {} : { clear }) };
       socket.send(JSON.stringify(message));
     },
-    addEnemies: (monster, count, hp) => {
+    addEnemies: (monster, count, hp, own) => {
       if (socket?.readyState !== 1) return;
-      const message: ToServer = { type: 'enemies-add', monster, count, ...(hp === undefined ? {} : { hp }) };
+      const message: ToServer = {
+        type: 'enemies-add', monster, count,
+        ...(hp === undefined ? {} : { hp }), ...(own === undefined ? {} : { own }),
+      };
       socket.send(JSON.stringify(message));
     },
     throwItem: (character, item, total) => {

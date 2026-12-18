@@ -6,7 +6,7 @@
 // stray "<script>" in a document is shown as text, not run. No library: the subset is
 // small and a dependency for it would be a liability (ADR 0004).
 import type { JSX, ReactNode } from 'react';
-import { anchorOf } from '@holotable/protocol';
+import { anchorOf, STORY_BLOCK_TAGS } from '@holotable/protocol';
 
 /** Bold, italic and code inside one line of text. */
 export function inline(text: string, keyPrefix = ''): ReactNode[] {
@@ -54,6 +54,7 @@ export function Markdown({ text }: { text: string }): JSX.Element {
     // A fenced block: the owner's handouts are printouts — journals, plans, schemes —
     // and they are only readable with their own spacing kept (F-162).
     if (trimmed.startsWith('```')) {
+      const tag = trimmed.slice(3).trim().toLowerCase();
       const held: string[] = [];
       i += 1;
       while (i < lines.length && !(lines[i] ?? '').trim().startsWith('```')) {
@@ -61,6 +62,10 @@ export function Markdown({ text }: { text: string }): JSX.Element {
         i += 1;
       }
       i += 1;
+      // F-188: a block tagged `holotable` is data, not text. It is shown as the buttons
+      // the scene offers, never as a printout — a tap on a <pre> throws it on the
+      // television (F-168), and the enemy's numbers are the players' to find out in play.
+      if ((STORY_BLOCK_TAGS as readonly string[]).includes(tag)) continue;
       blocks.push(<pre key={k++} className="md-pre">{held.join('\n')}</pre>);
       continue;
     }

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
+import type { StorySource, StoryStatblock, CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -16,7 +16,7 @@ import { spendHitDie, rollHint } from './hitDice.js';
 import { explanationText } from './explain.js';
 import { LookToggles, nebulaStyle } from './Look.js';
 import {
-  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, wornNow, setWorn, wornWhere, CHAT_GM, type LimitedFeature, type TermMode } from '@holotable/protocol';
+  type AmmoRow, type EncounterProposal, type EnemyShipSize, type InventoryRow, ABILITY_UK, ammoOf, emptyTurn, poolLeft, spendFor, turnKey, creditsOf, alignmentTier, alignmentWords, ALIGNMENT_LIMIT, shipInitiative, usedOf, showTerm, termUrl, effectText, effectTargetText, untilText, itemsLeft, sceneEffects, weaponTarget, EFFECT_TARGETS, ENEMY_EFFECT_TARGETS, UNTIL_TEXT, exhaustionEffects, turnsUntil, initiativeOf, deathSavesOf, DEATH_SAVES_LIMIT, skipsTurn, nextTurn, inventoryOf, itemKey, checkInitiativeRoll, checkDeclaredTotal, whoCounts, INITIATIVE_DIE, ruleUrl, HELP_RULE, HELP_BRIEF_KEY, usesLeft, spendFeature, wornNow, setWorn, wornWhere, CHAT_GM, storyEnemySlug, type LimitedFeature, type TermMode } from '@holotable/protocol';
 import { BriefContext, ExhaustionContext, TermContext, TermLink, thingName, useBrief, useBriefs, useTerm, readMode, saveMode, MODE_LABELS, type Term } from './terms.js';
 import { NpcCards, NpcDesk } from './Npcs.js';
 import { WeatherBar } from './Weather.js';
@@ -558,6 +558,18 @@ export function GmScreen({
           <Story
             party={party}
             send={(title, text, to, extra) => controls.current?.sendHandout(title, text, to, extra)}
+            // F-188: the scene's own buttons. Every one of them is an ordinary GM action,
+            // checked by the server exactly as a click in the fight tab is.
+            doing={{
+              fighting: combat !== null,
+              // Not just "a fight is on": WHICH fight. A ship joins a space battle only,
+              // and a creature a ground one — the F-167 trap, said before the press.
+              space: combat?.space === true,
+              startCombat: (space) => controls.current?.startCombat(space),
+              addEnemies: (name, count, hp, own) => controls.current?.addEnemies(name, count, hp, own),
+              addShips: (name, size, tier, count) => controls.current?.addEnemyShips(size, tier, count, name),
+              giveItem: giveThing,
+            }}
           />
         )}
 
@@ -3074,7 +3086,43 @@ function EnemyDetails({
  * rolls them.
  */
 /** A creature the search found: its key, its name, and how hard it is (F-171). */
-export interface EnemyHit { key: string; name: string; line?: string }
+export interface EnemyHit {
+  key: string;
+  name: string;
+  line?: string;
+  /** F-188: where the row came from. The book says nothing; his own rows say so. */
+  from?: 'сюжет' | 'хомбрю';
+  /** F-188: his own numbers, for a row out of a story block. */
+  own?: StoryStatblock;
+  /** F-188: which of his files it stands in. */
+  file?: string;
+}
+
+/**
+ * His own creatures out of the story blocks, as search rows (F-188). The owner's note:
+ * "the list of NPCs/ships/items must fill up with homebrew". The bestiary knows nothing of
+ * a creature he invented, and until now neither did the search — so starting that fight by
+ * hand meant typing its numbers again every time.
+ */
+export function ownEnemyHits(sources: StorySource[], q: string): EnemyHit[] {
+  const wanted = q.trim().toLowerCase();
+  if (wanted.length < 2) return [];
+  const out: EnemyHit[] = [];
+  const seen = new Set<string>();
+  for (const { file, row } of sources) {
+    if (row.kind !== 'enemy' || row.own === undefined) continue;
+    const key = storyEnemySlug(row.own.name);
+    if (seen.has(key) || !row.own.name.toLowerCase().includes(wanted)) continue;
+    seen.add(key);
+    const numbers = [
+      row.own.challenge === undefined ? null : row.own.challenge,
+      row.own.ac === undefined ? 'КБ —' : `КБ ${String(row.own.ac)}`,
+      row.own.hp === undefined ? 'ХП —' : `ХП ${String(row.own.hp)}`,
+    ].filter((x) => x !== null).join(' · ');
+    out.push({ key, name: row.own.name, line: numbers, from: 'сюжет', own: row.own, file });
+  }
+  return out;
+}
 
 /**
  * What the search offers (F-171). The owner's note: "the search shows NPCs that match the
@@ -3090,6 +3138,11 @@ export function EnemyHits({ hits, pick }: { hits: EnemyHit[]; pick: (hit: EnemyH
           <button type="button" onClick={() => pick(h)}>
             <b>{term('monster', h.name)}</b>
             {h.line !== undefined && <small className="enemy-stats">{h.line}</small>}
+            {/* Where the row came from (F-188), in the row itself: the book's creatures and
+                his own must never look alike in a list he picks a fight from. */}
+            <small className="enemy-from">
+              {h.from === undefined ? 'з бестіарію' : h.from === 'хомбрю' ? 'хомбрю' : `із сюжету${h.file === undefined ? '' : ` · ${h.file}`}`}
+            </small>
           </button>
         </li>
       ))}
@@ -3097,14 +3150,31 @@ export function EnemyHits({ hits, pick }: { hits: EnemyHit[]; pick: (hit: EnemyH
   );
 }
 
-export function AddEnemies({ add }: { add: (monster: string, count: number, hp?: number) => void }): JSX.Element {
+export function AddEnemies({ add, initialOwn }: {
+  add: (monster: string, count: number, hp?: number, own?: StoryStatblock) => void;
+  /** His own creatures, given at once — for a test; otherwise fetched. */
+  initialOwn?: StorySource[];
+}): JSX.Element {
   const term = useTerm();
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<EnemyHit[]>([]);
+  const [own, setOwn] = useState<StorySource[]>(initialOwn ?? []);
   const [picked, setPicked] = useState<EnemyHit | null>(null);
   const [count, setCount] = useState('1');
   const [hp, setHp] = useState('');
+  const [ac, setAc] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+
+  // His own statblocks come from the story folder, which is served to this computer only
+  // (F-161): the phones cannot reach that address at all, so nothing of the story leaks
+  // by this list existing. Asked once per opening of the panel; the server caches by mtime.
+  useEffect(() => {
+    if (initialOwn !== undefined) return;
+    fetch('/api/story/own')
+      .then((r) => r.json() as Promise<{ sources?: StorySource[] }>)
+      .then((got) => setOwn(got.sources ?? []))
+      .catch(() => setOwn([]));
+  }, [initialOwn]);
 
   useEffect(() => {
     if (q.trim().length < 2) {
@@ -3120,24 +3190,33 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
     return () => clearTimeout(timer);
   }, [q]);
 
+  // His own first, always: they are few, and a bestiary full of "Guard" must not push the
+  // one creature he wrote off the list — the same rule the things search follows (F-158).
+  const shown = [...ownEnemyHits(own, q), ...hits].slice(0, 10);
+
   return (
     <div className="add-enemies">
       <label className="roll-field enemy-search">
-        <span>Хто — з бестіарію англійською</span>
+        <span>Хто — з бестіарію англійською або свій зі сюжету</span>
         <input
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
             setPicked(null);
           }}
-          placeholder="pirate, droid, trooper…"
-          aria-label="Пошук ворога в бестіарії"
+          placeholder="pirate, droid, Страж…"
+          aria-label="Пошук ворога в бестіарії та в сюжеті"
         />
       </label>
       {picked === null && q.trim().length < 2 && <p className="hint">Почни писати — від дві літери зʼявляться підказки.</p>}
-      {picked === null && q.trim().length >= 2 && hits.length === 0 && <p className="hint">Нічого не знайшлося — спробуй інакше.</p>}
+      {picked === null && q.trim().length >= 2 && shown.length === 0 && <p className="hint">Нічого не знайшлося — спробуй інакше.</p>}
       {picked === null ? (
-        hits.length > 0 && <EnemyHits hits={hits} pick={setPicked} />
+        shown.length > 0 && <EnemyHits hits={shown} pick={(hit) => {
+          setPicked(hit);
+          // His own numbers are offered as they stand, and he may still change them.
+          setAc(hit.own?.ac === undefined ? '' : String(hit.own.ac));
+          setHp(hit.own?.hp === undefined ? '' : String(hit.own.hp));
+        }} />
       ) : (
         <form
           className="add"
@@ -3155,20 +3234,47 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
               setProblem('ХП — ціле число від 1, або порожньо');
               return;
             }
-            add(picked.key, n, rolled);
+            // His own creature (F-188): the numbers in the fields are the numbers that go
+            // in, and nothing is invented — a missing one is refused by name, not filled.
+            if (picked.own !== undefined) {
+              const saidAc = Number(ac);
+              if (!Number.isInteger(saidAc) || saidAc < 1) {
+                setProblem('КБ — ціле число від 1: у сюжеті його немає');
+                return;
+              }
+              if (rolled === undefined) {
+                setProblem('ХП — ціле число від 1: у сюжеті їх немає');
+                return;
+              }
+              add(picked.name, n, undefined, { ...picked.own, ac: saidAc, hp: rolled });
+            } else add(picked.key, n, rolled);
             setQ('');
             setPicked(null);
             setCount('1');
             setHp('');
+            setAc('');
             setProblem(null);
           }}
         >
-          <b className="picked">{term('monster', picked.name)}</b>
+          <b className="picked">{picked.own === undefined ? term('monster', picked.name) : picked.name}</b>
           {picked.line !== undefined && <small className="enemy-stats">{picked.line}</small>}
+          {picked.own !== undefined && (
+            <small className="enemy-from">із сюжету{picked.file === undefined ? '' : ` · ${picked.file}`} — числа власника, не з книги</small>
+          )}
           <label className="roll-field">
             <span>Скільки</span>
             <input type="number" min={1} max={20} value={count} onChange={(e) => setCount(e.target.value)} aria-label="Скільки" />
           </label>
+          {picked.own !== undefined && (
+            <label className="roll-field">
+              <span>КБ</span>
+              <input
+                type="number" min={1} max={40} value={ac}
+                onChange={(e) => setAc(e.target.value)}
+                aria-label="КБ кожного"
+              />
+            </label>
+          )}
           <label className="roll-field">
             <span>ХП кожного</span>
             <input
@@ -3176,7 +3282,7 @@ export function AddEnemies({ add }: { add: (monster: string, count: number, hp?:
               min={1}
               value={hp}
               onChange={(e) => setHp(e.target.value)}
-              placeholder="середнє"
+              placeholder={picked.own === undefined ? 'середнє' : 'з сюжету'}
               aria-label="ХП кожного (порожньо — середнє з книги)"
             />
           </label>

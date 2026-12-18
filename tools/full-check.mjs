@@ -8,10 +8,27 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { request } from 'node:http';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 const dir = process.argv[2] ?? join(import.meta.dirname, '..');
 const port = 7793;
+// F-188: a story folder of its own for this run. The owner's own folder lives beside the
+// repository and is not in it, so the check brings a file of the same shape — one scene
+// with a machine block — and points the server at it. Nothing is written into it.
+const storyDir = mkdtempSync(join(tmpdir(), 'holotable-check-story-'));
+writeFileSync(join(storyDir, 'Перевірка.md'), [
+  '# Перевірка', '', '## 1. СЦЕНА', '', 'текст сцени', '',
+  '```holotable',
+  'ворог: Вартовий складу ×2 — КБ 15, ХП 32, атака Віброклинок +5 (1d8+3)',
+  'ворог: gamorrean-guard ×1',
+  'предмет: Бакта-інʼєктор → Сандра',
+  'корабель: Перехоплювач — середній, тір 2',
+  '```', '',
+].join('\n'), 'utf8');
 const child = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/run.ts'], {
-  cwd: dir, env: { ...process.env, HOLOTABLE_PORT: String(port), HOLOTABLE_OPEN: '', HOLOTABLE_DEMO: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+  cwd: dir,
+  env: { ...process.env, HOLOTABLE_PORT: String(port), HOLOTABLE_OPEN: '', HOLOTABLE_DEMO: '1', HOLOTABLE_STORY_DIR: storyDir },
+  stdio: ['ignore', 'pipe', 'pipe'],
 });
 let out = ''; child.stdout.on('data', (b) => (out += b)); child.stderr.on('data', (b) => (out += b));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -482,6 +499,43 @@ try {
   const c = gm.got.find((m) => m.type === 'session-closed');
   ok('F-024/F-037 закриття сесії в демо — без коміту', closed && c.opened === 2 && c.save.saved === false && c.save.reason.includes('демо'));
   ok('F-086 закриття сесії гасить погоду', weatherOf(gm.got)?.now === null);
+
+  // ── F-188: the buttons of the story, on the real server ────────────────────────────
+  const combatOf = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat ?? null;
+  const own = await (await fetch(`http://localhost:${port}/api/story/own`)).json();
+  const rows = (own.sources ?? []).map((one) => one.row);
+  const storyEnemy = rows.find((r) => r.kind === 'enemy' && r.own !== undefined);
+  ok('F-188 статблоки з теки власника читаються як дані',
+    rows.length === 4 && storyEnemy?.name === 'Вартовий складу' && storyEnemy.own.ac === 15 && storyEnemy.own.hp === 32
+      && storyEnemy.own.attacks?.[0]?.toHit === 5 && rows.some((r) => r.kind === 'ship' && r.size === 'Medium' && r.tier === 2)
+      && rows.some((r) => r.kind === 'item' && r.to === 'Сандра')
+      && (own.problems ?? []).length === 0, `рядків ${rows.length}`);
+  // The phones cannot reach it at all: it stands behind the same loopback guard as the
+  // rest of the story (F-161), and not in /api/search, which the table's phones do reach.
+  const search = await (await fetch(`http://localhost:${port}/api/search?type=monster&q=вартовий`)).json();
+  ok('F-188 гравцеві доступний пошук не знає нічого про сюжет',
+    Array.isArray(search) && !JSON.stringify(search).includes('Вартовий складу'));
+
+  gm.ws.send(JSON.stringify({ type: 'combat-start' }));
+  await wait(gm, (g) => combatOf(g) !== null);
+  gm.ws.send(JSON.stringify({ type: 'enemies-add', monster: 'Вартовий складу', count: 2, own: storyEnemy.own }));
+  const came = await wait(gm, (g) => (combatOf(g)?.order ?? []).filter((f) => f.kind === 'enemy').length === 2);
+  const first = (combatOf(gm.got)?.order ?? []).find((f) => f.kind === 'enemy');
+  ok('F-188 кнопка «почати бій» ставить його ворогів із його числами',
+    came && first?.name === 'Вартовий складу 1' && first.enemy.ac === 15 && first.enemy.maxHp === 32
+      && first.enemy.attacks?.[0]?.name === 'Віброклинок'
+      && first.enemy.notes.some((n) => n.value.includes('із сюжету')));
+  ok('F-188 гравцеві — лише імʼя, без жодного числа (F-055)',
+    await wait(p1, (g) => (combatOf(g)?.order ?? []).some((f) => f.kind === 'enemy'))
+      && !JSON.stringify(combatOf(p1.got)?.order ?? []).includes('"ac":15'));
+  // Nothing is invented: a statblock with no numbers is refused by name, not filled in.
+  gm.ws.send(JSON.stringify({ type: 'enemies-add', monster: 'Безіменний', count: 1, own: { name: 'Безіменний' } }));
+  ok('F-188 статблок без КБ і ХП відмовлено словами, а не доповнено вигадкою',
+    await wait(gm, (g) => g.some((m) => m.type === 'refused' && String(m.reason).includes('КБ')))
+      && (combatOf(gm.got)?.order ?? []).filter((f) => f.kind === 'enemy').length === 2);
+  gm.ws.send(JSON.stringify({ type: 'combat-end' }));
+  await wait(gm, (g) => combatOf(g) === null);
+
   for (const k of [gm, p1, p2]) k.ws.close();
 } catch (e) { results.push('FAIL виняток: ' + e.message); }
 child.kill();

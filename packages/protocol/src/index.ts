@@ -1871,6 +1871,16 @@ export interface RefHit {
    * Without it the GM picked a name out of a list and only then saw what he had taken.
    */
   line?: string;
+  /**
+   * Where the row came from (F-188). The book is the default and says nothing; a row of
+   * his own SAYS so, in the row itself, so the GM never mistakes what he wrote for what
+   * the book says. A row from the story also carries `own` — the numbers he wrote.
+   */
+  from?: 'сюжет' | 'хомбрю';
+  /** F-188: his own statblock, for a row that came out of the story block. */
+  own?: StoryStatblock;
+  /** F-188: which file of his it stands in, so two sessions do not look alike. */
+  file?: string;
 }
 
 /** A document as the reference page shows it: short facts, then the book's text. */
@@ -2397,6 +2407,9 @@ export function combatForPlayer(combat: CombatState | null): CombatState | null 
 /** Most of one creature the GM can bring in one go. */
 export const MAX_ENEMIES_AT_ONCE = 20;
 
+/** The longest name an enemy may carry, his own ones included (F-188). */
+export const ENEMY_NAME_MAX = 60;
+
 /** GM → server: bring creatures from the bestiary into the fight — "Pirate ×3". */
 /** The book's ship sizes (SotG, «Starship Size»), smallest first. */
 export const ENEMY_SHIP_SIZES = ['Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan'] as const;
@@ -2431,11 +2444,17 @@ export function parseEnemyShipsAdd(data: unknown): EnemyShipsAdd | string {
 
 export interface EnemiesAdd {
   type: 'enemies-add';
-  /** Compendium key of the creature. */
+  /** Compendium key or name of the creature; with `own`, the owner's own name. */
   monster: string;
   count: number;
   /** Hit points the GM rolled by hand for each; absent means the book's average. */
   hp?: number;
+  /**
+   * A statblock of the owner's own, from the story block (F-188). With it the bestiary is
+   * not consulted at all: the numbers he wrote are the numbers of the fight. Only what he
+   * pressed travels, so nothing of the story reaches the log until he presses.
+   */
+  own?: StoryStatblock;
 }
 
 /** GM → server: damage (positive) or healing (negative) to one enemy. */
@@ -2520,7 +2539,12 @@ export function parseEnemiesAdd(data: unknown): EnemiesAdd | string {
   const o = data as Record<string, unknown>;
   if (o['type'] !== 'enemies-add') return 'не додавання ворогів';
   const monster = o['monster'];
-  if (typeof monster !== 'string' || !/^[a-z0-9-]+$/.test(monster)) return 'не вказано, кого додати';
+  // A key from the bestiary ("trooper-captain"), a name from it, or a name of the owner's
+  // own out of the story (F-188): the compendium matches name and key alike, and a name
+  // it does not know is refused one layer up, where the bestiary actually is.
+  if (typeof monster !== 'string' || monster.trim() === '' || monster.length > ENEMY_NAME_MAX) {
+    return 'не вказано, кого додати';
+  }
   const count = o['count'];
   if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > MAX_ENEMIES_AT_ONCE) {
     return `скільки — від 1 до ${MAX_ENEMIES_AT_ONCE}`;
@@ -2529,7 +2553,16 @@ export function parseEnemiesAdd(data: unknown): EnemiesAdd | string {
   if (hp !== undefined && (typeof hp !== 'number' || !Number.isInteger(hp) || hp < 1 || hp > 9999)) {
     return 'ХП — ціле число від 1';
   }
-  return { type: 'enemies-add', monster, count, ...(hp === undefined ? {} : { hp }) };
+  let own: StoryStatblock | undefined;
+  if (o['own'] !== undefined) {
+    const checked = checkStoryStatblock(o['own']);
+    if (typeof checked === 'string') return checked;
+    own = checked;
+  }
+  return {
+    type: 'enemies-add', monster: monster.trim(), count,
+    ...(hp === undefined ? {} : { hp }), ...(own === undefined ? {} : { own }),
+  };
 }
 
 export function parseEnemyDamage(data: unknown): EnemyDamage | string {
@@ -2773,7 +2806,17 @@ export interface CombatEvent {
    * combat.enemies-added: who came in. `hp` only when the GM rolled it by hand — the
    * book's average is computed, never stored (ADR 0003).
    */
-  enemies?: { id: string; monster: string; number: number; hp?: number }[];
+  enemies?: {
+    id: string; monster: string; number: number; hp?: number;
+    /**
+     * F-188: a statblock of the owner's own, out of the story block. It travels in the
+     * event because it has no other source — the story folder is not in the repository
+     * and he edits it mid-session, so a restart has nowhere else to read it from. This
+     * is not a computed value (ADR 0003): the numbers are his own choice, like the hit
+     * points he rolls by hand beside them.
+     */
+    own?: StoryStatblock;
+  }[];
   /** combat.enemy-ships-added: the generated ships — a size, a tier and a name, nothing computed. */
   ships?: { id: string; name: string; number: number; size: EnemyShipSize; tier: number }[];
   /** combat.enemy-ship: the ship's state after a hit or a repair. */
@@ -5002,4 +5045,336 @@ export interface HotMessage {
   type: 'hot';
   reload: boolean;
   problem: string | null;
+}
+
+// ── F-188 · The machine block inside the owner's story ────────────────────────────────
+//
+// A scene of the owner's own file may carry a block the app reads as DATA rather than
+// text: the enemies of the fight, the enemy ships, the loot. The fence is an ordinary
+// Markdown one with an info string, so the file stays a readable .md and opens anywhere;
+// everything outside the block stays text, exactly as it was (F-161).
+//
+// The format is the SHORT LINE, not the homebrew JSON. That was the open question of the
+// order and the owner's own default: he writes the story by hand, in his own folder, and
+// a line he can type without counting brackets is the one he will actually write. JSON
+// stays where a JSON editor already exists — state/homebrew/items.json (F-068).
+//
+// Nothing here touches the disk, and nothing here starts a fight: the block only says
+// what a press COULD do. The press itself is the GM's, and only what he presses becomes
+// a line in the event log — the story stays out of the repository.
+
+/** The fences this block is written behind. Anything else is an ordinary printout. */
+export const STORY_BLOCK_TAGS = ['holotable', 'холотейбл'] as const;
+
+/** The most rows one block may carry, so a pasted archive cannot fill the screen. */
+export const STORY_BLOCK_ROWS = 40;
+
+/** A statblock the owner wrote himself: whatever he gave, and nothing invented. */
+export interface StoryStatblock {
+  name: string;
+  /** Armour class. Absent means the GM is asked, as hit points are in F-055. */
+  ac?: number;
+  /** Hit points of each. Absent means the GM is asked. */
+  hp?: number;
+  attacks?: { name: string; toHit: number; text?: string }[];
+  /** How hard it is, in the owner's own words, whatever he wrote after the challenge key. */
+  challenge?: string;
+  note?: string;
+}
+
+/** One row of the block: what a button would do. */
+export type StoryRow =
+  | {
+    kind: 'enemy';
+    /** What the owner wrote: a bestiary name or key, or a name of his own. */
+    name: string;
+    count: number;
+    /** His own numbers. Absent means the row names a creature of the book. */
+    own?: StoryStatblock;
+  }
+  | { kind: 'item'; name: string; count: number; /** Who gets it, in his words. */ to?: string }
+  | { kind: 'ship'; name: string; size: EnemyShipSize; tier: number; count: number };
+
+/** One row of his, and which of his files it stands in: what the search lists offer. */
+export interface StorySource {
+  file: string;
+  row: StoryRow;
+}
+
+export interface StoryBlock {
+  rows: StoryRow[];
+  /** What could not be read, in Ukrainian, line by line. A broken row is named, not thrown. */
+  problems: string[];
+}
+
+/** The word that opens a row, and what it means. Several spellings: he writes by hand. */
+const ROW_WORDS: Record<string, StoryRow['kind']> = {
+  'ворог': 'enemy', 'вороги': 'enemy', 'бій': 'enemy', 'нпс': 'enemy',
+  'предмет': 'item', 'предмети': 'item', 'річ': 'item', 'лут': 'item',
+  'корабель': 'ship', 'кораблі': 'ship',
+};
+
+/** Ship sizes as the owner says them, mapped to the book's own words (SotG). */
+const SIZE_WORDS: Record<string, EnemyShipSize> = {
+  'крихітний': 'Tiny', 'малий': 'Small', 'середній': 'Medium',
+  'великий': 'Large', 'величезний': 'Huge', 'гігантський': 'Gargantuan',
+};
+
+/** "×3", "x3", "*3" — how many of them. Returns the rest of the text and the count. */
+function countIn(text: string): { text: string; count: number } {
+  const found = /\s*[×xх*]\s*(\d{1,2})\s*$/i.exec(text);
+  if (found === null) return { text: text.trim(), count: 1 };
+  const count = Number(found[1]);
+  return { text: text.slice(0, found.index).trim(), count: count >= 1 ? count : 1 };
+}
+
+/** The numbers after the dash: armour class, hit points and attacks, in his own keys. */
+function statsIn(text: string, name: string): StoryStatblock {
+  const out: StoryStatblock = { name };
+  const attacks: { name: string; toHit: number; text?: string }[] = [];
+  // Split on commas that are not inside brackets, so an attack whose damage text has a
+  // comma of its own — "(1d8+3, piercing)" — stays one attack and not two.
+  const pieces: string[] = [];
+  let held = '';
+  let depth = 0;
+  for (const letter of text) {
+    if (letter === '(') depth += 1;
+    if (letter === ')') depth = Math.max(0, depth - 1);
+    if (letter === ',' && depth === 0) {
+      pieces.push(held);
+      held = '';
+      continue;
+    }
+    held += letter;
+  }
+  pieces.push(held);
+  for (const raw of pieces) {
+    const piece = raw.trim();
+    if (piece === '') continue;
+    const ac = /^(?:кб|ac)\s*:?\s*(\d{1,2})$/i.exec(piece);
+    if (ac !== null) {
+      out.ac = Number(ac[1]);
+      continue;
+    }
+    const hp = /^(?:хп|hp)\s*:?\s*(\d{1,4})$/i.exec(piece);
+    if (hp !== null) {
+      out.hp = Number(hp[1]);
+      continue;
+    }
+    const challenge = /^(?:загроза|cr)\s*:?\s*(.+)$/i.exec(piece);
+    if (challenge !== null) {
+      out.challenge = (challenge[1] ?? '').trim();
+      continue;
+    }
+    const attack = /^(?:атака|attack)\s*:?\s*(.+?)\s*([+-]\d{1,2})\s*(?:\((.+)\))?$/i.exec(piece);
+    if (attack !== null) {
+      attacks.push({
+        name: (attack[1] ?? '').trim(),
+        toHit: Number(attack[2]),
+        ...(attack[3] === undefined ? {} : { text: attack[3].trim() }),
+      });
+      continue;
+    }
+    // Anything else he wrote stays his note, word for word: it is shown, never parsed.
+    out.note = out.note === undefined ? piece : `${out.note}, ${piece}`;
+  }
+  if (attacks.length > 0) out.attacks = attacks;
+  return out;
+}
+
+/** The text before the dash and the text after it, for a row that carries numbers. */
+function splitAtDash(text: string): { head: string; tail: string | null } {
+  const at = text.search(/\s[—–-]\s/);
+  if (at < 0) return { head: text.trim(), tail: null };
+  return { head: text.slice(0, at).trim(), tail: text.slice(at + 3).trim() };
+}
+
+function enemyRow(text: string): StoryRow | string {
+  const { head, tail } = splitAtDash(text);
+  // "×3" may stand after the name or at the very end of the numbers: both read the same.
+  const named = countIn(head);
+  const afterStats = tail === null ? null : countIn(tail);
+  const name = named.text;
+  if (name === '') return 'не названо, хто саме';
+  const count = afterStats !== null && afterStats.count > 1 ? afterStats.count : named.count;
+  if (tail === null) return { kind: 'enemy', name, count };
+  return { kind: 'enemy', name, count, own: statsIn(afterStats?.text ?? tail, name) };
+}
+
+function itemRow(text: string): StoryRow | string {
+  const arrow = text.search(/\s*(?:→|->|➝)\s*/);
+  const body = arrow < 0 ? text : text.slice(0, arrow);
+  const to = arrow < 0 ? undefined : text.replace(/^[\s\S]*?(?:→|->|➝)\s*/, '').trim();
+  const { text: name, count } = countIn(body);
+  if (name === '') return 'не названо, який предмет';
+  return { kind: 'item', name, count, ...(to === undefined || to === '' ? {} : { to }) };
+}
+
+function shipRow(text: string): StoryRow | string {
+  const { head, tail } = splitAtDash(text);
+  const counted = countIn(head);
+  const afterStats = tail === null ? null : countIn(tail);
+  const name = counted.text;
+  if (name === '') return 'не названо, який корабель';
+  if (tail === null) return 'кораблю треба розмір і тір: «Перехоплювач — середній, тір 2»';
+  const said = afterStats?.text ?? tail;
+  let size: EnemyShipSize | undefined;
+  for (const [word, book] of Object.entries(SIZE_WORDS)) {
+    if (new RegExp(`(^|[\\s,])${word}([\\s,]|$)`, 'i').test(said)) size = book;
+  }
+  for (const book of ENEMY_SHIP_SIZES) {
+    if (new RegExp(`(^|[\\s,])${book}([\\s,]|$)`, 'i').test(said)) size = book;
+  }
+  if (size === undefined) return `розмір корабля — одне зі слів: ${Object.keys(SIZE_WORDS).join(', ')}`;
+  const tier = /(?:тір|tier)\s*:?\s*(\d)/i.exec(said);
+  if (tier === null) return 'кораблю треба тір: «тір 2»';
+  const count = afterStats !== null && afterStats.count > 1 ? afterStats.count : counted.count;
+  return { kind: 'ship', name, size, tier: Number(tier[1]), count };
+}
+
+/**
+ * Reads one block's text into rows. Every row that cannot be read is NAMED, with its
+ * line number, and the rest of the block still works: a typo in the fourth row must not
+ * take the fight away five minutes before it starts (F-055 does the same with numbers).
+ */
+export function readStoryBlock(text: string): StoryBlock {
+  const rows: StoryRow[] = [];
+  const problems: string[] = [];
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  for (const [i, raw] of lines.entries()) {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#') || line.startsWith('//')) continue;
+    if (rows.length >= STORY_BLOCK_ROWS) {
+      problems.push(`рядків у блоці більше ${STORY_BLOCK_ROWS} — решту не читаю`);
+      break;
+    }
+    const colon = line.indexOf(':');
+    if (colon < 0) {
+      problems.push(`рядок ${i + 1}: треба «ворог:», «предмет:» або «корабель:» на початку`);
+      continue;
+    }
+    const word = line.slice(0, colon).trim().toLowerCase();
+    const kind = ROW_WORDS[word];
+    if (kind === undefined) {
+      problems.push(`рядок ${i + 1}: не знаю слова «${line.slice(0, colon).trim()}» — буває «ворог», «предмет», «корабель»`);
+      continue;
+    }
+    const body = line.slice(colon + 1).trim();
+    const made = kind === 'enemy' ? enemyRow(body) : kind === 'item' ? itemRow(body) : shipRow(body);
+    if (typeof made === 'string') problems.push(`рядок ${i + 1}: ${made}`);
+    else rows.push(made);
+  }
+  return { rows, problems };
+}
+
+/**
+ * Every machine block of one piece of text, read as one. The fence is matched on its info
+ * string, so an ordinary printout block beside it stays a printout and still goes to the
+ * phones (F-162) — which is the whole point of giving this one a tag of its own.
+ */
+export function storyBlocksIn(text: string): StoryBlock {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const rows: StoryRow[] = [];
+  const problems: string[] = [];
+  /** outside a fence, inside ours, or inside somebody else's printout. */
+  let where: 'out' | 'ours' | 'other' = 'out';
+  let held: string[] = [];
+  const keep = (): void => {
+    const read = readStoryBlock(held.join('\n'));
+    rows.push(...read.rows);
+    problems.push(...read.problems);
+    held = [];
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith('```')) {
+      if (where === 'ours') keep();
+      if (where !== 'out') {
+        where = 'out';
+        continue;
+      }
+      const tag = line.slice(3).trim().toLowerCase();
+      where = (STORY_BLOCK_TAGS as readonly string[]).includes(tag) ? 'ours' : 'other';
+      continue;
+    }
+    if (where === 'ours') held.push(raw);
+  }
+  // An unclosed fence still gives its rows, as the renderer gives its text.
+  if (where === 'ours') keep();
+  return { rows, problems };
+}
+
+/** The most attacks one statblock of his own may carry. */
+export const STORY_ATTACKS_MAX = 8;
+
+/**
+ * What is wrong with a statblock of the owner's own, in words — or the statblock itself,
+ * cleaned up. It arrives over the socket like anything else, so it is checked like
+ * anything else: nothing here trusts that the screen sent what the parser produced.
+ */
+export function checkStoryStatblock(value: unknown): StoryStatblock | string {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'статблок — обʼєкт';
+  const o = value as Record<string, unknown>;
+  const name = o['name'];
+  if (typeof name !== 'string' || name.trim() === '' || name.length > ENEMY_NAME_MAX) {
+    return `імʼя — від 1 до ${ENEMY_NAME_MAX} знаків`;
+  }
+  const whole = (what: unknown, label: string, top: number): number | string | undefined => {
+    if (what === undefined) return undefined;
+    if (typeof what !== 'number' || !Number.isInteger(what) || what < 1 || what > top) return `${label} — ціле число від 1 до ${top}`;
+    return what;
+  };
+  const ac = whole(o['ac'], 'КБ', 40);
+  if (typeof ac === 'string') return ac;
+  const hp = whole(o['hp'], 'ХП', 9999);
+  if (typeof hp === 'string') return hp;
+  const attacks: StoryStatblock['attacks'] = [];
+  const raw = o['attacks'] ?? [];
+  if (!Array.isArray(raw)) return 'атаки — список';
+  if (raw.length > STORY_ATTACKS_MAX) return `атак не більше ${STORY_ATTACKS_MAX}`;
+  for (const one of raw as Record<string, unknown>[]) {
+    const attackName = one?.['name'];
+    const toHit = one?.['toHit'];
+    if (typeof attackName !== 'string' || attackName.trim() === '' || attackName.length > ENEMY_NAME_MAX) return 'в атаки має бути назва';
+    if (typeof toHit !== 'number' || !Number.isInteger(toHit) || Math.abs(toHit) > 30) return 'влучання атаки — ціле число';
+    const text = one['text'];
+    if (text !== undefined && (typeof text !== 'string' || text.length > 200)) return 'опис атаки — до 200 знаків';
+    attacks.push({ name: attackName.trim(), toHit, ...(typeof text === 'string' && text !== '' ? { text } : {}) });
+  }
+  const words = (what: unknown, label: string, top: number): string | undefined | { problem: string } => {
+    if (what === undefined) return undefined;
+    if (typeof what !== 'string') return { problem: `${label} — текст` };
+    if (what.length > top) return { problem: `${label} — до ${top} знаків` };
+    return what.trim() === '' ? undefined : what.trim();
+  };
+  const challenge = words(o['challenge'], 'загроза', 40);
+  if (typeof challenge === 'object') return challenge.problem;
+  const note = words(o['note'], 'нотатка', 200);
+  if (typeof note === 'object') return note.problem;
+  return {
+    name: name.trim(),
+    ...(ac === undefined ? {} : { ac }),
+    ...(hp === undefined ? {} : { hp }),
+    ...(attacks.length === 0 ? {} : { attacks }),
+    ...(challenge === undefined ? {} : { challenge }),
+    ...(note === undefined ? {} : { note }),
+  };
+}
+
+/**
+ * The id an enemy of his own stands under in the fight. His names are Ukrainian, and an
+ * id has to be one word of plain letters, so the name is hashed rather than transliterated:
+ * two different names must never land on one id, or the two of them would share their
+ * numbering and their hit points. The number after it tells two of the same kind apart,
+ * exactly as it does for a creature of the bestiary.
+ */
+export function storyEnemySlug(name: string): string {
+  const plain = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  let hash = 2166136261;
+  for (let i = 0; i < plain.length; i += 1) {
+    hash ^= plain.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const latin = plain.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return `own-${latin === '' ? '' : `${latin}-`}${(hash >>> 0).toString(36)}`;
 }
