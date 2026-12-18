@@ -54,6 +54,7 @@ import { sceneHandlers } from './messages/scene.js';
 import { sessionHandlers } from './messages/session.js';
 import { spaceHandlers } from './messages/space.js';
 import { talkHandlers } from './messages/talk.js';
+import { respond } from './compress.js';
 import { Log } from './log.js';
 import { State } from './state.js';
 import { CombatTracker } from './combat.js';
@@ -675,6 +676,9 @@ export async function start(
 
   const catalogs: Partial<Record<CatalogKind, CatalogRow[]>> = {};
   const route = (req: IncomingMessage, response: ServerResponse): void => {
+    /** The sheets and the book as JSON, compressed on the way (F-197); never kept by the browser. */
+    const answer = (code: number, body: unknown): void =>
+      respond(req, response, code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' }, JSON.stringify(body));
     // The print page reads everything at once over plain HTTP: it is not a screen at
     // the table, so it must not show up in the list of who is connected.
     if ((req.url ?? '').split('?')[0] === '/sheets.json') {
@@ -707,8 +711,7 @@ export async function start(
         // Who the character is, for the biography pages (F-144).
         profiles: profilesForPrint(charactersDir),
       };
-      response.writeHead(200, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
-      response.end(JSON.stringify(data));
+      answer(200, data);
       return;
     }
     // The reference (F-049): plain HTTP too, for phones as much as for the GM.
@@ -741,10 +744,6 @@ export async function start(
     // The ship's next tier and a crew member's next rank (F-140): plans, read-only.
     if (url.pathname === '/api/ship-tier' || url.pathname === '/api/deployment-rank') {
       const who = url.searchParams.get('who') ?? '';
-      const answer = (code: number, body: unknown): void => {
-        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
-        response.end(JSON.stringify(body));
-      };
       const ship = url.pathname === '/api/ship-tier';
       if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(who) || (ship ? loadedShips.summaries[who] === undefined : sheets[who] === undefined)) {
         answer(404, { error: ship ? 'такого корабля немає' : 'такого персонажа немає' });
@@ -773,10 +772,6 @@ export async function start(
     // A companion's next level (F-139): the plan for the GM's screen, read-only.
     if (url.pathname === '/api/companion-level') {
       const who = url.searchParams.get('who') ?? '';
-      const answer = (code: number, body: unknown): void => {
-        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
-        response.end(JSON.stringify(body));
-      };
       const summary = companions[who];
       const owner = summary === undefined ? undefined : sheets[summary.owner];
       if (summary === undefined || owner === undefined) {
@@ -798,10 +793,6 @@ export async function start(
     if (url.pathname === '/api/level') {
       const who = url.searchParams.get('who') ?? '';
       const index = Number(url.searchParams.get('class') ?? '0');
-      const answer = (code: number, body: unknown): void => {
-        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
-        response.end(JSON.stringify(body));
-      };
       if (sheets[who] === undefined || !Number.isInteger(index) || index < 0) {
         answer(404, { error: 'такого персонажа немає' });
         return;
@@ -849,10 +840,6 @@ export async function start(
         response.writeHead(404).end();
         return;
       }
-      const answer = (code: number, body: unknown): void => {
-        response.writeHead(code, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
-        response.end(JSON.stringify(body));
-      };
       const dir = options.storyDir ?? storyDir(repoDir);
       if (url.pathname === '/api/story') {
         answer(200, listStory(dir));
@@ -883,10 +870,9 @@ export async function start(
     }
     if (url.pathname === '/api/scenario') {
       const scenario = scenarioData.scenario;
-      response.writeHead(scenario === null ? 404 : 200, { 'content-type': TYPES['.json'] as string, 'cache-control': 'no-store' });
-      response.end(JSON.stringify(scenario === null
+      answer(scenario === null ? 404 : 200, scenario === null
         ? { error: 'сценарій тестової сесії є лише в демо' }
-        : { name: scenario.name, scenes: scenario.scenes, problems: scenarioData.problems }));
+        : { name: scenario.name, scenes: scenario.scenes, problems: scenarioData.problems });
       return;
     }
     if (url.pathname === '/api/search') {
@@ -895,28 +881,24 @@ export async function start(
         compendium, url.searchParams.get('q') ?? '', glossary.terms, termIndex,
         isContentType(only) ? only : undefined,
       );
-      response.writeHead(200, { 'content-type': TYPES['.json'] as string });
-      response.end(JSON.stringify(hits));
+      answer(200, hits);
       return;
     }
     // The reference as lists for the GM's tabs (F-122): built once per kind, then served.
     if (url.pathname === '/api/catalog') {
       const of = url.searchParams.get('of');
       if (of !== 'monsters' && of !== 'items' && of !== 'powers') {
-        response.writeHead(404, { 'content-type': TYPES['.json'] as string });
-        response.end(JSON.stringify({ error: 'такого списку немає' }));
+        answer(404, { error: 'такого списку немає' });
         return;
       }
       catalogs[of] ??= catalogRows(compendium, of);
-      response.writeHead(200, { 'content-type': TYPES['.json'] as string });
-      response.end(JSON.stringify(catalogs[of]));
+      answer(200, catalogs[of]);
       return;
     }
     if (url.pathname === '/api/term') {
       const kind = url.searchParams.get('kind') ?? '';
       const hit = isTermKind(kind) ? resolveTerm(compendium, kind, url.searchParams.get('name') ?? '', glossary.terms) : null;
-      response.writeHead(hit === null ? 404 : 200, { 'content-type': TYPES['.json'] as string });
-      response.end(JSON.stringify(hit ?? { error: 'такого в довіднику немає' }));
+      answer(hit === null ? 404 : 200, hit ?? { error: 'такого в довіднику немає' });
       return;
     }
     const docPath = /^\/api\/doc\/([a-z-]+)\/([^/]+)$/.exec(url.pathname);
@@ -930,12 +912,10 @@ export async function start(
       }
       const doc = key !== null && isContentType(docPath[1]) ? compendium.get(docPath[1], key) : undefined;
       if (doc === undefined) {
-        response.writeHead(404, { 'content-type': TYPES['.json'] as string });
-        response.end(JSON.stringify({ error: 'такого в довіднику немає' }));
+        answer(404, { error: 'такого в довіднику немає' });
         return;
       }
-      response.writeHead(200, { 'content-type': TYPES['.json'] as string });
-      response.end(JSON.stringify(presentDoc(doc, glossary.terms, compendium)));
+      answer(200, presentDoc(doc, glossary.terms, compendium));
       return;
     }
     void serveFile(req, response, connected.size);
@@ -979,6 +959,8 @@ export async function start(
   const ws = new WebSocketServer({
     server: http,
     maxPayload: MAX_MESSAGE_BYTES,
+    // Off on purpose: iPhones (see compress.ts, F-197).
+    perMessageDeflate: false,
     verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) =>
       isAllowedHost(req.headers.host) && isSameOrigin(origin === '' ? undefined : origin, req.headers.host),
   });
@@ -1208,8 +1190,7 @@ async function serveFile(
       const hashes = inlineScriptHashes(body.toString('utf8'));
       response.setHeader('content-security-policy', securityHeaders(req.headers.host, hashes)['content-security-policy'] as string);
     }
-    response.writeHead(200, { 'content-type': type });
-    response.end(body);
+    respond(req, response, 200, { 'content-type': type }, body);
   } catch {
     response.writeHead(404, { 'content-type': TYPES['.html'] as string });
     response.end(
