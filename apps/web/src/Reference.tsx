@@ -262,7 +262,11 @@ function DocView({ place, back }: { place: RefPlace; back: () => void }): JSX.El
   // Open at the section the search pointed to — a condition inside the conditions chapter.
   useEffect(() => {
     if (doc === null || place.anchor === null) return;
-    const section = document.getElementById(place.anchor);
+    // Not getElementById (F-184): one chapter carries the same heading twice — once as
+    // prose and once over its table — so both get the same id, and the first one wins.
+    // The search that sent us here was for the table, so the table is what opens.
+    const all = [...document.querySelectorAll(`[id="${CSS.escape(place.anchor)}"]`)];
+    const section = sectionToOpen(all);
     section?.classList.add('ref-target');
     section?.scrollIntoView();
   }, [doc, place.anchor]);
@@ -275,6 +279,20 @@ function DocView({ place, back }: { place: RefPlace; back: () => void }): JSX.El
       {doc !== null && <DocBody doc={doc} mode={readMode()} />}
     </article>
   );
+}
+
+/**
+ * Which of several sections sharing one id to open (F-184). The book really does repeat a
+ * heading — "Champion Superiority" stands as prose and again over its table — and an id
+ * is only as unique as the text it came from. When the anchor is ambiguous, the section
+ * with a table under it wins, because that is the one a table search was looking for.
+ * With one match, or none with a table, nothing changes.
+ */
+export function sectionToOpen<T extends { nextElementSibling: { tagName: string } | null }>(
+  found: readonly T[],
+): T | undefined {
+  if (found.length <= 1) return found[0];
+  return found.find((el) => el.nextElementSibling?.tagName === 'TABLE') ?? found[0];
 }
 
 export function DocBody({ doc, mode }: { doc: RefDoc; mode: TermMode }): JSX.Element {

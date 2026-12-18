@@ -120,11 +120,84 @@ export function searchReference(
     if (hit !== null && (only === undefined || hit.type === only)) add(hit);
   }
 
+  // Tables that live inside a rule chapter (F-184): found by their own heading, so
+  // "cargo capacity" lands on the table itself and not on four modifications beside it.
+  if (only === undefined || only === 'rule' || only === 'starship-rule') {
+    const wanted = normalizeName(query);
+    for (const table of tablesInRules(compendium)) {
+      if (hits.length >= LIMIT) break;
+      if (only !== undefined && table.type !== only) continue;
+      if (!normalizeName(table.title).includes(wanted)) continue;
+      add({
+        type: table.type, key: table.key, name: table.title,
+        typeLabel: 'таблиця', anchor: table.anchor,
+      });
+    }
+  }
+
   for (const hit of compendium.search(query, { limit: LIMIT, ...(only === undefined ? {} : { type: only }) })) {
     const uk = ukName(glossary, hit.type, hit.name, compendium.get(hit.type, hit.key)?.['category']);
     add({ type: hit.type, key: hit.key, name: hit.name, typeLabel: TYPE_LABELS[hit.type] ?? hit.type, ...(uk === undefined ? {} : { uk }) });
   }
   return hits;
+}
+
+/**
+ * Every table that stands INSIDE a rule page, by its own heading (F-184).
+ *
+ * Why this exists. The registry said three starship tables were "the only thing really
+ * missing from the compendium" — Cargo Capacity, Equipment Cost, Equipment Workforce —
+ * because the old API lists 33 reference tables and we hold 30. Checked against the
+ * archive, all three of its records are EMPTY (`content: ""`), and all three tables are
+ * already here, whole and with their numbers, inside `starship-rule/equipment`. So
+ * nothing was missing. What was real is that the GM could not FIND them: searching
+ * "cargo capacity" gave four modifications and the wrong table (Suite Capacity), because
+ * the index reads a document's first few thousand characters and that table stands deep
+ * inside a long chapter.
+ *
+ * A table is recognised by what it IS, not by a list of names: a heading with a Markdown
+ * table right under it. That finds 195 of them, the three above among them, and invents
+ * none — the same honesty the glossary follows when it refuses to guess (F-052).
+ */
+export interface RuleTable { type: ContentType; key: string; title: string; anchor: string }
+
+/** Which documents can hold a table inside themselves: the long rule chapters. */
+const TABLE_HOLDERS: ContentType[] = ['rule', 'starship-rule'];
+
+const TABLES = new Map<Compendium, RuleTable[]>();
+
+export function tablesInRules(compendium: Compendium): RuleTable[] {
+  const known = TABLES.get(compendium);
+  if (known !== undefined) return known;
+  const out: RuleTable[] = [];
+  const seen = new Set<string>();
+  for (const type of TABLE_HOLDERS) {
+    for (const doc of compendium.all(type)) {
+      const lines = String(doc['body'] ?? '').replace(/\r\n/g, '\n').split('\n');
+      for (let i = 0; i < lines.length; i += 1) {
+        const heading = /^#{1,6}\s+(.+?)\s*$/.exec((lines[i] ?? '').trim());
+        const title = heading?.[1];
+        if (title === undefined) continue;
+        // A blank line or two may stand between the heading and its table; more than that
+        // and the table belongs to the text below, not to this heading.
+        for (let j = i + 1; j < Math.min(i + 4, lines.length); j += 1) {
+          const next = (lines[j] ?? '').trim();
+          if (next === '') continue;
+          if (next.startsWith('|')) {
+            const anchor = anchorOf(title);
+            const id = `${type}/${doc.key}#${anchor}`;
+            if (!seen.has(id)) {
+              seen.add(id);
+              out.push({ type, key: doc.key, title, anchor });
+            }
+          }
+          break;
+        }
+      }
+    }
+  }
+  TABLES.set(compendium, out);
+  return out;
 }
 
 /**
@@ -360,9 +433,17 @@ export function shorten(text: string, max = BRIEF_MAX): string {
   return `${end > max / 3 ? cut.slice(0, end + 1) : cut.trimEnd()} …`;
 }
 
-/** The text of one section of a rule: under a heading, or the paragraph of a bold run-in. */
-export function sectionText(body: string, anchor: string): string | null {
+/**
+ * The text of one section of a rule: under a heading, or the paragraph of a bold run-in.
+ *
+ * `want: 'table'` is for F-184. One chapter really does carry the SAME heading twice —
+ * "Champion Superiority" stands once as prose and once over its table — and both give the
+ * same anchor, so asking by anchor alone opened the prose and the table was unreachable.
+ * With it, the section that actually holds a table wins; everything else is unchanged.
+ */
+export function sectionText(body: string, anchor: string, want?: 'table'): string | null {
   const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const found: string[] = [];
   for (let i = 0; i < lines.length; i += 1) {
     const line = (lines[i] ?? '').trim();
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
@@ -374,12 +455,21 @@ export function sectionText(body: string, anchor: string): string | null {
         if (next !== null && (next[1]?.length ?? 6) <= level) break;
         out.push(lines[j] ?? '');
       }
-      return out.join('\n').trim();
+      const text = out.join('\n').trim();
+      if (want !== 'table') return text;
+      found.push(text);
+      continue;
     }
     const runIn = /^\*{2,3}([^*]+?)\.?\*{2,3}\s*(.*)$/.exec(line);
-    if (runIn !== null && anchorOf(runIn[1] ?? '') === anchor) return (runIn[2] ?? '').trim();
+    if (runIn !== null && anchorOf(runIn[1] ?? '') === anchor) {
+      const text = (runIn[2] ?? '').trim();
+      if (want !== 'table') return text;
+      found.push(text);
+    }
   }
-  return null;
+  if (found.length === 0) return null;
+  // The one with a table in it; if none has one, the first, as before.
+  return found.find((text) => text.split('\n').some((l) => l.trim().startsWith('|'))) ?? found[0] ?? null;
 }
 
 /** What the book says about a term, in a few lines; null when there is nothing to say. */

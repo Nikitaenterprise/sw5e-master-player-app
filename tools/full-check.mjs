@@ -525,6 +525,17 @@ try {
       c.bundle.file.includes('.cache'));
   }
 
+  // ── F-184: a table inside a rule chapter is findable by its own name ──────────────
+  const cargo = await (await fetch(`http://localhost:${port}/api/search?q=${encodeURIComponent('cargo capacity')}`)).json();
+  ok('F-184 «cargo capacity» знаходить саму таблицю, а не модифікації поруч',
+    Array.isArray(cargo) && cargo[0]?.name === 'Starship Size Cargo Capacity'
+      && cargo[0]?.typeLabel === 'таблиця' && cargo[0]?.key === 'equipment'
+      && cargo[0]?.anchor === 'starship-size-cargo-capacity',
+    Array.isArray(cargo) ? `перша знахідка: ${cargo[0]?.name ?? '—'}` : 'не список');
+  const tablePage = await (await fetch(`http://localhost:${port}/api/doc/starship-rule/equipment`)).json();
+  ok('F-184 сторінка правила віддає ту таблицю з числами',
+    JSON.stringify(tablePage?.sections ?? []).includes('200,000 tons'));
+
   // ── F-188: the buttons of the story, on the real server ────────────────────────────
   const combatOf = (g) => [...g].reverse().find((m) => m.type === 'combat')?.combat ?? null;
   const own = await (await fetch(`http://localhost:${port}/api/story/own`)).json();
