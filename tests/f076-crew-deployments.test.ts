@@ -71,7 +71,7 @@ describe('F-076 · екіпаж «Мандрівної Зорі»: посади,
         const doc = deploymentDoc(deployment.name);
         expect(doc, `немає посади ${deployment.name}`).toBeDefined();
         const word = TECHNIQUE_WORD[deployment.name];
-        const block = (doc['features'] as Record<string, any>[]).find((f) => f.name === word);
+        const block = (doc['features'] as Record<string, any>[]).find((f) => f['name'] === word);
         expect(block, `у посади ${deployment.name} немає блоку «${word}»`).toBeDefined();
         for (const technique of deployment.techniques ?? []) {
           expect(String(block?.['description']), `${sheet.character}: «${technique}» не з ${word}`)
@@ -118,7 +118,7 @@ describe('F-076 · екіпаж «Мандрівної Зорі»: посади,
     for (const sheet of sheets) {
       for (const deployment of sheet.deployments) {
         const doc = deploymentDoc(deployment.name);
-        const atRank = (doc['rankProgression'] as Record<string, any>[]).find((r) => r.rank === deployment.rank);
+        const atRank = (doc['rankProgression'] as Record<string, any>[]).find((r) => r['rank'] === deployment.rank);
         expect(atRank?.['features'], `${deployment.name}, ранг ${deployment.rank}`).toContain('Venture');
         expect(deployment.techniques ?? [], `${sheet.character}: прийомів за рангом`)
           .toHaveLength(techniquesAtRank(deployment.rank));

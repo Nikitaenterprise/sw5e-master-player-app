@@ -86,7 +86,8 @@ describe('F-134 рушій: що дає наступний рівень і де 
     third.classes[0] = { ...third.classes[0], levels: 3 } as RawCharacter['classes'][number];
     expect(nextLevel(third, compendium)?.improvement).toBe(true);
     const second = raw('alister');
-    second.classes[0] = { ...second.classes[0], levels: 2, archetype: undefined } as RawCharacter['classes'][number];
+    const { archetype: _taken, ...young } = second.classes[0] as RawCharacter['classes'][number];
+    second.classes[0] = { ...young, levels: 2 };
     expect(nextLevel(second, compendium)?.archetype).toBe(true);
     const top = raw('alister');
     top.classes[0] = { ...top.classes[0], levels: 20 } as RawCharacter['classes'][number];
@@ -96,9 +97,8 @@ describe('F-134 рушій: що дає наступний рівень і де 
 
   it('незроблений приріст рівня, бракуючі кидки ХП і архетип — названо, що вибрати', () => {
     const broken = raw('alister');
-    broken.classes[0] = {
-      ...broken.classes[0], abilityScoreImprovements: [], hitPoints: [3], archetype: undefined,
-    } as RawCharacter['classes'][number];
+    const { archetype: _taken, ...bare } = broken.classes[0] as RawCharacter['classes'][number];
+    broken.classes[0] = { ...bare, abilityScoreImprovements: [], hitPoints: [3] };
     const found = gaps(broken);
     expect(found.find((g) => g.kind === 'improvement')?.text).toBe('Sentinel: не вибрано приріст характеристик (1 з 1)');
     expect(found.find((g) => g.kind === 'hit-points')?.text).toBe('Sentinel: бракує кидків ХП — 2 з 3');

@@ -23,13 +23,11 @@ import {
   type SceneUndo,
   type SceneNpc,
 } from '../packages/protocol/src/index.js';
-import { computeSummaries } from '../apps/server/src/sheets.js';
 import { Log } from '../apps/server/src/log.js';
 import { SceneNpcs } from '../apps/server/src/npcs.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { Feed } from '../apps/web/src/App.js';
 
-const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const gm: Author = { kind: 'gm', id: 'gm' };
 

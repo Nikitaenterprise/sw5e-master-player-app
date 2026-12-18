@@ -15,7 +15,6 @@ import { handoutsFor, type FromServer, type Handout, type HandoutLine } from '..
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { HandoutDesk } from '../apps/web/src/Handouts.js';
 
-const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;

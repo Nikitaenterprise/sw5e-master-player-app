@@ -472,15 +472,15 @@ export function StoryScene({ part, pictures = [], party = [], to = [], changeTo,
   party?: string[];
   /** Who gets it: empty means the whole party, as the handouts desk reads it (F-163). */
   to?: string[];
-  changeTo?: (to: string[]) => void;
-  send?: Sender;
+  changeTo?: ((to: string[]) => void) | undefined;
+  send?: Sender | undefined;
   /** Throws the item on the television — only when the GM asks for it. */
-  show?: (item: SceneHandout) => void;
+  show?: ((item: SceneHandout) => void) | undefined;
   handed?: Handed | null;
-  onHanded?: (handed: Handed) => void;
+  onHanded?: ((handed: Handed) => void) | undefined;
   onTap?: (e: ReactMouseEvent<HTMLDivElement>) => void;
   /** What the scene's own buttons do (F-188). */
-  doing?: SceneDo;
+  doing?: SceneDo | undefined;
 }): JSX.Element {
   const mine = handoutsOfPart(part, pictures);
   const taken = new Set(mine.map((item) => item.key));
@@ -557,11 +557,11 @@ export function StoryScene({ part, pictures = [], party = [], to = [], changeTo,
  */
 function Pictures({ pictures, show, send, to = [], handed = null, onHanded, summary }: {
   pictures: StoryFile[];
-  show?: (item: SceneHandout) => void;
-  send?: Sender;
+  show?: ((item: SceneHandout) => void) | undefined;
+  send?: Sender | undefined;
   to?: string[];
   handed?: Handed | null;
-  onHanded?: (handed: Handed) => void;
+  onHanded?: ((handed: Handed) => void) | undefined;
   summary: string;
 }): JSX.Element {
   const asHandout = (p: StoryFile): SceneHandout =>

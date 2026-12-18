@@ -37,7 +37,7 @@ function tableCell(body: string, heading: string, rowLabel: RegExp, column: numb
 }
 
 const ruleBody = (title: string): string => {
-  const doc = compendium.all('starship-rule').find((d) => d.title === title);
+  const doc = compendium.all('starship-rule').find((d) => d['title'] === title);
   expect(doc, `у компендіумі немає правила «${title}»`).toBeDefined();
   return String((doc as Record<string, unknown>)['body'] ?? '');
 };
@@ -48,7 +48,7 @@ const modifier = (score: number): number => Math.floor((score - 10) / 2);
 /** Final ability scores: base, plus the tier 0 role, plus any tier improvements. */
 function abilityScores(): Record<string, number> {
   const scores: Record<string, number> = { ...ship.baseAbilityScores };
-  const role = (size['roles'] as Record<string, any>[]).find((r) => r.name === ship.role);
+  const role = (size['roles'] as Record<string, any>[]).find((r) => r['name'] === ship.role);
   for (const adjustment of role?.['abilityScoreAdjustments'] ?? []) {
     const name = String(adjustment.ability);
     const key = name.charAt(0).toUpperCase() + name.slice(1);
@@ -86,7 +86,7 @@ describe('F-075 · лист корабля: формат, дані, звірка
 
   it('жодної вигаданої назви: усе розвʼязується в компендіумі', () => {
     expect(size, `немає розміру ${ship.size}`).toBeDefined();
-    expect((size['roles'] as Record<string, any>[]).map((r) => r.name)).toContain(ship.role);
+    expect((size['roles'] as Record<string, any>[]).map((r) => r['name'])).toContain(ship.role);
 
     const equipment = compendium.all('starship-equipment');
     for (const item of ship.equipment) {
@@ -149,7 +149,7 @@ describe('F-075 · лист корабля: формат, дані, звірка
     expect(armor['armor']['damageReduction']).toBe(3);
     const dexterity = modifier(scores['Dexterity'] ?? 10);
     const tierBonus = (size['tierProgression']['tiers'] as Record<string, any>[])
-      .find((t) => t.tier === ship.tier)?.['armorClassBonus'] ?? 0;
+      .find((t) => t['tier'] === ship.tier)?.['armorClassBonus'] ?? 0;
     expect(10 + Math.min(dexterity, 2) + tierBonus, 'КБ 11').toBe(11);
 
     const constitution = modifier(scores['Constitution'] ?? 10);

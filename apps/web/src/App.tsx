@@ -871,7 +871,6 @@ function PlayerSheet({
   // What the player sees includes what they pressed and the server has not confirmed
   // yet (F-046) — with no wifi the number still moves, marked as not sent.
   const state = withQueued(snapshot.characters[character], snapshot.queued, character);
-  const waiting = queuedFields(snapshot.queued, character);
   if (state === undefined) {
     return (
       <section>
@@ -879,12 +878,6 @@ function PlayerSheet({
       </section>
     );
   }
-  // The base is the very state this render computed the new number from — not whatever
-  // the connection holds by the time the click lands — so taps faster than a re-render
-  // each count once.
-  const sendChange = (changes: CharacterState): void => {
-    controls.current?.sendChange(character, changes, undefined, baseFor(state, changes));
-  };
   // The combat screen may be named too: with no fight going on it falls back to the sheet.
   return <PhoneScreen character={character} snapshot={snapshot} controls={controls} {...tabFromUrl<PhoneView>([...PHONE_TABS.map(([id]) => id), 'combat'])} />;
 }
@@ -1326,7 +1319,7 @@ export function PhoneScreen({
  * Everything here is the player's own text, in the player's own words, and the app
  * translates none of it.
  */
-export function AboutTab({ profile }: { profile?: CharacterProfile }): JSX.Element {
+export function AboutTab({ profile }: { profile?: CharacterProfile | undefined }): JSX.Element {
   if (profile === undefined) {
     return <p className="hint">Про цього персонажа лист нічого не розповідає.</p>;
   }
@@ -1817,9 +1810,9 @@ export function SpendAction({ action, sheet, state, party = [], spend }: {
  * about which cell this weapon takes is a guess the player can see and refuse.
  */
 export function Magazine({ row, state = {}, change, spendCell }: {
-  row?: AmmoRow;
+  row?: AmmoRow | undefined;
   state?: CharacterState;
-  change?: (changes: CharacterState, note: string, base?: CharacterState) => void;
+  change?: ((changes: CharacterState, note: string, base?: CharacterState) => void) | undefined;
   /**
    * Spending the cell goes through "use item", not through a plain change: a player may
    * not write their own inventory (F-067, F-104), and the server rightly refuses it.
@@ -5273,35 +5266,6 @@ function Pool({
       </b>
       <small className="note">{note}</small>
     </span>
-  );
-}
-
-
-function Fields({ state }: { state: CharacterState }): JSX.Element {
-  return (
-    <dl className="fields">
-      {Object.entries(LABELS).map(([field, label]) => {
-        const value = state[field as keyof CharacterState];
-        return (
-          <div key={field}>
-            <dt>{label}</dt>
-            <dd>
-              {Array.isArray(value)
-                ? value.length === 0
-                  ? '—'
-                  : value.join(', ')
-                : typeof value === 'boolean'
-                  ? value
-                    ? 'так'
-                    : 'ні'
-                  : typeof value === 'number'
-                    ? value
-                    : '—'}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
   );
 }
 

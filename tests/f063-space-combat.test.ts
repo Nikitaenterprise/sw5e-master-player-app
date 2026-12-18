@@ -11,7 +11,7 @@
 // member's rolls is shown at their station.
 import { describe, it, expect, afterEach } from 'vitest';
 import WebSocket from 'ws';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';

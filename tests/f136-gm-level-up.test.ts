@@ -71,7 +71,9 @@ describe('F-136 майстер піднімає рівень сам', () => {
     expect(plan(raw('anam-melekh')).feats, 'на 5 рівні рис не дають').toEqual([]);
     const anamAt3 = plan(atLevel('anam-melekh', 3));
     expect(anamAt3.feats.map((f) => f.name), 'Weapon Expert узято з передісторії').not.toContain('Weapon Expert');
-    const third = plan(atLevel('alister', 2, { archetype: undefined }));
+    const young = atLevel('alister', 2);
+    delete young.classes[0]?.archetype;
+    const third = plan(young);
     expect(third.archetypes).toContain('Path of Ethereality');
   });
 

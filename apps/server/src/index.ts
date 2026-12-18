@@ -51,7 +51,6 @@ import {
   type GameEvent,
   effectsAfter,
   effectsAtRound,
-  itemEffects,
   itemKey,
   itemsLeft,
   parseUseItem,

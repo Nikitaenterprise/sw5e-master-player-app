@@ -103,16 +103,22 @@ function minimumCrew(adventuring: string, size: string, intelligence: number): n
   return numberIn(tableCell(adventuring, '#### Starship Minimum Effective Crew by Size', new RegExp(`^${intelligence}$`), column));
 }
 
+/** A block nested in a book's row, such as the `shield` of a shield; empty when there is none. */
+function block(row: Record<string, unknown> | undefined, field: string): Record<string, unknown> {
+  const value = row?.[field];
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
 export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip {
   const warnings: string[] = [];
-  const rule = (title: string): string => String(compendium.all('starship-rule').find((d) => d.title === title)?.['body'] ?? '');
-  const size = compendium.all('starship-base-size').find((d) => d.name === raw.size) as Record<string, any> | undefined;
+  const rule = (title: string): string => String(compendium.all('starship-rule').find((d) => d['title'] === title)?.['body'] ?? '');
+  const size = compendium.all('starship-base-size').find((d) => d.name === raw.size) as Record<string, unknown> | undefined;
   if (size === undefined) warnings.push(`розміру «${raw.size}» немає в книзі`);
-  const role = (size?.['roles'] as Record<string, any>[] | undefined)?.find((r) => r['name'] === raw.role);
+  const role = (size?.['roles'] as Record<string, unknown>[] | undefined)?.find((r) => r['name'] === raw.role);
   if (role === undefined) warnings.push(`ролі «${raw.role}» для розміру ${raw.size} немає в книзі`);
-  const equipment = (name: string): Record<string, any> | undefined =>
-    compendium.all('starship-equipment').find((d) => d.name === name) as Record<string, any> | undefined;
-  const equipped = (category: string): Record<string, any> | undefined => {
+  const equipment = (name: string): Record<string, unknown> | undefined =>
+    compendium.all('starship-equipment').find((d) => d.name === name) as Record<string, unknown> | undefined;
+  const equipped = (category: string): Record<string, unknown> | undefined => {
     const item = raw.equipment.find((e) => e.category === category && e.equipped !== false);
     if (item === undefined) return undefined;
     const found = equipment(item.name);
@@ -138,7 +144,7 @@ export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip 
   // Hull and shield dice come from the tier: "5d8" at tier 0 for a Medium ship. The
   // first die counts in full, each other one its average, and every die adds the
   // ship's Constitution (hull) or Strength (shields).
-  const tierRow = (size?.['tierProgression']?.['tiers'] as Record<string, any>[] | undefined)?.find((t) => t['tier'] === raw.tier);
+  const tierRow = (block(size, 'tierProgression')['tiers'] as Record<string, unknown>[] | undefined)?.find((t) => t['tier'] === raw.tier);
   const diceText = String(tierRow?.['hullAndShieldDice'] ?? '');
   const dice = /^(\d+)d(\d+)$/.exec(diceText);
   const count = dice === null ? 0 : Number(dice[1]);
@@ -151,24 +157,24 @@ export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip 
   const shieldItem = equipped('shield');
   let shields: ComputedShip['shields'] = null;
   if (shieldItem !== undefined) {
-    const capacity = multiplier(shieldItem['shield']?.['capacityMultiplier']);
-    const regeneration = multiplier(shieldItem['shield']?.['regenerationRateCoefficient']);
+    const capacity = multiplier(block(shieldItem, 'shield')['capacityMultiplier']);
+    const regeneration = multiplier(block(shieldItem, 'shield')['regenerationRateCoefficient']);
     if (capacity === null || regeneration === null) warnings.push(`множників щита «${shieldItem['name']}» не прочитано`);
     shields = {
       max: Math.floor(pool(mod('Strength')) * (capacity ?? 1)),
       regeneration: Math.floor(faces * (regeneration ?? 1)),
-      capacity: String(shieldItem['shield']?.['capacityMultiplier'] ?? ''),
+      capacity: String(block(shieldItem, 'shield')['capacityMultiplier'] ?? ''),
     };
   }
 
   // Armour class: "10 + Dex modifier (max 2)" read from the armour, plus the tier's bonus.
   const armor = equipped('armor');
-  const armorText = String(armor?.['armor']?.['armorClass'] ?? '10 + Dex modifier');
+  const armorText = String(block(armor, 'armor')['armorClass'] ?? '10 + Dex modifier');
   const cap = /max\s*(\d+)/.exec(armorText);
   const base = Number(/^(\d+)/.exec(armorText)?.[1] ?? 10);
   const dexterity = cap === null ? mod('Dexterity') : Math.min(mod('Dexterity'), Number(cap[1]));
   const armorClass = base + dexterity + Number(tierRow?.['armorClassBonus'] ?? 0);
-  const damageReduction = Number(armor?.['armor']?.['damageReduction'] ?? 0);
+  const damageReduction = Number(block(armor, 'armor')['damageReduction'] ?? 0);
 
   const savingThrows = Object.fromEntries(
     SHIP_ABILITIES.map((a) => [a, { modifier: mod(a), proficient: raw.savingThrowProficiencies.includes(a) }]),
@@ -181,7 +187,7 @@ export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip 
       warnings.push(`зброї «${item.name}» немає в книзі`);
       continue;
     }
-    const mounting = String(found['weapon']?.['mounting'] ?? '');
+    const mounting = String(block(found, 'weapon')['mounting'] ?? '');
     // "add the ship's Strength modifier to damage from primary and secondary weapons".
     const addsStrength = mounting === 'primary' || mounting === 'secondary';
     const d = found['damage'] as { numberOfDice?: number; dieFaces?: number; type?: string } | undefined;
@@ -193,7 +199,7 @@ export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip 
         damageType: String(d?.type ?? ''),
         mounting,
         turret: item.mounting === 'turret',
-        range: found['range'] === undefined ? null : { normal: Number(found['range']['normal']), long: Number(found['range']['long']) },
+        range: found['range'] === undefined ? null : { normal: Number(block(found, 'range')['normal']), long: Number(block(found, 'range')['long']) },
         properties: (found['properties'] as string[] | undefined) ?? [],
       });
     }
@@ -248,7 +254,7 @@ export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip 
     },
     modificationSlots: {
       used: raw.modifications.reduce((s, m) => s + m.quantity, 0),
-      max: (slotsBySize ?? Number(size?.['modifications']?.['baseModificationSlots'] ?? 0)) + 4 * rooms,
+      max: (slotsBySize ?? Number(block(size, 'modifications')['baseModificationSlots'] ?? 0)) + 4 * rooms,
     },
     warnings,
   };

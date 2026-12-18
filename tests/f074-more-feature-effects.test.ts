@@ -87,7 +87,8 @@ describe('F-074 · ще здібності з ефектами', () => {
     expect(effectsAtRound([e], 3, 'b'), 'не той хід').toHaveLength(1);
     expect(effectsAtRound([e], 3, 'a'), 'настав її хід').toEqual([]);
     expect(effectsAtRound([e], 4, 'b'), 'її хід пропущено — раунд минув').toEqual([]);
-    expect(effectsAfter([{ ...e, endsAtRound: undefined }], 'fight'), 'кінець бою знімає').toEqual([]);
+    const { endsAtRound: _round, ...unrounded } = e;
+    expect(effectsAfter([unrounded], 'fight'), 'кінець бою знімає').toEqual([]);
     expect(effectText(e)).toBe('Force Shield: КБ +2 · до наступного ходу (раунд 3)');
   });
 

@@ -15,7 +15,6 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { collapse, undoOf, undoNote, valueText, authorText, subjectText, whenText, UNDO_MARK } from '../apps/web/src/feed.js';
 import { name } from '../apps/web/src/characters.js';
 
-const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;

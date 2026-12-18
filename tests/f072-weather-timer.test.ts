@@ -13,7 +13,7 @@
 // session ends before it; and the owner's rule is shown on his screen in his own words.
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createElement } from 'react';

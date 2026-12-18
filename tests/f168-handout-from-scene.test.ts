@@ -152,7 +152,7 @@ describe('F-168 · роздаток із самої сцени', () => {
 
     const sent: { title: string; text: string; to: string[]; extra?: { mono?: boolean; picture?: string } }[] = [];
     const send = (title: string, text: string, to: string[], extra?: { mono?: boolean; picture?: string }): void => {
-      sent.push({ title, text, to, extra });
+      sent.push({ title, text, to, ...(extra === undefined ? {} : { extra }) });
     };
     const mine = handoutsOfPart(part, pictures);
     const picture = mine.find((h) => h.kind === 'picture') as SceneHandout;

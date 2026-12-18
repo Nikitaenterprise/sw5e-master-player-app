@@ -7,7 +7,7 @@
 //
 // It is also the backup: if the laptop dies mid-session, the game goes on with these
 // sheets, so each one carries the state at the moment of printing.
-import { useEffect, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import {
   creditsOf, showTerm, usedOf, type CharacterProfile, type CharacterState, type CompanionPrint, type PrintData,
   type PrintEntry, type SheetDescriptions,
@@ -348,8 +348,8 @@ export function PrintSheet({
   printedAt: Date;
   /** Print the pages that carry the book's text, not only the combat page (F-129). */
   full?: boolean;
-  descriptions?: SheetDescriptions;
-  profile?: CharacterProfile;
+  descriptions?: SheetDescriptions | undefined;
+  profile?: CharacterProfile | undefined;
 }): JSX.Element {
   const term = (kind: TermKind, english: string): string => showTerm(glossary, mode, kind, english);
   // The skills column is 56mm wide, and a bilingual skill name takes three lines there —

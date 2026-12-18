@@ -19,7 +19,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import {
   poolLeft, spendFor, POOL_FIELD,
-  type CharacterState, type SheetSummary, type TurnAction,
+  type SheetSummary, type TurnAction,
 } from '../packages/protocol/src/index.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { ActionsPanel, SpendAction } from '../apps/web/src/App.js';

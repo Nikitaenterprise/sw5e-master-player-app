@@ -10,7 +10,7 @@ import { loadCompendium } from '@holotable/compendium';
 import type { PrintData, RoleCard } from '@holotable/protocol';
 import { roleCards, shipActionCards } from '../apps/server/src/roles.js';
 import { loadDeployments } from '../apps/server/src/deployments.js';
-import { roleInfo, shipActions, techniqueText, ventureText } from '../packages/engine/src/roles.js';
+import { roleInfo, techniqueText, ventureText } from '../packages/engine/src/roles.js';
 import { StationCard } from '../apps/web/src/RoleCards.js';
 import { StationSheet } from '../apps/web/src/StationSheets.js';
 import { start } from '../apps/server/src/index.js';

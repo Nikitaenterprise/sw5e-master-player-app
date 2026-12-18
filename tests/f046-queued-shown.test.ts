@@ -45,7 +45,7 @@ function playerPage(port: number, character: string): { controls: Controls; now:
 }
 
 const intent = (changes: Intent['changes'], base: Intent['base'], character = 'alister'): Intent =>
-  ({ type: 'intent', character, changes, base, id: Math.random().toString(36) });
+  ({ type: 'intent', character, changes, ...(base === undefined ? {} : { base }), id: Math.random().toString(36) });
 
 describe('F-046 · без звʼязку гравець бачить свої зміни одразу', () => {
   it('показаний стан = підтверджений + черга, кожна зміна як різниця', () => {

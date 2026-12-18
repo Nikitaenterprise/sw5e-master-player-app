@@ -69,7 +69,7 @@ describe('F-140 тір корабля й ранги посад екіпажу', 
       { path: ['abilityScoreImprovements'], from: zorya().abilityScoreImprovements, to: [...(zorya().abilityScoreImprovements ?? []), { tier: 1, abilitiesIncreased: [{ name: 'Dexterity', value: 1 }, { name: 'Wisdom', value: 1 }] }] },
     ]);
     expect(made.text).toBe('тір 0 → 1 · +1 Спритність, +1 Мудрість');
-    const after = computeShip({ ...zorya(), tier: 1, abilityScoreImprovements: made.changes[1]?.to as RawShip['abilityScoreImprovements'] }, compendium);
+    const after = computeShip({ ...zorya(), tier: 1, abilityScoreImprovements: made.changes[1]?.to as NonNullable<RawShip['abilityScoreImprovements']> }, compendium);
     expect(after.hull.max).toBe(45);
     expect(after.abilities.Wisdom.score).toBe(computeShip(zorya(), compendium).abilities.Wisdom.score + 1);
   });

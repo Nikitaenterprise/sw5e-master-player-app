@@ -49,7 +49,8 @@ describe('F-123 · два старти бою', () => {
   it('смуги й назви: «Космічний бій» і «Бій»', () => {
     const space: CombatState = { round: 1, turn: null, order: [], space: true };
     expect(combatName(space)).toBe('Космічний бій');
-    expect(combatName({ ...space, space: undefined } as CombatState)).toBe('Бій');
+    const { space: _space, ...ground } = space;
+    expect(combatName(ground)).toBe('Бій');
     const strip = text(renderToStaticMarkup(createElement(UrgentStrips, { combat: space, character: 'krinzh-dor', unread: [], openCombat: noop, openHandouts: noop })));
     expect(strip).toContain('Космічний бій');
   });

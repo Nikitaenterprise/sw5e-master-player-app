@@ -21,7 +21,6 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { Log } from '../apps/server/src/log.js';
 import { Session, closedText } from '../apps/web/src/App.js';
 
-const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
 let server: Server | null = null;
@@ -107,7 +106,7 @@ describe('F-024 · збереження сесії в git', () => {
     const gm = await connectPeer(s.port, { role: 'gm' });
     gm.send({ type: 'intent', character: 'alister', changes: { hitPointsLost: 7 } });
     gm.send({ type: 'intent', character: 'nigra-4', changes: { hasInspiration: true } });
-    await gm.waitFor((m): m is FromServer => gm.messages.filter(isEvent).length === 2);
+    await gm.waitFor((_m): _m is FromServer => gm.messages.filter(isEvent).length === 2);
 
     gm.send({ type: 'close-session' });
     const closed = await gm.waitFor(isClosed);
@@ -133,14 +132,14 @@ describe('F-024 · збереження сесії в git', () => {
     let gm = await connectPeer(s.port, { role: 'gm' });
     gm.send({ type: 'intent', character: 'anam-melekh', changes: { hitPointsLost: 30 } });
     gm.send({ type: 'intent', character: 'alister', changes: { exhaustion: 2 } });
-    await gm.waitFor((m): m is FromServer => gm.messages.filter(isEvent).length === 2);
+    await gm.waitFor((_m): _m is FromServer => gm.messages.filter(isEvent).length === 2);
     gm.send({ type: 'close-session' });
     await gm.waitFor(isClosed);
     expect(s.state.one('anam-melekh')?.hitPointsLost, 'одразу після закриття').toBe(30);
 
     // A change in the new session goes into the new log.
     gm.send({ type: 'intent', character: 'anam-melekh', changes: { hitPointsLost: 32 } });
-    await gm.waitFor((m): m is FromServer => gm.messages.filter(isEvent).length === 3);
+    await gm.waitFor((_m): _m is FromServer => gm.messages.filter(isEvent).length === 3);
     gm.socket.close();
     await s.close();
     server = null;

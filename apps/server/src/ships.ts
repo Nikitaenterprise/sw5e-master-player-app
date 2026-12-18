@@ -110,7 +110,7 @@ export class ShipStates {
  * "Disadvantage on ability checks", "1 Slowed Level"… — quoted, not retold (F-063).
  */
 export function systemDamageTable(compendium: Compendium): string[] {
-  const body = String(compendium.all('starship-rule').find((d) => d.title === 'Appendix A: Conditions')?.['body'] ?? '');
+  const body = String(compendium.all('starship-rule').find((d) => d['title'] === 'Appendix A: Conditions')?.['body'] ?? '');
   const from = body.indexOf('#### System Damage');
   if (from === -1) return [];
   const out: string[] = [];
