@@ -257,7 +257,7 @@ export async function start(
   const weatherChanged = (): void => {
     for (const slug of Object.keys(sheets)) sheets[slug] = sheetOf(slug);
     for (const c of connected.values()) send(c.socket, { type: 'weather', weather: weatherFor(c.role) });
-    broadcastAll({ type: 'sheets', sheets });
+    broadcastSheets();
     broadcastSceneNotes();
   };
   /**
@@ -298,7 +298,7 @@ export async function start(
     sheets[slug] = sheetOf(slug);
     const plans = computeRestPlans(ROOT, charactersDir)[slug];
     if (plans !== undefined) restPlans[slug] = plans;
-    broadcastAll({ type: 'sheets', sheets });
+    broadcastSheets();
     // The raw sheet the homebrew items are matched against is the file's, so it is read again.
     const raw = rawOf(slug);
     if (raw !== null) raws[slug] = raw;
@@ -355,6 +355,7 @@ export async function start(
     }
     Object.assign(companions, fresh);
     broadcastAll({ type: 'companions', companions, rules: companionRuleText });
+    followFight(); // a companion acts with its owner, on its own initiative (F-039)
   };
   const broadcastSceneNotes = (): void => {
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'scene-notes', notes: sceneNotes() });
@@ -619,8 +620,22 @@ export async function start(
     type: 'combat',
     combat: role === 'gm' ? combat.view() : combatForPlayer(combat.view()),
   });
+  /** The fight as the screens were last told it. */
+  let toldFight = '';
   const broadcastCombat = (): void => {
+    toldFight = JSON.stringify(combat.view());
     for (const c of connected.values()) send(c.socket, combatFor(c.role));
+  };
+  /**
+   * The fight, when it is no longer what the screens show: its order is worked out from the
+   * sheets, so "+2 Dexterity" moves a person in it (F-209).
+   */
+  const followFight = (): void => {
+    if (JSON.stringify(combat.view()) !== toldFight) broadcastCombat();
+  };
+  const broadcastSheets = (): void => {
+    broadcastAll({ type: 'sheets', sheets });
+    followFight();
   };
 
   const list = (): Client[] =>
@@ -646,7 +661,7 @@ export async function start(
     broadcastAll({ type: 'event', event, state: state.one(event.character) ?? {} });
     if (event.changes.some((c) => c.field === 'holotableEffects' || c.field === 'holotableWorn') && sheets[event.character] !== undefined) {
       sheets[event.character] = sheetOf(event.character);
-      broadcastAll({ type: 'sheets', sheets });
+      broadcastSheets();
     }
     // A thing the GM handed over may be one the homebrew file knows (F-104, F-149):
     // the screens must see it as carried before anyone reaches for it.
@@ -927,7 +942,7 @@ export async function start(
     log, state, compendium, demo,
     connected, send, broadcastAll, publish,
     sheets, companions, restPlans, effectsOf, ownerOf, partyNames, rawOf, rawLines, characterFileChanged, fileWritten,
-    combat, broadcastCombat, nextTurnOf, table, enemyProfiles, kit,
+    combat, broadcastCombat, broadcastSheets, nextTurnOf, table, enemyProfiles, kit,
     ships, crew, shipSummary, shipSummaries, shipsMessage, broadcastRoleCards,
     npcs, broadcastNpcs, weatherChanged, handouts, sendHandouts, chat, sendChat,
     levelCall, broadcastLevelCall, describeDraft, questions, broadcastQuestions,

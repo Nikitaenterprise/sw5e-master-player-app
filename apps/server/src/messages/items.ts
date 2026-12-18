@@ -19,7 +19,7 @@ import { saveHomebrewItem } from '../homebrew.js';
 import type { Game, Handlers } from './game.js';
 
 export function itemsHandlers(game: Game) {
-  const { combat, send, broadcastAll, effectsOf, publish, sheets, state, homebrewItems, nextTurnOf, connected, homebrewDir, homebrewFileMessage, matchHomebrew, readHomebrew, refreshParts } = game;
+  const { combat, send, broadcastAll, effectsOf, publish, sheets, state, homebrewItems, nextTurnOf, connected, homebrewDir, homebrewFileMessage, matchHomebrew, readHomebrew, refreshParts, broadcastSheets } = game;
 
   return {
     'use-item': ({ data, socket, who, authorOf }) => {
@@ -211,7 +211,7 @@ export function itemsHandlers(game: Game) {
       matchHomebrew();
       // A part described by a game.homebrew item now gives what the item says (F-088).
       refreshParts();
-      broadcastAll({ type: 'sheets', sheets });
+      broadcastSheets();
       broadcastAll({ type: 'homebrew', items: homebrewItems, problems: game.homebrew.problems });
       for (const c of connected.values()) if (c.role === 'gm') send(c.socket, homebrewFileMessage());
     },

@@ -82,6 +82,8 @@ export interface Game {
   // The fight
   readonly combat: CombatTracker;
   readonly broadcastCombat: () => void;
+  /** The sheets, and the fight when they moved somebody in it (F-209). */
+  readonly broadcastSheets: () => void;
   readonly nextTurnOf: (slug: string) => { round: number; of: string } | undefined;
   readonly table: TableSettings;
   readonly enemyProfiles: (partyArmorClass: number) => EnemyProfile[];
