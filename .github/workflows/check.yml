@@ -1,0 +1,40 @@
+# The whole check on a clean machine after every push (F-192): the same one that
+# ПЕРЕВІРИТИ.bat runs, plus the walk through the real server (rule 9 of CLAUDE.md).
+#
+# Windows, because the game is played from a Windows laptop; macOS, because the second
+# developer works there. GitHub writes a letter to whoever pushed when this turns red.
+name: Перевірка
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# The check only reads the repository: no tokens, no write access.
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      # Pinned by commit and not by tag: a tag can be moved to other code later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci
+      - run: npm run check
+      - run: node tools/full-check.mjs

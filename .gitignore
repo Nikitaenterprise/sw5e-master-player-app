@@ -12,3 +12,6 @@ state/characters/**/*.bak
 # Знімки й файли, які застосунок Claude кладе в теку проєкту, коли надсилає їх у чат.
 # До проєкту вони не належать, а в `git status` серед `??` ховали б справжні зміни (F-180).
 Claude outputs/
+
+# Особисті налаштування Claude Code на цій машині. Спільні — у .claude/settings.json (F-192).
+.claude/settings.local.json
