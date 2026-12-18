@@ -261,6 +261,7 @@ export type FromServer =
   | RoleCardMessage
   | RestedMessage
   | RawNotesMessage
+  | SheetProblemsMessage
   | LevelCallMessage
   | QuestionsMessage
   | ProfilesMessage
@@ -4721,6 +4722,15 @@ export interface RawNote {
   text: string;
   isUndo: boolean;
   undone: boolean;
+}
+
+/**
+ * Server → GM (F-194): the files of characters and companions that cannot be read, each
+ * with what is wrong in it. Those are out of the party until repaired; everybody else plays.
+ */
+export interface SheetProblemsMessage {
+  type: 'sheet-problems';
+  problems: string[];
 }
 
 /** Server → GM: the written choices, oldest first. Rebuilt from the log. */

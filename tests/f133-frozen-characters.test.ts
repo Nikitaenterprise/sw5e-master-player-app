@@ -12,6 +12,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { computeSummaries, computeCompanions } from '../apps/server/src/sheets.js';
+import { readCharacter, readCompanion, readFolder } from '../apps/server/src/sheetFiles.js';
 import { loadDeployments } from '../apps/server/src/deployments.js';
 import { loadModifications } from '../apps/server/src/parts.js';
 
@@ -56,8 +57,13 @@ describe('F-133 тести на замороженій копії персона
     for (const sheet of Object.values(sheets)) {
       expect(sheet.maxHitPoints, `${sheet.name}: рушій порахував ХП`).toBeGreaterThan(0);
     }
-    expect(() => computeCompanions(sheets, join(LIVE, 'companions'))).not.toThrow();
-    expect(() => loadDeployments(join(LIVE, 'deployments'), Object.keys(sheets))).not.toThrow();
+    // A spoiled file no longer throws (F-194), so "does not throw" would prove nothing:
+    // the owner's files must have nothing wrong in them.
+    expect([...readFolder(join(LIVE, 'source-exports'), readCharacter).problems.values()]).toEqual([]);
+    const companions = readFolder(join(LIVE, 'companions'), readCompanion);
+    expect([...companions.problems.values()]).toEqual([]);
+    expect(Object.keys(computeCompanions(sheets, join(LIVE, 'companions'))).sort()).toEqual([...companions.sheets.keys()].sort());
+    expect(loadDeployments(join(LIVE, 'deployments'), Object.keys(sheets)).problems).toEqual([]);
     // The parts in weapons (F-088, F-152): every file there reads without a problem.
     for (const slug of Object.keys(sheets)) expect(loadModifications(join(LIVE, 'modifications'), slug).problem, slug).toBeNull();
   });

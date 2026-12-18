@@ -4,8 +4,6 @@
 // a human choice: the player really did subtract those hit points. The baseline
 // comes from the source exports, then the event log is applied on top. That is why
 // in-memory state always equals the files on disk.
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   STATE_FIELDS,
@@ -16,6 +14,7 @@ import {
   type CharacterState,
   type StateValue,
 } from '@holotable/protocol';
+import { readCharacter, readCompanion, readFolder, type Read } from './sheetFiles.js';
 import type { Log } from './log.js';
 
 export class State {
@@ -35,11 +34,11 @@ export class State {
     /** Companion sheets (F-039); their hit points and conditions live here too. */
     companionsDir?: string,
   ) {
-    for (const [slug, base] of State.baseline(charactersDir)) {
+    for (const [slug, base] of State.baseline(charactersDir, readCharacter)) {
       this.characters.set(slug, base);
     }
     if (companionsDir !== undefined) {
-      for (const [slug, base] of State.baseline(companionsDir)) {
+      for (const [slug, base] of State.baseline(companionsDir, readCompanion)) {
         this.characters.set(slug, base);
         this.companionSlugs.add(slug);
       }
@@ -61,19 +60,18 @@ export class State {
   }
 
   /** Starting state from the source exports: only the fields we know how to change. */
-  private static baseline(dir: string): Map<string, CharacterState> {
+  private static baseline(dir: string, read: (dir: string, slug: string) => Read<{ currentStats?: object }>): Map<string, CharacterState> {
     const map = new Map<string, CharacterState>();
-    if (!existsSync(dir)) return map;
-    for (const name of readdirSync(dir).filter((i) => i.endsWith('.json'))) {
-      const sheet = JSON.parse(readFileSync(join(dir, name), 'utf8')) as {
-        currentStats?: Record<string, unknown>;
-      };
+    // A sheet that cannot be read has no baseline: its character is out of the party until
+    // the file is repaired, and its events wait in the log (F-194).
+    for (const [slug, sheet] of readFolder(dir, read).sheets) {
+      const stats = (sheet.currentStats ?? {}) as Record<string, unknown>;
       const state: CharacterState = {};
       for (const field of STATE_FIELDS) {
-        const value = sheet.currentStats?.[field];
+        const value = stats[field];
         if (value !== undefined) state[field] = value as StateValue;
       }
-      map.set(basename(name, '.json'), state);
+      map.set(slug, state);
     }
     return map;
   }

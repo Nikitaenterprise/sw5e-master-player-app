@@ -15,7 +15,8 @@
 // A silent zero never happens: a part is either counted, or shown as by hand, or named as
 // unknown. A part made for another kind of weapon (a lightweapon crystal in a blaster) is
 // marked, not refused — the GM decides at the table.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { readChecked } from './sheetFiles.js';
 import { join } from 'node:path';
 import { weaponTarget, type HolotableEffect, type WeaponPart } from '@holotable/protocol';
 import type { Compendium } from '../../../packages/compendium/src/index.js';
@@ -143,12 +144,6 @@ export function partsOf(
 export function loadModifications(dir: string, slug: string): { raw: RawModifications | null; problem: string | null } {
   const file = join(dir, `${slug}.json`);
   if (!existsSync(file)) return { raw: null, problem: null };
-  try {
-    const data = JSON.parse(readFileSync(file, 'utf8')) as unknown;
-    const problems = checkRawModifications(data);
-    if (problems.length > 0) return { raw: null, problem: `state/characters/modifications/${slug}.json: ${problems.join('; ')}` };
-    return { raw: data as RawModifications, problem: null };
-  } catch (error) {
-    return { raw: null, problem: `state/characters/modifications/${slug}.json зламаний: ${(error as Error).message}` };
-  }
+  const read = readChecked<RawModifications>(file, `state/characters/modifications/${slug}.json`, checkRawModifications);
+  return read.ok ? { raw: read.value, problem: null } : { raw: null, problem: read.problem };
 }

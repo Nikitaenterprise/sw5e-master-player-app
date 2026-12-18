@@ -4,12 +4,13 @@
 // each time (ADR 0003); the state starts from the sheet's currentStats and is then
 // rebuilt from the log, line by line, like a character's (ADR 0002). Nothing about a
 // ship's state is kept anywhere but in the log.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { SHIP_FIELDS, type Author, type ShipEvent, type ShipField, type ShipState, type ShipSummary } from '@holotable/protocol';
 import type { Compendium } from '../../../packages/compendium/src/index.js';
 import { computeShip } from '../../../packages/engine/src/index.js';
+import { readChecked } from './sheetFiles.js';
 import { checkRawShip, type RawShip } from '../../../packages/schema/src/rawShip.js';
 import type { Log } from './log.js';
 
@@ -26,19 +27,12 @@ export function loadShips(dir: string, compendium: Compendium): LoadedShips {
   if (!existsSync(dir)) return out;
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const slug = basename(file, '.json');
-    let raw: unknown;
-    try {
-      raw = JSON.parse(readFileSync(join(dir, file), 'utf8'));
-    } catch (error) {
-      out.problems.push(`state/ships/${file} зламаний: ${(error as Error).message}`);
+    const read = readChecked<RawShip>(join(dir, file), `state/ships/${file}`, checkRawShip);
+    if (!read.ok) {
+      out.problems.push(read.problem);
       continue;
     }
-    const problems = checkRawShip(raw);
-    if (problems.length > 0) {
-      out.problems.push(...problems.map((p) => `state/ships/${file}: ${p}`));
-      continue;
-    }
-    const ship = raw as RawShip;
+    const ship = read.value;
     const computed = computeShip(ship, compendium);
     out.summaries[slug] = {
       ...computed,

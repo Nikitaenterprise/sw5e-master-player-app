@@ -207,12 +207,12 @@ const capital = (name: string): string => `${name.charAt(0).toUpperCase()}${name
  * fixed part is written along with the chosen one.
  */
 export function choiceChanges(
-  raw: Record<string, unknown>,
+  raw: RawCharacter,
   compendium: Compendium,
   choice: RawChoice,
 ): { changes: RawChange[]; text: string } | { refused: string } {
-  if (choice.kind === 'level-up') return levelUpChanges(raw as unknown as RawCharacter, compendium, choice);
-  if (choice.kind === 'feat-ability') return featChanges(raw as unknown as RawCharacter, compendium, choice.feat, choice.ability);
+  if (choice.kind === 'level-up') return levelUpChanges(raw, compendium, choice);
+  if (choice.kind === 'feat-ability') return featChanges(raw, compendium, choice.feat, choice.ability);
   if (choice.kind === 'companion-level') return { refused: 'рівень компаньйона пишеться в його власний лист' };
   if (choice.kind === 'ship-tier' || choice.kind === 'deployment-rank') return { refused: 'тір і ранг пишуться в лист корабля чи посад' };
   const species = raw['species'] as { name?: string; abilityScoreImprovement?: Record<string, number>; abilityScoreImprovementSelectedOption?: number } | undefined;

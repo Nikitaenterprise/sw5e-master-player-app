@@ -18,6 +18,8 @@ import { loadCompendium } from '../packages/compendium/src/index.js';
 import { Log } from '../apps/server/src/log.js';
 import { choiceChanges, reconcileRaw, sha, undoRaw, writeRaw } from '../apps/server/src/rawWrites.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
+import { readCharacter } from '../apps/server/src/sheetFiles.js';
+import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 import { demoOptions, start, type Server } from '../apps/server/src/index.js';
 
 const root = join(import.meta.dirname, '..');
@@ -32,8 +34,13 @@ function copy(): { dir: string; exports: string; events: string } {
   return { dir, exports: join(dir, 'characters', 'source-exports'), events: join(dir, 'events') };
 }
 const readJson = (file: string): Record<string, unknown> => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+const nigra = (exports: string): RawCharacter => {
+  const read = readCharacter(exports, 'nigra-4');
+  if (!read.ok) throw new Error(read.problem);
+  return read.value;
+};
 const wisdomChoice = (exports: string): ReturnType<typeof choiceChanges> =>
-  choiceChanges(readJson(join(exports, 'nigra-4.json')), compendium, { kind: 'species-ability', ability: 'Wisdom' });
+  choiceChanges(nigra(exports), compendium, { kind: 'species-ability', ability: 'Wisdom' });
 
 let server: Server | null = null;
 afterEach(async () => {
@@ -217,7 +224,7 @@ describe('F-135 запис вибору в сирий файл: безпечно
     expect(parseRawChoice({ type: 'raw-choice', character: 'nigra-4', choice: { kind: 'rename' } }))
       .toBe('такого вибору застосунок ще не вміє записувати');
     const { exports } = copy();
-    expect(choiceChanges(readJson(join(exports, 'nigra-4.json')), compendium, { kind: 'species-ability', ability: 'Strength' }))
+    expect(choiceChanges(nigra(exports), compendium, { kind: 'species-ability', ability: 'Strength' }))
       .toEqual({ refused: 'вид «Mon Calamari» не дає вибору «Сила»' });
   });
 });

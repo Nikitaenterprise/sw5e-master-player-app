@@ -8,8 +8,7 @@
 // Nothing here is stored (ADR 0003). The sheets are computed when the server starts and
 // sent to each client on connect, so a change to the engine shows up on the next restart
 // without touching a single file in state/.
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { readCharacter, readCompanion, readFolder } from './sheetFiles.js';
 import { effectsAfter, usedOf, itemKey, SLOTS, featuresBackAfter, type CharacterProfile, type CharacterState, type CompanionPrint, type CompanionSummary, type HitDiceUsed, type HolotableEffect, type EquipmentRow, type ItemAbility, type LimitedFeature, type SheetSummary, type SlotRow, type TurnAction } from '@holotable/protocol';
 import { loadCompendium as loadFresh, type Compendium } from '@holotable/compendium';
 
@@ -27,7 +26,7 @@ function loadCompendium(options: { root: string }): Compendium {
 // are imported by path. Giving them a package.json would mean a new link in
 // node_modules, which means the owner has to run ВСТАНОВИТИ.bat again before the app
 // starts — and "double-click to run" is a hard requirement, not a nicety.
-import { choiceGaps, nextLevel, companionLevelPlan, computeCompanion, computeSheet, computeHandEdits, explainSheet, featureEffects, limitFromTable, limitFromText, listFeats, restPlan, restTraits, type FeatureLimit, type RawCompanion, type RestPlan, type RestKind } from '../../../packages/engine/src/index.js';
+import { choiceGaps, nextLevel, companionLevelPlan, computeCompanion, computeSheet, computeHandEdits, explainSheet, featureEffects, limitFromTable, limitFromText, listFeats, restPlan, restTraits, type FeatureLimit, type RestPlan, type RestKind } from '../../../packages/engine/src/index.js';
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 
 const signedText = (n: number): string => (n >= 0 ? `+${n}` : String(n));
@@ -46,25 +45,35 @@ export function computeSummaries(
 ): Record<string, SheetSummary> {
   // Looked up by names screens send: no prototype, so "__proto__" finds nothing (F-070).
   const summaries: Record<string, SheetSummary> = Object.create(null) as Record<string, SheetSummary>;
-  if (!existsSync(charactersDir)) return summaries;
-  for (const file of readdirSync(charactersDir).filter((f) => f.endsWith('.json'))) {
-    const slug = basename(file, '.json');
-    summaries[slug] = computeSummary(root, charactersDir, slug, effectsOf(slug), slotOf, wornOf(slug));
+  // A spoiled file costs its own character, never the table (F-194).
+  for (const [slug, file] of readFolder(charactersDir, readCharacter).sheets) {
+    summaries[slug] = summaryFrom(root, file, slug, effectsOf(slug), slotOf, wornOf(slug));
   }
   return summaries;
 }
 
-/** One character's card, computed again — when the effects on them change (F-065). */
+/** One character's card, read from the disk and computed; a spoiled file throws its own problem. */
 export function computeSummary(
   root: string,
   charactersDir: string,
+  slug: string,
+  ...rest: [effects?: HolotableEffect[], slotOf?: (itemName: string) => string | undefined, worn?: Record<string, number>]
+): SheetSummary {
+  const file = readCharacter(charactersDir, slug);
+  if (!file.ok) throw new Error(file.problem);
+  return summaryFrom(root, file.value, slug, ...rest);
+}
+
+/** One character's card, computed again — when the effects on them change (F-065). */
+export function summaryFrom(
+  root: string,
+  file: RawCharacter,
   slug: string,
   effects: HolotableEffect[] = [],
   slotOf: (itemName: string) => string | undefined = () => undefined,
   worn: Record<string, number> = {},
 ): SheetSummary {
   const compendium = loadCompendium({ root });
-  const file = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
   // What the table put on or took off since the sheet was written (F-176). The file is
   // not touched: the change lives in the log, and the armour class is computed from both.
   const raw = applyWorn(file, worn);
@@ -449,12 +458,10 @@ export function computeRestPlans(
   charactersDir: string,
 ): Record<string, Record<RestKind, RestPlan>> {
   const plans: Record<string, Record<RestKind, RestPlan>> = {};
-  if (!existsSync(charactersDir)) return plans;
   const compendium = loadCompendium({ root });
-  for (const file of readdirSync(charactersDir).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(charactersDir, file), 'utf8')) as RawCharacter;
+  for (const [slug, raw] of readFolder(charactersDir, readCharacter).sheets) {
     const sheet = computeSheet(raw, compendium);
-    plans[basename(file, '.json')] = {
+    plans[slug] = {
       short: restPlan(sheet, compendium, 'short'),
       long: restPlan(sheet, compendium, 'long'),
     };
@@ -564,13 +571,10 @@ export function computeCompanions(
   companionsDir: string,
 ): Record<string, CompanionSummary> {
   const out: Record<string, CompanionSummary> = Object.create(null) as Record<string, CompanionSummary>;
-  if (!existsSync(companionsDir)) return out;
-  for (const file of readdirSync(companionsDir).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(companionsDir, file), 'utf8')) as RawCompanion;
+  for (const [slug, raw] of readFolder(companionsDir, readCompanion).sheets) {
     const owner = sheets[raw.owner];
     if (owner === undefined) continue;
     const sheet = computeCompanion(raw, owner.details.level, owner.name);
-    const slug = basename(file, '.json');
     out[slug] = {
       slug,
       name: sheet.name,
@@ -610,15 +614,12 @@ export function companionsForPrint(
   rules: string[],
 ): Record<string, CompanionPrint> {
   const out: Record<string, CompanionPrint> = Object.create(null) as Record<string, CompanionPrint>;
-  if (!existsSync(companionsDir)) return out;
-  for (const file of readdirSync(companionsDir).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(companionsDir, file), 'utf8')) as RawCompanion;
+  for (const [slug, raw] of readFolder(companionsDir, readCompanion).sheets) {
     const owner = sheets[raw.owner];
     if (owner === undefined) continue;
     const sheet = computeCompanion(raw, owner.details.level, owner.name);
     // What the book alone would give, to tell which numbers the owner's sheet overrides.
     const byBook = computeCompanion({ ...raw, levelOverride: null, hitPointsMaximumOverride: null }, owner.details.level, owner.name);
-    const slug = basename(file, '.json');
     out[slug] = {
       slug,
       name: sheet.name,
@@ -675,18 +676,10 @@ const PROFICIENCY_KINDS: [string, string][] = [
 /** The biography pages (F-144), straight out of the player's own sheet on sw5e.com. */
 export function profilesForPrint(charactersDir: string): Record<string, CharacterProfile> {
   const out: Record<string, CharacterProfile> = Object.create(null) as Record<string, CharacterProfile>;
-  if (!existsSync(charactersDir)) return out;
-  for (const file of readdirSync(charactersDir).filter((f) => f.endsWith('.json'))) {
-    const raw = JSON.parse(readFileSync(join(charactersDir, file), 'utf8')) as RawCharacter & {
-      characteristics?: Record<string, string>;
-      credits?: number;
-      notes?: string;
-      customProficiencies?: { name: string; type: string }[];
-      customLanguages?: string[];
-    };
-    const c = raw.characteristics ?? {};
+  for (const [slug, raw] of readFolder(charactersDir, readCharacter).sheets) {
+    const c = (raw.characteristics ?? {}) as Record<string, unknown>;
     const said = (key: string): string => String(c[key] ?? '').trim();
-    out[basename(file, '.json')] = {
+    out[slug] = {
       looks: LOOKS.map(([key, label]) => ({ label, value: said(key) })).filter((row) => row.value !== ''),
       appearance: said('Appearance'),
       traits: TRAITS.map(([key, label]) => ({ label, value: said(key) })).filter((row) => row.value !== ''),

@@ -272,6 +272,9 @@ footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border
   color: var(--bad); font-size: .85rem;
 }
 
+.sheet-problems { display: grid; gap: .35rem; }
+.sheet-problems ul { margin: 0; padding-left: 1.1rem; list-style: disc; overflow-wrap: anywhere; }
+
 .hint { color: var(--muted); font-size: .9rem; }
 .hint code { color: var(--text); font-size: .85rem; }
 

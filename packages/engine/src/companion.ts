@@ -10,6 +10,7 @@
 // that a human chose (ability scores, the two skills, traits) are stored; everything
 // derived from them is computed here and never saved (ADR 0003).
 import type { AbilityName, SkillName } from '../../schema/src/rawCharacter.js';
+import { listOf, named, number, shape, text } from '../../schema/src/checkRawCharacter.js';
 import { ABILITIES, abilityModifier } from './abilities.js';
 import { SKILLS, SKILL_ABILITY } from './skills.js';
 
@@ -51,6 +52,31 @@ export interface RawCompanion {
     temporaryHitPoints?: number;
     conditions?: string[];
   };
+}
+
+const companionShape = shape(
+  { name: named, owner: text, nature: text, abilityScores: shape({}) },
+  {
+    abilityScoreImprovement: shape({}),
+    skills: listOf(text),
+    traits: listOf(text),
+    hitPointRolls: listOf(number),
+    languages: listOf(text),
+    feats: listOf(text),
+    levelOverride: number,
+    hitPointsMaximumOverride: number,
+    currentStats: shape({}, { hitPointsLost: number, temporaryHitPoints: number, conditions: listOf(text) }),
+  },
+);
+
+/** What is wrong with a companion's file (F-194); an empty list means it can be computed. */
+export function checkRawCompanion(data: unknown): string[] {
+  const problems: string[] = [];
+  companionShape(data, '', problems);
+  if (problems.length === 0 && !Object.hasOwn(NATURES, (data as RawCompanion).nature)) {
+    problems.push(`невідома природа компаньйона «${(data as RawCompanion).nature}»`);
+  }
+  return problems;
 }
 
 /**

@@ -91,6 +91,8 @@ export interface Snapshot {
   questions: Question[];
   /** What broke in the last hot update (F-141) — the GM's red line; null — nothing. */
   hotProblem: string | null;
+  /** Characters' files the server could not read (F-194); only the GM is told. */
+  sheetProblems: string[];
   /** The scene's weather: what is on, what can be turned on (F-086). */
   weather: WeatherNow | null;
   /** This player's own station card, when the GM has seated them (F-061). */
@@ -139,6 +141,7 @@ export const EMPTY: Snapshot = {
   levelCall: null,
   questions: [],
   hotProblem: null,
+  sheetProblems: [],
   weather: null,
   roleCard: null,
   roleShip: null,
@@ -441,6 +444,9 @@ export function connect(
           break;
         case 'questions':
           update({ questions: m.questions });
+          break;
+        case 'sheet-problems':
+          update({ sheetProblems: m.problems });
           break;
         case 'hot':
           update({ hotProblem: m.problem });

@@ -39,6 +39,31 @@ import {
   collapse, valueText, authorText, subjectText, undoOf, undoNote, whenText, isMismatch, type FeedRow,
 } from './feed.js';
 
+/**
+ * The party is here and this character is not (F-194): the sheet could not be read, or the
+ * address is old. It used to say "waiting for the server" for ever, and nobody was coming.
+ */
+export function NotAtTheTable(): JSX.Element {
+  return (
+    <>
+      <p className="refusal">Твого листа зараз немає за столом. Скажи майстрові: у нього на екрані написано чому.</p>
+      <p className="hint"><a href="/?choose">Вибрати іншого персонажа</a></p>
+    </>
+  );
+}
+
+/** Files the server could not read (F-194): whose they are, what is wrong, what to do. */
+export function SheetProblems({ problems }: { problems: string[] }): JSX.Element | null {
+  if (problems.length === 0) return null;
+  return (
+    <div className="refusal sheet-problems">
+      <b>Не всі листи прочитались. Решта грає як звичайно.</b>
+      <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+      <small>Поклади на місце зламаного файла справний — свіжий експорт зі sw5e.com — і перезапусти застосунок. Записане за столом не загубилось.</small>
+    </div>
+  );
+}
+
 export function App(): JSX.Element {
   const { role, character } = roleFromUrl(location.search);
   const [snapshot, onChange] = useState<Snapshot>(EMPTY);
@@ -105,6 +130,7 @@ export function App(): JSX.Element {
       {snapshot.demo && <DemoBanner />}
 
       {snapshot.refusal !== null && <p className="refusal">{snapshot.refusal}</p>}
+      {gm && <SheetProblems problems={snapshot.sheetProblems} />}
       {gm && snapshot.hotProblem !== null && (
         <p className="refusal hot-problem">Оновлення не вдалось — гра йде на попередній збірці. {snapshot.hotProblem}</p>
       )}
@@ -874,7 +900,9 @@ function PlayerSheet({
   if (state === undefined) {
     return (
       <section>
-        <p className="hint">Чекаю стан від сервера…</p>
+        {Object.keys(snapshot.characters).length === 0
+          ? <p className="hint">Чекаю стан від сервера…</p>
+          : <NotAtTheTable />}
       </section>
     );
   }

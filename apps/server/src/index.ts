@@ -7,7 +7,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect, type Server as NetServer, type Socket } from 'node:net';
 import { readFile, stat } from 'node:fs/promises';
-import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync } from 'node:fs';
 import { rmSync } from 'node:fs';
 import { dirname, join, normalize, extname } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -133,13 +133,11 @@ import { loadHomebrew, itemsOf, homebrewFile, homebrewDefs, homebrewCandidates, 
 import type { RawCharacter } from '../../../packages/schema/src/rawCharacter.js';
 import { choiceChanges, companionLevelChanges, companionPlanFor, levelUpChanges, planFor, rawNotes, reconcileRaw, undoRaw, writeRaw } from './rawWrites.js';
 import { LevelCall } from './levelCall.js';
-import type { RawCompanion } from '../../../packages/engine/src/index.js';
 import { Questions } from './questions.js';
 import { loadModifications, partsOf, type HomebrewPart } from './parts.js';
 import { rankChanges, rankPlan, tierChanges, tierPlan } from './shipLevels.js';
-import type { RawShip } from '../../../packages/schema/src/rawShip.js';
-import type { RawDeploymentSheet } from '../../../packages/schema/src/rawDeployment.js';
-import { computeSummaries, computeSummary, computeRestPlans, applyRest, checkHitDice, checkFeatureUses, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
+import { readCharacter, readCompanion, readDeployment, readFolder, readShip } from './sheetFiles.js';
+import { computeSummaries, summaryFrom, computeRestPlans, applyRest, checkHitDice, checkFeatureUses, computeCompanions, companionsForPrint, companionRules, profilesForPrint } from './sheets.js';
 import { buildDescriptions } from './descriptions.js';
 import {
   partyProfile, encounterBudget, pickEnemies, monsterProfile, DIFFICULTIES,
@@ -340,11 +338,8 @@ export async function start(
    */
   /** The character's own sheet as sw5e.com wrote it — read fresh, never cached for writes. */
   const rawOf = (slug: string): RawCharacter | null => {
-    try {
-      return JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
-    } catch {
-      return null;
-    }
+    const read = readCharacter(charactersDir, slug);
+    return read.ok ? read.value : null;
   };
   /** What a player's draft chose, as the GM reads it — or why it cannot be written. */
   const describeDraft = (slug: string, choice: LevelUpChoice): string => {
@@ -377,7 +372,8 @@ export async function start(
     if (plans !== undefined) restPlans[slug] = plans;
     broadcastAll({ type: 'sheets', sheets });
     // The raw sheet the homebrew items are matched against is the file's, so it is read again.
-    raws[slug] = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
+    const raw = rawOf(slug);
+    if (raw !== null) raws[slug] = raw;
     matchHomebrew();
     for (const c of connected.values()) if (c.role === 'gm') send(c.socket, { type: 'raw-notes', notes: rawNotes(rawLines, rawName) });
     broadcastLevelCall();
@@ -423,7 +419,12 @@ export async function start(
   };
   const refreshCompanions = (): void => {
     const fresh = computeCompanions(sheets, companionsDir);
-    for (const slug of Object.keys(companions)) if (fresh[slug] === undefined) delete companions[slug];
+    const { problems } = readFolder(companionsDir, readCompanion);
+    for (const slug of Object.keys(companions)) {
+      noteSheetProblem(slug, problems.get(slug) ?? null);
+      // A spoiled file keeps its last good numbers, as a character's does (F-194).
+      if (fresh[slug] === undefined && !problems.has(slug)) delete companions[slug];
+    }
     Object.assign(companions, fresh);
     broadcastAll({ type: 'companions', companions, rules: companionRuleText });
   };
@@ -468,9 +469,28 @@ export async function start(
       : {};
   };
   const sheets = computeSummaries(ROOT, charactersDir, sheetEffectsOf, slotOf, wornOf);
+  // Files that could not be read (F-194): their characters are out of the party, the rest
+  // play on. Said in the console window and on the GM's screen, by the file's name.
+  const sheetProblems = new Map([
+    ...readFolder(charactersDir, readCharacter).problems,
+    ...readFolder(companionsDir, readCompanion).problems,
+  ]);
+  for (const problem of sheetProblems.values()) console.log(`  Увага: ${problem}`);
+  const sheetProblemsMessage = (): FromServer => ({ type: 'sheet-problems', problems: [...sheetProblems.values()] });
+  function noteSheetProblem(slug: string, problem: string | null): void {
+    if ((sheetProblems.get(slug) ?? null) === problem) return;
+    if (problem === null) sheetProblems.delete(slug);
+    else sheetProblems.set(slug, problem);
+    for (const c of connected.values()) if (c.role === 'gm') send(c.socket, sheetProblemsMessage());
+  }
   /** One character's card: the engine's numbers, and the parts in its weapons (F-088). */
   function sheetOf(slug: string): SheetSummary {
-    const summary = computeSummary(ROOT, charactersDir, slug, sheetEffectsOf(slug), slotOf, wornOf(slug));
+    const file = readCharacter(charactersDir, slug);
+    noteSheetProblem(slug, file.ok ? null : file.problem);
+    // Spoiled in the middle of the evening (F-194): the last good card stays — only the
+    // party's own slugs come here, so there is one — and the GM is told why it stands still.
+    if (!file.ok) return sheets[slug] as SheetSummary;
+    const summary = summaryFrom(ROOT, file.value, slug, sheetEffectsOf(slug), slotOf, wornOf(slug));
     const own = parts[slug]?.parts ?? [];
     return own.length === 0 ? summary : { ...summary, weaponParts: own };
   }
@@ -604,7 +624,8 @@ export async function start(
   }
   const raws: Record<string, RawCharacter> = {};
   for (const slug of Object.keys(sheets)) {
-    raws[slug] = JSON.parse(readFileSync(join(charactersDir, `${slug}.json`), 'utf8')) as RawCharacter;
+    const raw = rawOf(slug);
+    if (raw !== null) raws[slug] = raw;
   }
   // The test-session scenario (F-087): its items and who carries them — in the demo only.
   const scenarioData = demo ? loadScenario(stateDir, Object.keys(raws)) : { scenario: null, problems: [] };
@@ -803,18 +824,21 @@ export async function start(
         answer(404, { error: ship ? 'такого корабля немає' : 'такого персонажа немає' });
         return;
       }
-      let raw: unknown;
-      try {
-        raw = JSON.parse(readFileSync(join(ship ? shipsDir : deploymentsDir, `${who}.json`), 'utf8'));
-      } catch {
-        answer(404, { error: ship ? 'листа корабля немає' : 'листа посад немає' });
-        return;
-      }
       if (ship) {
-        const plan = tierPlan(raw as RawShip, compendium);
-        answer(plan === null ? 404 : 200, plan === null ? { error: 'вищого тіра в книзі немає' } : { plan, name: (raw as RawShip).name });
+        const raw = readShip(shipsDir, who);
+        if (!raw.ok) {
+          answer(404, { error: raw.problem });
+          return;
+        }
+        const plan = tierPlan(raw.value, compendium);
+        answer(plan === null ? 404 : 200, plan === null ? { error: 'вищого тіра в книзі немає' } : { plan, name: raw.value.name });
       } else {
-        const sheet = raw as RawDeploymentSheet;
+        const raw = readDeployment(deploymentsDir, who);
+        if (!raw.ok) {
+          answer(404, { error: raw.problem });
+          return;
+        }
+        const sheet = raw.value;
         const plans = sheet.deployments.flatMap((d) => rankPlan(sheet, d.name, compendium) ?? []);
         answer(200, { plans, name: sheets[who]?.name ?? who });
       }
@@ -833,13 +857,12 @@ export async function start(
         answer(404, { error: 'такого компаньйона немає' });
         return;
       }
-      let raw: RawCompanion;
-      try {
-        raw = JSON.parse(readFileSync(join(companionsDir, `${who}.json`), 'utf8')) as RawCompanion;
-      } catch {
-        answer(500, { error: 'файл компаньйона не читається' });
+      const read = readCompanion(companionsDir, who);
+      if (!read.ok) {
+        answer(500, { error: read.problem });
         return;
       }
+      const raw = read.value;
       const plan = companionPlanFor(raw, owner.details.level, owner.name, compendium);
       answer(plan === null ? 404 : 200, plan === null
         ? { error: `рівень ${raw.name} уже дорівнює рівню господаря — заповнювати нічого` }
@@ -857,13 +880,12 @@ export async function start(
         answer(404, { error: 'такого персонажа немає' });
         return;
       }
-      let raw: RawCharacter;
-      try {
-        raw = JSON.parse(readFileSync(join(charactersDir, `${who}.json`), 'utf8')) as RawCharacter;
-      } catch {
-        answer(500, { error: 'файл персонажа не читається' });
+      const read = readCharacter(charactersDir, who);
+      if (!read.ok) {
+        answer(500, { error: read.problem });
         return;
       }
+      const raw = read.value;
       const plan = planFor(raw, compendium, index);
       answer(plan === null ? 404 : 200, plan === null ? { error: 'далі рівнів у цьому класі немає' } : { plan, unspent: raw.currentStats.unspentLevels ?? 0 });
       return;
@@ -1070,6 +1092,7 @@ export async function start(
         if (hello.role === 'gm') send(socket, { type: 'raw-notes', notes: rawNotes(rawLines, rawName) });
         send(socket, levelCallFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
         send(socket, questionsFor({ role: hello.role, ...(hello.character === undefined ? {} : { character: hello.character }) }));
+        if (hello.role === 'gm' && sheetProblems.size > 0) send(socket, sheetProblemsMessage());
         if (hello.role === 'gm' && hotProblem !== null) send(socket, { type: 'hot', reload: false, problem: hotProblem });
         send(socket, { type: 'sheets', sheets });
         send(socket, { type: 'glossary', terms: glossary.terms });
@@ -2124,7 +2147,7 @@ export async function start(
             const choice = levelCall.draftOf(entry.character);
             if (entry.status !== 'chosen' || choice === undefined) continue;
             const raw = rawOf(entry.character);
-            const planned = raw === null ? { refused: 'файл персонажа не читається' } : choiceChanges(raw as unknown as Record<string, unknown>, compendium, choice);
+            const planned = raw === null ? { refused: 'файл персонажа не читається' } : choiceChanges(raw, compendium, choice);
             const written = 'refused' in planned
               ? planned
               : writeRaw(charactersDir, log, entry.character, planned.changes, planned.text, authorOf());
@@ -2185,7 +2208,7 @@ export async function start(
         const choice = question.write.kind === 'feat-ability'
           ? { kind: 'feat-ability' as const, feat: question.write.feat ?? '', ability: asked.ability }
           : { kind: 'species-ability' as const, ability: asked.ability };
-        const planned = raw === null ? { refused: 'файл персонажа не читається' } : choiceChanges(raw as unknown as Record<string, unknown>, compendium, choice);
+        const planned = raw === null ? { refused: 'файл персонажа не читається' } : choiceChanges(raw, compendium, choice);
         const written = 'refused' in planned
           ? planned
           : writeRaw(charactersDir, log, question.character, planned.changes, planned.text, authorOf());
@@ -2243,14 +2266,12 @@ export async function start(
               send(socket, { type: 'refused', reason: 'такого компаньйона немає' });
               return;
             }
-            let rawCompanion: RawCompanion;
-            try {
-              rawCompanion = JSON.parse(readFileSync(join(companionsDir, `${asked.character}.json`), 'utf8')) as RawCompanion;
-            } catch {
-              send(socket, { type: 'refused', reason: 'файл компаньйона не читається' });
+            const rawCompanion = readCompanion(companionsDir, asked.character);
+            if (!rawCompanion.ok) {
+              send(socket, { type: 'refused', reason: rawCompanion.problem });
               return;
             }
-            const planned = companionLevelChanges(rawCompanion, owner.details.level, owner.name, compendium, asked.choice);
+            const planned = companionLevelChanges(rawCompanion.value, owner.details.level, owner.name, compendium, asked.choice);
             const done = 'refused' in planned
               ? planned
               : writeRaw(companionsDir, log, asked.character, planned.changes, planned.text, authorOf(), undefined, 'companion');
@@ -2265,16 +2286,16 @@ export async function start(
           if (asked.choice.kind === 'ship-tier' || asked.choice.kind === 'deployment-rank') {
             const kind = asked.choice.kind === 'ship-tier' ? 'ship' as const : 'deployment' as const;
             const folder = kind === 'ship' ? shipsDir : deploymentsDir;
-            let rawFile: unknown;
-            try {
-              rawFile = JSON.parse(readFileSync(join(folder, `${asked.character}.json`), 'utf8'));
-            } catch {
-              send(socket, { type: 'refused', reason: kind === 'ship' ? 'листа такого корабля немає' : 'листа посад цього персонажа немає' });
-              return;
-            }
-            const planned = asked.choice.kind === 'ship-tier'
-              ? tierChanges(rawFile as RawShip, compendium, asked.choice)
-              : rankChanges(rawFile as RawDeploymentSheet, compendium, asked.choice);
+            const planFrom = (): ReturnType<typeof tierChanges> => {
+              if (asked.choice.kind === 'ship-tier') {
+                const ship = readShip(folder, asked.character);
+                return ship.ok ? tierChanges(ship.value, compendium, asked.choice) : { refused: ship.problem };
+              }
+              if (asked.choice.kind !== 'deployment-rank') return { refused: 'невідомий вибір' };
+              const sheet = readDeployment(folder, asked.character);
+              return sheet.ok ? rankChanges(sheet.value, compendium, asked.choice) : { refused: sheet.problem };
+            };
+            const planned = planFrom();
             const done = 'refused' in planned
               ? planned
               : writeRaw(folder, log, asked.character, planned.changes, planned.text, authorOf(), undefined, kind);
@@ -2290,14 +2311,12 @@ export async function start(
             send(socket, { type: 'refused', reason: 'такого персонажа немає' });
             return;
           }
-          let raw: Record<string, unknown>;
-          try {
-            raw = JSON.parse(readFileSync(join(charactersDir, `${asked.character}.json`), 'utf8')) as Record<string, unknown>;
-          } catch {
-            send(socket, { type: 'refused', reason: 'файл персонажа не читається' });
+          const raw = readCharacter(charactersDir, asked.character);
+          if (!raw.ok) {
+            send(socket, { type: 'refused', reason: raw.problem });
             return;
           }
-          const planned = choiceChanges(raw, compendium, asked.choice);
+          const planned = choiceChanges(raw.value, compendium, asked.choice);
           if ('refused' in planned) {
             send(socket, { type: 'refused', reason: planned.refused });
             return;

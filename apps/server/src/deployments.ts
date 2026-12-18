@@ -7,9 +7,10 @@
 //
 // A broken sheet is named and skipped, never fatal: a wrong file about the gunner must
 // not take the session down with it, the same rule the ship sheets follow.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeploymentSummary } from '@holotable/protocol';
+import { readChecked } from './sheetFiles.js';
 import { checkRawDeployment, techniquesAtRank, venturesAtRank, type RawDeploymentSheet } from '../../../packages/schema/src/rawDeployment.js';
 
 export interface LoadedDeployments {
@@ -71,19 +72,12 @@ export function loadDeployments(dir: string, known: readonly string[] = []): Loa
   }
   const fileOf = new Map<string, string>();
   for (const file of files) {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(readFileSync(join(dir, file), 'utf8'));
-    } catch (error) {
-      out.problems.push(`state/characters/deployments/${file} зламаний: ${(error as Error).message}`);
+    const read = readChecked<RawDeploymentSheet>(join(dir, file), `state/characters/deployments/${file}`, checkRawDeployment);
+    if (!read.ok) {
+      out.problems.push(read.problem);
       continue;
     }
-    const problems = checkRawDeployment(raw);
-    if (problems.length > 0) {
-      out.problems.push(...problems.map((p) => `state/characters/deployments/${file}: ${p}`));
-      continue;
-    }
-    const sheet = raw as RawDeploymentSheet;
+    const sheet = read.value;
     // `checkRawDeployment` already demands a slug of `[a-z0-9-]+`, so there is nothing
     // left to fall back to here.
     const slug = sheet.character;
