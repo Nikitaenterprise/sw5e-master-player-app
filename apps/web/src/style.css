@@ -19,6 +19,27 @@
   font-display: swap;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
+/* The headings' face (F-145): Bukvotron — Audiowide with Cyrillic added, SIL OFL 1.1,
+   github.com/darko-sys/bukvotron. The owner asked for a Star Wars face; there is none to
+   be had. The fan faces of the logo (Star Jedi, SF Distant Galaxy) are Latin only, and the
+   one Cyrillic edit of Star Jedi lists 47 languages WITHOUT Ukrainian — no і, ї, є, ґ, so
+   "Крінж-Дор" would not set. The real logo was hand-drawn from Helvetica Black and the
+   crawl is News Gothic Bold: both commercial, neither Cyrillic. So the choice was a
+   retro-futuristic face that can actually spell the party's names.
+
+   DIGITS ARE DELIBERATELY NOT IN THE RANGE. In this face 1, 2, 3 and 4 read as І, Z, З and
+   Ч to a Cyrillic eye — "НИГРА 4" came out "НИГРА Ч" and "СЕСІЯ 13" as "СЕСІЯ ІЗ". So the
+   range stops at the letters and every digit falls through to Exo 2, which is the next
+   family in --f-head. One line of CSS instead of a rule nobody would remember. */
+@font-face {
+  font-family: "Bukvotron";
+  src: url("/fonts/bukvotron.ttf") format("truetype");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+  /* Latin letters, Cyrillic, the apostrophe the sheets use (U+02BC) and ₴ № — no 0-9. */
+  unicode-range: U+0041-005A, U+0061-007A, U+00C0-00FF, U+02BC, U+0400-045F, U+0490-0491, U+2116, U+20B4;
+}
 @font-face {
   font-family: "JetBrains Mono";
   src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
@@ -69,7 +90,8 @@
   --cut-s: 8px;
   --amber-deep: #b8742a;
   --ok-deep: #2fbf7a;
-  --f-head: "Exo 2", system-ui, sans-serif;
+  /* F-145: Bukvotron sets the letters, Exo 2 catches the digits it must not set. */
+  --f-head: "Bukvotron", "Exo 2", system-ui, sans-serif;
   --f-num: "JetBrains Mono", ui-monospace, monospace;
   --f-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* the nebula follows the character's alignment (F-115); Balanced until then */

@@ -69,8 +69,9 @@ describe('F-114 · дизайн-система «Бронзова гологра
   it('нічого з інтернету: шрифти — файлами поруч, з ліцензією', () => {
     expect(css, 'жодного http у стилях').not.toMatch(/url\(\s*["']?https?:/);
     const fonts = [...css.matchAll(/url\("\/fonts\/([^"]+)"\)/g)].map((m) => m[1] as string);
-    expect(fonts.sort()).toEqual(['exo2-cyrillic.woff2', 'exo2-latin.woff2', 'jetbrains-mono-cyrillic.woff2', 'jetbrains-mono-latin.woff2']);
-    for (const f of [...fonts, 'OFL-exo2.txt', 'OFL-jetbrainsmono.txt']) {
+    // bukvotron.ttf joined them in F-145 — the headings' face, OFL like the other two.
+    expect(fonts.sort()).toEqual(['bukvotron.ttf', 'exo2-cyrillic.woff2', 'exo2-latin.woff2', 'jetbrains-mono-cyrillic.woff2', 'jetbrains-mono-latin.woff2']);
+    for (const f of [...fonts, 'OFL-exo2.txt', 'OFL-jetbrainsmono.txt', 'bukvotron-OFL.txt']) {
       expect(existsSync(join(root, 'apps', 'web', 'public', 'fonts', f)), `бракує apps/web/public/fonts/${f}`).toBe(true);
     }
     expect(readFileSync(join(root, 'apps', 'web', 'public', 'fonts', 'OFL-exo2.txt'), 'utf8')).toContain('SIL Open Font License');
