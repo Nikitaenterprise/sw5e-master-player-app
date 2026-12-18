@@ -2,7 +2,7 @@
 //
 // From the first MVP pass (28.11.2026): "optimise the screens for mobile devices (modern
 // iPhone/Android)". Measured in a real browser at 360, 390 and 430 pixels on every phone
-// tab (the numbers are in docs/ПРОГРЕС.md): nothing ran past the right edge, but many
+// tab (the numbers are in docs/ЖУРНАЛ-ПЕРЕВІРОК.md): nothing ran past the right edge, but many
 // tap targets were 13–40 pixels high. The guidelines of both phone makers ask for 44.
 // What the browser measured cannot run here; what makes it so is the stylesheet, and
 // that is what this test holds in place.
