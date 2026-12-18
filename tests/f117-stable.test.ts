@@ -18,6 +18,7 @@ import type { FromServer } from '../packages/protocol/src/index.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { Card, DeathSavesBlock, hitPointChange } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -33,11 +34,6 @@ afterEach(async () => {
   await server?.close();
   server = null;
 });
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 async function screen(port: number, hello: object) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const got: FromServer[] = [];

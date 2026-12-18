@@ -15,6 +15,7 @@ import type { Intent } from '../packages/protocol/src/index.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { connect, withQueued, queuedFields, type Snapshot, type Controls } from '../apps/web/src/connection.js';
 import { Managed } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
@@ -26,11 +27,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 function playerPage(port: number, character: string): { controls: Controls; now: () => Snapshot } {
   const g = globalThis as Record<string, unknown>;

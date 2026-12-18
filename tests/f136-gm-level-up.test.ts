@@ -21,6 +21,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { LevelUpForm } from '../apps/web/src/LevelUp.js';
 import { Card } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -148,14 +149,13 @@ describe('F-136 майстер піднімає рівень сам', () => {
     expect(api.plan.powers?.count).toBe(2);
     expect(api.unspent).toBe(1);
     expect((await fetch(`http://127.0.0.1:${port}/api/level?who=nobody`)).status).toBe(404);
-    const { default: WebSocket } = await import('ws');
     const open = async (hello: object): Promise<FromServer[]> => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}`);
       const got: FromServer[] = [];
       socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
       await new Promise((r) => socket.on('open', r));
       socket.send(JSON.stringify(hello));
-      await new Promise((r) => setTimeout(r, 300));
+      await settled();
       (got as unknown as { send: (m: unknown) => void }).send = (m) => socket.send(JSON.stringify(m));
       return got;
     };
@@ -163,10 +163,10 @@ describe('F-136 майстер піднімає рівень сам', () => {
     const gm = await open({ type: 'hello', role: 'gm' });
     const send = (gm as unknown as { send: (m: unknown) => void }).send;
     send({ type: 'raw-choice', character: 'alister', choice: { ...ALISTER_5, powers: ['Slow'] } });
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     expect(gm.some((m) => m.type === 'refused' && m.reason.includes('сили: вибери 2, вибрано 1'))).toBe(true);
     send({ type: 'raw-choice', character: 'alister', choice: ALISTER_5 });
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     const onPhone = (phone.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets['alister'];
     expect(onPhone?.classes?.[0]?.levels, 'і на телефоні Алістера').toBe(5);
     const notes = gm.filter((m) => m.type === 'raw-notes').at(-1) as { notes: { text: string }[] };

@@ -26,9 +26,11 @@ const limit = config.test?.testTimeout ?? 5000;
 /** Every wait for an answer a test sets: "() => boolean, ms = 8000", "?? 8000", "reject(...)), 8000)". A plain pause is not one. */
 function innerWaits(): { file: string; ms: number }[] {
   const found: { file: string; ms: number }[] = [];
-  for (const file of readdirSync(join(root, 'tests')).filter((f) => f.endsWith('.test.ts'))) {
+  const files = [...readdirSync(join(root, 'tests')).filter((f) => f.endsWith('.test.ts')), 'support/wait.ts'];
+  for (const file of files) {
     const text = readFileSync(join(root, 'tests', file), 'utf8');
-    const patterns = [/=> boolean, ms = (\d[\d_]*)\)/g, /\bms \?\? (\d[\d_]*)/g, /reject\(new Error\([^)]*\)\), (\d[\d_]*)\)/g];
+    // Most tests wait through tests/support/wait.ts since F-204: its one limit counts for all of them.
+    const patterns = [/\bPATIENCE = (\d[\d_]*);/g, /=> boolean, ms = (\d[\d_]*)\)/g, /\bms \?\? (\d[\d_]*)/g, /reject\(new Error\([^)]*\)\), (\d[\d_]*)\)/g];
     for (const re of patterns) for (const m of text.matchAll(re)) found.push({ file, ms: Number((m[1] as string).replace(/_/g, '')) });
   }
   return found;
@@ -42,7 +44,8 @@ describe('F-150 межі часу в тестах', () => {
 
   it('жоден тест не чекає довше, ніж йому дозволено', () => {
     const waits = innerWaits();
-    expect(waits.length, 'очікування знайдені — перевірка не порожня').toBeGreaterThan(30);
+    expect(waits.length, 'очікування знайдені — перевірка не порожня').toBeGreaterThan(10);
+    expect(waits.some((w) => w.file === 'support/wait.ts'), 'спільне очікування теж перевірено').toBe(true);
     expect(waits.filter((w) => w.ms >= limit), 'тест чекає довше за межу — його вбʼють посеред очікування').toEqual([]);
   });
 

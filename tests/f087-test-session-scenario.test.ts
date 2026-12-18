@@ -8,7 +8,6 @@
 // ranged attack and not a melee one); the real homebrew file and the sw5e.com sheets are
 // not touched; outside the demo there is no scenario at all.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +15,7 @@ import type { FromServer, SheetSummary } from '../packages/protocol/src/index.js
 import { loadScenario, SCENARIO_FILE } from '../apps/server/src/scenario.js';
 import { homebrewFile } from '../apps/server/src/homebrew.js';
 import { start, type Server } from '../apps/server/src/index.js';
+import { settled, until, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const STATE = join(root, 'state');
@@ -30,11 +30,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 /** The demo, as ТЕСТ-4-ЕКРАНИ.bat starts it: the owner's state read, a throwaway log written. */
 const demo = async (): Promise<Server> => {
@@ -110,7 +105,7 @@ describe('F-087 · набір даних і сценарій тестової с
       for (const step of scene.setup) {
         gm.send(step);
         sent += 1;
-        await new Promise((r) => setTimeout(r, 30));
+        await settled();
       }
     }
     expect(sent, 'кроків підготовки — девʼять: 1 + 1 + 3 + 4').toBe(9);
@@ -119,7 +114,7 @@ describe('F-087 · набір даних і сценарій тестової с
     expect(gm.last('npcs')?.npcs.map((n) => n.name)).toEqual(['Торговець Ведд']);
     expect(gm.last('weather')?.weather?.now?.key).toBe('para');
     await until(() => s.state.one('alister')?.exhaustion === 2 && s.state.one('nigra-4')?.exhaustion === 1);
-    await until(() => (gm.last('combat')?.combat?.order.length ?? 0) === 5, 4000);
+    await until(() => (gm.last('combat')?.combat?.order.length ?? 0) === 5);
   });
 
   it('предмети сценарію — у руках тих, хто їх несе, і діють як обіцяно; справжні файли не чіпаються', async () => {

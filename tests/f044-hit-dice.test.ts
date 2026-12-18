@@ -20,6 +20,7 @@ import { valueText, undoOf } from '../apps/web/src/feed.js';
 import { HitDice, Card } from '../apps/web/src/App.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -152,10 +153,6 @@ describe('F-044 · кубики здоровʼя', () => {
       });
     const gm = await open({ role: 'gm' });
     const player = await open({ role: 'player', character: 'sandra-vong' });
-    const until = async (check: () => boolean): Promise<void> => {
-      for (let i = 0; i < 100 && !check(); i += 1) await new Promise((r) => setTimeout(r, 20));
-      expect(check()).toBe(true);
-    };
 
     gm.send(JSON.stringify({ type: 'intent', character: 'sandra-vong', changes: { hitPointsLost: 10 } }));
     await until(() => events.length === 1);

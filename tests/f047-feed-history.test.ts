@@ -6,7 +6,6 @@
 // the current session on connect, and the client REPLACES its feed with them — so a
 // reconnect does not show every line twice.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,6 +14,7 @@ import { HISTORY_LIMIT } from '../packages/protocol/src/index.js';
 import { start, type Server, type Options } from '../apps/server/src/index.js';
 import { connect, type Snapshot, type Controls } from '../apps/web/src/connection.js';
 import { collapse, undoOf, undoNote } from '../apps/web/src/feed.js';
+import { until, WebSocket } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
@@ -31,11 +31,6 @@ const options = (): Options => {
   return { eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: dir };
 };
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 function gmPage(port: number): { controls: Controls; now: () => Snapshot } {
   const g = globalThis as Record<string, unknown>;
@@ -94,9 +89,11 @@ describe('F-047 · стрічка майстра переживає переза
     nigra.send(JSON.stringify({ type: 'intent', character: 'nigra-4', id: 'n2', base: { exhaustion: 1 }, changes: { exhaustion: 2 } }));
     await until(() => server?.state.one('nigra-4')?.exhaustion === 2);
     page.controls.setCut(false);
-    await until(() => page.now().connection.status === 'online' && page.now().events.length === 2);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(page.now().events.map((e) => e.intent), 'і пропущене побачив, і нічого двічі').toEqual(['n2', 'n1']);
+    await until(() => page.now().connection.status === 'online' && page.now().events.length >= 2);
+    // One more change: a doubled line would have come before it.
+    nigra.send(JSON.stringify({ type: 'intent', character: 'nigra-4', id: 'n3', base: { exhaustion: 2 }, changes: { exhaustion: 3 } }));
+    await until(() => page.now().events.some((e) => e.intent === 'n3'));
+    expect(page.now().events.map((e) => e.intent), 'і пропущене побачив, і нічого двічі').toEqual(['n3', 'n2', 'n1']);
   });
 
   it('нова сесія — нова стрічка; гравцям історія не надсилається', async () => {
@@ -118,8 +115,10 @@ describe('F-047 · стрічка майстра переживає переза
 
     const page = gmPage(server.port);
     await until(() => page.now()?.connection.status === 'online' && page.now().session === 2);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(page.now().events, 'сесія 02 щойно почалась').toEqual([]);
+    // The first change of the new session: had anything of the old one come, it would be here too.
+    sandra.send(JSON.stringify({ type: 'intent', character: 'sandra-vong', id: 'y', base: { exhaustion: 1 }, changes: { exhaustion: 2 } }));
+    await until(() => page.now().events.length > 0);
+    expect(page.now().events.map((e) => e.intent), 'сесія 02 щойно почалась').toEqual(['y']);
 
     const watcher = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const seen: FromServer[] = [];

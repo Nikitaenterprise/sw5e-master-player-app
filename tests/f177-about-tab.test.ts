@@ -15,7 +15,6 @@
 // (section 6) is rewritten together with this, because the owner asked for the sixth by
 // name.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +25,7 @@ import { computeSummaries, profilesForPrint } from '../apps/server/src/sheets.js
 import { start, type Server } from '../apps/server/src/index.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { AboutTab, PhoneScreen, PhoneTabs } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -139,7 +139,7 @@ describe('F-177 · вкладка «Про персонажа»', () => {
       socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
       await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
       socket.send(JSON.stringify({ type: 'hello', ...hello }));
-      await new Promise((r) => setTimeout(r, 400));
+      await settled();
       socket.close();
       return heard;
     };

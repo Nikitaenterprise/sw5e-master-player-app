@@ -14,7 +14,6 @@
 // nobody else's JSON at all. The same rule the enemies' numbers follow (F-055): a screen
 // that is not in the conversation is not told that anything happened.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +27,7 @@ import {
 import { start, type Server } from '../apps/server/src/index.js';
 import { Log } from '../apps/server/src/log.js';
 import { Chat, threadTitle } from '../apps/web/src/Chat.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -52,7 +52,7 @@ async function open(port: number, hello: Record<string, unknown>): Promise<{ soc
   socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
   await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
   socket.send(JSON.stringify({ type: 'hello', ...hello }));
-  await new Promise((r) => setTimeout(r, 250));
+  await settled();
   return { socket, heard };
 }
 
@@ -110,7 +110,7 @@ describe('F-187 · чат за столом', () => {
     const gm = await open(port, { role: 'gm' });
 
     sandra.socket.send(JSON.stringify({ type: 'chat-send', members: ['sandra-vong', 'alister'], text: 'прикрий мене, я зайду ззаду' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
 
     expect(seenBy(sandra.heard).map((m) => m.text), 'у того, хто написав').toEqual(['прикрий мене, я зайду ззаду']);
     expect(seenBy(alister.heard).map((m) => m.text), 'у того, кому написали').toEqual(['прикрий мене, я зайду ззаду']);
@@ -122,13 +122,13 @@ describe('F-187 · чат за столом', () => {
 
     // A player writing to the GM: both, and nobody else.
     sandra.socket.send(JSON.stringify({ type: 'chat-send', members: ['sandra-vong', CHAT_GM], text: 'нишком перевіряю кишені' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     expect(seenBy(gm.heard).map((m) => m.text)).toEqual(['нишком перевіряю кишені']);
     expect(JSON.stringify(alister.heard), 'Алістер цього не чув').not.toContain('кишені');
 
     // The GM to two at once: the same message to both, and the third hears nothing.
     gm.socket.send(JSON.stringify({ type: 'chat-send', members: [CHAT_GM, 'alister', 'krinzh-dor'], text: 'ви обоє бачите тінь' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     expect(seenBy(alister.heard).some((m) => m.text === 'ви обоє бачите тінь')).toBe(true);
     expect(seenBy(krinzh.heard).some((m) => m.text === 'ви обоє бачите тінь')).toBe(true);
     expect(seenBy(sandra.heard).some((m) => m.text.includes('тінь')), 'Сандра не в тій розмові').toBe(false);
@@ -151,7 +151,7 @@ describe('F-187 · чат за столом', () => {
     sandra.socket.send(JSON.stringify({ type: 'chat-send', members: ['alister', 'krinzh-dor'], text: 'підслухаю' }));
     // And a member who is not at this table at all.
     sandra.socket.send(JSON.stringify({ type: 'chat-send', members: ['sandra-vong', 'darth-vader'], text: 'ау' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     const refusals = sandra.heard.filter((m) => m.type === 'refused') as { reason: string }[];
     expect(refusals.length, 'обидві спроби відхилено').toBe(2);
     expect(refusals[0]?.reason).toContain('де ти сам');
@@ -171,7 +171,7 @@ describe('F-187 · чат за столом', () => {
       sandra.socket.send(JSON.stringify({ type: 'chat-send', members: pair, text: `с${String(i)}` }));
       alister.socket.send(JSON.stringify({ type: 'chat-send', members: pair, text: `а${String(i)}` }));
     }
-    await new Promise((r) => setTimeout(r, 700));
+    await settled();
     const texts = seenBy(sandra.heard).map((m) => m.text).sort();
     expect(texts, 'усі шість на місці, у кожного').toEqual(['а0', 'а1', 'а2', 'с0', 'с1', 'с2']);
     expect(seenBy(alister.heard).map((m) => m.text).sort()).toEqual(texts);

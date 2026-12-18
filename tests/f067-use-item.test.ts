@@ -29,6 +29,7 @@ import {
 import { homebrewFile } from '../apps/server/src/homebrew.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { Effects } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const STATE = join(root, 'state');
@@ -46,11 +47,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 async function screen(port: number, hello: object) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);

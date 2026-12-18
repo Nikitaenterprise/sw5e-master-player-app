@@ -12,7 +12,6 @@
 // that round starts, survives a restart, and is dropped out loud when the fight or the
 // session ends before it; and the owner's rule is shown on his screen in his own words.
 import { afterEach, describe, expect, it } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,6 +31,7 @@ import { Log } from '../apps/server/src/log.js';
 import { SceneWeather, loadWeather } from '../apps/server/src/weather.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { WeatherBar, WeatherTimer } from '../apps/web/src/Weather.js';
+import { settled, until, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -61,11 +61,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 describe('F-072 · таймер погоди', () => {
   it('d4 на переході між локаціями ставить погоду в порядку файла', () => {
@@ -249,7 +244,7 @@ describe('F-072 · таймер погоди', () => {
     // Walk the whole queue so the fight reaches round 2.
     for (let i = 0; i < party.length + 2; i += 1) {
       socket.send(JSON.stringify({ type: 'combat-turn', direction: 'next' }));
-      await new Promise((r) => setTimeout(r, 60));
+      await settled();
       if ((last('combat')?.combat?.round ?? 1) >= 2) break;
     }
     expect(last('combat')?.combat?.round, 'бій дійшов до другого раунду').toBeGreaterThanOrEqual(2);

@@ -7,10 +7,10 @@
 //
 // This is the seed of the F-009 harness: several clients and a real network already.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import type { FromServer, Client, Role } from '../packages/protocol/src/index.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { backoff, roleFromUrl } from '../apps/web/src/connection.js';
+import { settled, WebSocket } from './support/wait.js';
 
 let server: Server | null = null;
 const observers: Observer[] = [];
@@ -176,7 +176,7 @@ describe('F-010 · сервер і підключення', () => {
 
     socket.send('це не json');
     socket.send(JSON.stringify({ type: 'привіт', role: 'король' }));
-    await new Promise((done) => setTimeout(done, 150));
+    await settled();
 
     expect(s.errors).toEqual(['не JSON', 'не зрозумів привітання']);
     expect(s.history).toHaveLength(0);

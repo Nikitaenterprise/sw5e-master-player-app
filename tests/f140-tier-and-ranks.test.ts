@@ -24,6 +24,7 @@ import { reconcileRaw, writeRaw } from '../apps/server/src/rawWrites.js';
 import { rankChanges, rankPlan, tierChanges, tierPlan } from '../apps/server/src/shipLevels.js';
 import { demoOptions, start, type Server } from '../apps/server/src/index.js';
 import { RankForm, ShipLevelLinks, TierForm } from '../apps/web/src/ShipLevels.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -38,7 +39,6 @@ function copy(): { dir: string; exports: string; deployments: string; ships: str
   cpSync(join(import.meta.dirname, 'fixtures', 'ships'), join(dir, 'ships'), { recursive: true });
   return { dir, exports: join(dir, 'characters', 'source-exports'), deployments: join(dir, 'characters', 'deployments'), ships: join(dir, 'ships'), events: join(dir, 'events') };
 }
-const tick = (ms = 400): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const UP = { kind: 'ship-tier' as const, improvement: { abilities: { Dexterity: 1, Wisdom: 1 } } };
 
 let server: Server | null = null;
@@ -117,20 +117,19 @@ describe('F-140 тір корабля й ранги посад екіпажу', 
     expect(tierApi.plan.tier).toBe(1);
     const rankApi = await (await fetch(`http://127.0.0.1:${port}/api/deployment-rank?who=alister`)).json() as { plans: { rank: number; techniques: { options: string[] }; ventures: { options: { name: string }[] } }[] };
     expect(rankApi.plans[0]?.rank).toBe(2);
-    const { default: WebSocket } = await import('ws');
     const open = async (hello: object): Promise<{ got: FromServer[]; send: (m: unknown) => void; close: () => void }> => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}`);
       const got: FromServer[] = [];
       socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
       await new Promise((r) => socket.on('open', r));
       socket.send(JSON.stringify(hello));
-      await tick(300);
+      await settled();
       return { got, send: (m) => socket.send(JSON.stringify(m)), close: () => socket.close() };
     };
     const gm = await open({ type: 'hello', role: 'gm' });
     const alister = await open({ type: 'hello', role: 'player', character: 'alister' });
     gm.send({ type: 'raw-choice', character: 'mandrivna-zorya', choice: UP });
-    await tick();
+    await settled();
     const ship = (gm.got.filter((m) => m.type === 'ships').at(-1) as { ships: Record<string, { summary: ShipSummary }> }).ships['mandrivna-zorya']?.summary;
     expect(ship).toMatchObject({ tier: 1, hull: { max: 45 } });
     expect((alister.got.filter((m) => m.type === 'ships').at(-1) as { ships: Record<string, { summary: ShipSummary }> }).ships['mandrivna-zorya']?.summary.tier, 'і в гравця').toBe(1);
@@ -139,13 +138,13 @@ describe('F-140 тір корабля й ранги посад екіпажу', 
 
     const p = rankApi.plans[0];
     gm.send({ type: 'raw-choice', character: 'alister', choice: { kind: 'deployment-rank', deployment: 'Gunner', techniques: [p?.techniques.options[0]], ventures: [p?.ventures.options[0]?.name] } });
-    await tick();
+    await settled();
     const card = (alister.got.filter((m) => m.type === 'role-card').at(-1) as { card: RoleCard | null }).card;
     expect(card?.rank, 'на картці станції — новий ранг').toBe(2);
     expect(card?.techniques).toHaveLength(3);
 
     gm.send({ type: 'raw-undo', event: notes.at(-1)?.id });
-    await tick();
+    await settled();
     const back = (gm.got.filter((m) => m.type === 'ships').at(-1) as { ships: Record<string, { summary: ShipSummary }> }).ships['mandrivna-zorya']?.summary;
     expect(back).toMatchObject({ tier: 0, hull: { max: 38 } });
     expect(JSON.parse(readFileSync(join(ships, 'mandrivna-zorya.json'), 'utf8')).tier).toBe(0);

@@ -20,7 +20,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { WebSocket } from 'ws';
 import {
   readStoryBlock, storyBlocksIn, storyEnemySlug, checkStoryStatblock, parseEnemiesAdd,
   type StorySource,
@@ -31,6 +30,7 @@ import { printoutsOf, StoryScene, whoIs, rowMissing, rowText } from '../apps/web
 import { ownEnemyHits, AddEnemies } from '../apps/web/src/App.js';
 import { findThings } from '../apps/web/src/GiveItem.js';
 import { Markdown } from '../apps/web/src/markdown.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -81,7 +81,6 @@ async function serve(storyFolder: string, events?: string): Promise<{ base: stri
 async function gm(base: string): Promise<{
   send: (message: unknown) => void;
   heard: string[];
-  wait: (ms?: number) => Promise<void>;
   close: () => void;
 }> {
   const heard: string[] = [];
@@ -89,14 +88,13 @@ async function gm(base: string): Promise<{
   await new Promise<void>((done) => {
     socket.on('open', () => {
       socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-      setTimeout(done, 200);
+      void settled().then(done);
     });
     socket.on('message', (data) => heard.push(String(data)));
   });
   return {
     send: (message) => socket.send(JSON.stringify(message)),
     heard,
-    wait: (ms = 250) => new Promise<void>((done) => setTimeout(done, ms)),
     close: () => socket.close(),
   };
 }
@@ -158,12 +156,12 @@ describe('F-188 · кнопки в сюжеті й список, що попов
     const { base } = await serve(folder());
     const socket = await gm(base);
     socket.send({ type: 'combat-start' });
-    await socket.wait();
+    await settled();
     socket.send({
       type: 'enemies-add', monster: 'Вартовий складу', count: 2,
       own: { name: 'Вартовий складу', ac: 15, hp: 32, attacks: [{ name: 'Віброклинок', toHit: 5, text: '1d8+3' }] },
     });
-    await socket.wait();
+    await settled();
     const state = lastCombat(socket.heard);
     const order = (state?.['combat'] as { order?: Record<string, unknown>[] })?.order ?? [];
     const mine = order.filter((f) => f['kind'] === 'enemy');
@@ -182,11 +180,11 @@ describe('F-188 · кнопки в сюжеті й список, що попов
     const { base } = await serve(folder());
     const socket = await gm(base);
     socket.send({ type: 'combat-start' });
-    await socket.wait();
+    await settled();
     socket.send({ type: 'enemies-add', monster: 'Страж', count: 1, own: { name: 'Страж', hp: 10 } });
-    await socket.wait();
+    await settled();
     socket.send({ type: 'enemies-add', monster: 'Страж', count: 1, own: { name: 'Страж', ac: 15 } });
-    await socket.wait();
+    await settled();
     const refusals = socket.heard
       .map((line) => JSON.parse(line) as Record<string, unknown>)
       .filter((m) => m['type'] === 'refused')
@@ -304,15 +302,15 @@ describe('F-188 · кнопки в сюжеті й список, що попов
     await new Promise<void>((done) => {
       player.on('open', () => {
         player.send(JSON.stringify({ type: 'hello', role: 'player', character: 'sandra-vong' }));
-        setTimeout(done, 300);
+        void settled().then(done);
       });
       player.on('message', (data) => heard.push(String(data)));
     });
     const socket = await gm(base);
     socket.send({ type: 'combat-start' });
-    await socket.wait();
+    await settled();
     socket.send({ type: 'enemies-add', monster: 'Вартовий складу', count: 1, own: { name: 'Вартовий складу', ac: 15, hp: 32 } });
-    await socket.wait(350);
+    await settled();
     expect(heard.length, 'гравець таки підключився').toBeGreaterThan(0);
     for (const line of heard) {
       expect(line, 'таємне слово сцени нікуди не поїхало').not.toContain('ЖЕТОН-4471');
@@ -336,10 +334,10 @@ describe('F-188 · кнопки в сюжеті й список, що попов
     const socket = await gm(first.base);
     const own = { name: 'Вартовий складу', ac: 15, hp: 32 };
     socket.send({ type: 'combat-start' });
-    await socket.wait();
+    await settled();
     socket.send({ type: 'enemies-add', monster: 'Вартовий складу', count: 2, own });
     socket.send({ type: 'enemies-add', monster: 'Вартовий складу', count: 2, own });
-    await socket.wait(400);
+    await settled();
     const order = ((lastCombat(socket.heard)?.['combat'] as { order?: Record<string, unknown>[] })?.order ?? [])
       .filter((f) => f['kind'] === 'enemy');
     expect(order, 'два натискання — четверо, і кожен свій').toHaveLength(4);
@@ -353,7 +351,7 @@ describe('F-188 · кнопки в сюжеті й список, що попов
     writeFileSync(join(dir, 'Сесія 99.md'), '# Сесія 99\n\nтут уже нічого немає\n', 'utf8');
     const again = await serve(dir, first.events);
     const back = await gm(again.base);
-    await back.wait(300);
+    await settled();
     const after = ((lastCombat(back.heard)?.['combat'] as { order?: Record<string, unknown>[] })?.order ?? [])
       .filter((f) => f['kind'] === 'enemy');
     expect(after, 'після перезапуску ті самі четверо').toHaveLength(4);

@@ -15,6 +15,7 @@ import { handoutsFor, parseHandoutSend, type FromServer, type Handout } from '..
 import { Log } from '../apps/server/src/log.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { HandoutDesk, Handouts } from '../apps/web/src/Handouts.js';
+import { until } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const gm = { kind: 'gm' as const, id: 'gm' };
@@ -28,11 +29,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 async function screen(port: number, hello: object) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);

@@ -23,6 +23,7 @@ import { Log } from '../apps/server/src/log.js';
 import { loadShips } from '../apps/server/src/ships.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { ShipPanel, ShipStrip } from '../apps/web/src/Ship.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -39,11 +40,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 /** A scratch state folder with the owner's ship in it: the server reads ships from state/ships/. */
 const scratch = (): string => {

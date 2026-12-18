@@ -27,6 +27,7 @@ import { Log } from '../apps/server/src/log.js';
 import { SceneNpcs } from '../apps/server/src/npcs.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { Feed } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const gm: Author = { kind: 'gm', id: 'gm' };
@@ -46,11 +47,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 async function screen(port: number) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);

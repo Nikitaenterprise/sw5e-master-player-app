@@ -5,7 +5,6 @@
 // button would even have committed them. So the demo now writes into .cache/ (ignored by
 // git), starts from a clean log every time, and never commits.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +15,7 @@ import type { FromServer, SessionClosed } from '../packages/protocol/src/index.j
 import { start, demoEventsDir, demoOptions, type Server } from '../apps/server/src/index.js';
 import { DEMO_NOT_SAVED } from '../apps/server/src/messages/session.js';
 import { DemoBanner } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -131,10 +131,7 @@ describe('F-037 · демо не займає номери справжніх с
     await new Promise((r) => socket.on('open', r));
     socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
     socket.send(JSON.stringify({ type: 'counts-set', character: 'nigra-4', who: 'app' }));
-    const end = Date.now() + 5000;
-    while (!got.some((m) => m.type === 'counts' && m.counts['nigra-4'] === 'app') && Date.now() < end) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
+    await settled();
     socket.close();
     expect(got.some((m) => m.type === 'counts' && m.counts['nigra-4'] === 'app'), 'перемикач у демо працює').toBe(true);
     expect(existsSync(join(realState, 'holotable')), 'справжній state/ не зачеплено').toBe(false);

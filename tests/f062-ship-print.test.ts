@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { DEPLOYMENTS, type PrintData } from '../packages/protocol/src/index.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { ShipPrintLinks, printPlan } from '../apps/web/src/ShipSheet.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -112,14 +113,13 @@ describe('F-062 · друк листа корабля й карток', () => {
   it('на картках — та посадка, що зараз за столом, а не та, що в листі корабля', async () => {
     server = await start(0, { charactersDir: CHARACTERS, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships'), eventsDir: events() });
     const port = server.port;
-    const { default: WebSocket } = await import('ws');
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
     await new Promise((r) => socket.on('open', r));
     try {
       socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-      await new Promise((r) => setTimeout(r, 300));
+      await settled();
       socket.send(JSON.stringify({ type: 'crew-set', ship: 'mandrivna-zorya', deployment: 'Technician', character: 'alister' }));
-      await new Promise((r) => setTimeout(r, 300));
+      await settled();
       const fresh = await (await fetch(`http://127.0.0.1:${port}/sheets.json`)).json() as PrintData;
       const card = printPlan(fresh, '?card=Technician');
       expect(card.cards[0]?.name, 'картку техніка друкуємо на того, хто там зараз').toBe('Алістер');

@@ -14,11 +14,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { WebSocket } from 'ws';
 import { parseHandoutSend, HANDOUT_TEXT_MAX, type Handout } from '@holotable/protocol';
 import { start } from '../apps/server/src/index.js';
 import { Handouts } from '../apps/web/src/Handouts.js';
 import { Story, handoutTitle } from '../apps/web/src/Story.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -55,10 +55,10 @@ async function screen(base: string, hello: Record<string, unknown>, work: (s: We
   const socket = new WebSocket(`${base.replace('http', 'ws')}/ws`);
   await new Promise<void>((done) => {
     socket.on('message', (d) => heard.push(String(d)));
-    socket.on('open', () => { socket.send(JSON.stringify(hello)); setTimeout(done, 250); });
+    socket.on('open', () => { socket.send(JSON.stringify(hello)); void settled().then(done); });
   });
   await work(socket);
-  await new Promise((r) => setTimeout(r, 400));
+  await settled();
   socket.close();
   return heard;
 }
@@ -103,7 +103,7 @@ describe('F-163 · роздатки й картинки зі «Сюжету» �
       const socket = new WebSocket(`${base.replace('http', 'ws')}/ws`);
       await new Promise<void>((done) => {
         socket.on('message', (d) => into.push(String(d)));
-        socket.on('open', () => { socket.send(JSON.stringify({ type: 'hello', role: 'player', character })); setTimeout(done, 250); });
+        socket.on('open', () => { socket.send(JSON.stringify({ type: 'hello', role: 'player', character })); void settled().then(done); });
       });
       return socket;
     };
@@ -111,7 +111,7 @@ describe('F-163 · роздатки й картинки зі «Сюжету» �
     const two = await listen('krinzh-dor', heardKrinzh);
     const gm = await screen(base, { type: 'hello', role: 'gm' }, async (socket) => {
       socket.send(JSON.stringify({ type: 'handout-send', title: 'Д4', text: JOURNAL, mono: true, to: ['sandra-vong'] }));
-      await new Promise((r) => setTimeout(r, 400));
+      await settled();
     });
     one.close();
     two.close();
@@ -128,7 +128,7 @@ describe('F-163 · роздатки й картинки зі «Сюжету» �
     let id = '';
     await screen(base, { type: 'hello', role: 'gm' }, async (socket) => {
       socket.send(JSON.stringify({ type: 'handout-send', title: 'Страж', text: '', picture: 'Картинки/21 - Страж.png', to: [] }));
-      await new Promise((r) => setTimeout(r, 350));
+      await settled();
     }).then((heard) => {
       const line = heard.map((l) => JSON.parse(l) as { type: string; handouts?: Handout[] }).reverse()
         .find((m) => m.type === 'handouts' && (m.handouts ?? []).length > 0);
@@ -143,7 +143,7 @@ describe('F-163 · роздатки й картинки зі «Сюжету» �
     // Taken back from everyone (F-105) — the picture stops being served too.
     await screen(base, { type: 'hello', role: 'gm' }, async (socket) => {
       socket.send(JSON.stringify({ type: 'handout-withdraw', handout: id, from: [] }));
-      await new Promise((r) => setTimeout(r, 300));
+      await settled();
     });
     expect((await fetch(`${base}/api/handout/picture?id=${id}`)).status, 'відкликану картинку більше не видають').toBe(404);
   });

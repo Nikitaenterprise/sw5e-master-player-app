@@ -4,12 +4,12 @@
 // changed, but not whether it reached everyone, survived a race, or overwrote someone
 // else's. That is what is checked here.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FromServer, GameEvent, CharacterState } from '../packages/protocol/src/index.js';
 import { start, type Server } from '../apps/server/src/index.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
@@ -172,7 +172,7 @@ describe('F-020 · гравець міняє свій стан', () => {
     player.sendChange('alister', { hitPointsLost: 2 });
     await gm.waitFor(() => gm.events.length === 1);
     player.sendChange('alister', { hitPointsLost: 2 });
-    await new Promise((g) => setTimeout(g, 200));
+    await settled();
 
     // Otherwise a session's log would swell with empty events
     expect(gm.events).toHaveLength(1);

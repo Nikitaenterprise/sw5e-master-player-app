@@ -11,7 +11,6 @@
 // The client here is the real one (apps/web/src/connection.ts), run in Node against a
 // real server that is stopped and started again on the same port.
 import { describe, it, expect, afterEach, beforeAll } from 'vitest';
-import WebSocket from 'ws';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +18,7 @@ import type { FromServer, GameEvent } from '../packages/protocol/src/index.js';
 import { rebase, parseIntent } from '../packages/protocol/src/index.js';
 import { start, type Server, type Options } from '../apps/server/src/index.js';
 import { connect, baseFor, intentId, type Snapshot, type Controls } from '../apps/web/src/connection.js';
+import { settled, until, WebSocket } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
@@ -44,11 +44,6 @@ const logOf = (o: Options): GameEvent[] => {
     .map((l) => JSON.parse(l) as GameEvent);
 };
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 /** A raw socket, for sending exactly what a test needs. */
 async function raw(port: number, hello: object): Promise<{ socket: WebSocket; got: FromServer[] }> {
@@ -187,7 +182,7 @@ describe('F-045 · жодна натиснута зміна не губитьс�
       base: { hitPointsLost: before }, changes: { hitPointsLost: Math.max(0, before - 3) },
     }));
 
-    await until(() => now().connection.status === 'online' && now().pending === 0, 10_000);
+    await until(() => now().connection.status === 'online' && now().pending === 0);
     const events = logOf(o);
     expect(events.filter((e) => e.author.kind === 'player'), 'обидва натискання дійшли, жодне не задвоїлось')
       .toHaveLength(2);
@@ -207,7 +202,9 @@ describe('F-045 · жодна натиснута зміна не губитьс�
     await until(() => now().connection.status === 'cut');
     const seen = now().characters['nigra-4']?.exhaustion as number;
     controls.sendChange('nigra-4', { exhaustion: seen + 1 });
-    await new Promise((r) => setTimeout(r, 300));
+    // Another screen talks to the server and is answered: it is alive, the change just has not left.
+    await raw(server.port, { role: 'gm' });
+    await settled();
     expect(now().pending, 'поки wifi немає — чекає').toBe(1);
     expect(logOf(o)).toHaveLength(0);
     controls.setCut(false);

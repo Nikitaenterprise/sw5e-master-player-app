@@ -19,6 +19,7 @@ import {
 import { homebrewFile } from '../apps/server/src/homebrew.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { CombatBoard, Throwables } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 
@@ -37,11 +38,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 /** A table with one grenade in the homebrew file and nothing else changed. */
 async function table(): Promise<{ port: number; dir: string }> {
@@ -97,7 +93,7 @@ describe('F-149 граната в бою', () => {
     gm.send({ type: 'combat-start' });
     await until(() => gm.combat() !== null);
     gm.send({ type: 'enemies-add', monster: 'navy-trooper', count: 2 });
-    await until(() => (gm.combat()?.order ?? []).filter((f) => f.kind === 'enemy').length === 2, 3000);
+    await until(() => (gm.combat()?.order ?? []).filter((f) => f.kind === 'enemy').length === 2);
     expect(gm.refusals(), 'ворогів додано без відмов').toEqual([]);
 
     // The grenade is not on anyone's sheet, so the GM hands it over first (F-104).

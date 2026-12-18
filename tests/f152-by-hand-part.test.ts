@@ -21,6 +21,7 @@ import { partsOf } from '../apps/server/src/parts.js';
 import { homebrewFile } from '../apps/server/src/homebrew.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { Effects } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const EXPORTS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -74,11 +75,6 @@ describe('F-152 частина, що діє руками; кристал Ниг�
     socket.on('message', (b) => got.push(JSON.parse(b.toString('utf8')) as FromServer));
     await new Promise((r) => socket.on('open', r));
     socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'nigra-4' }));
-    const until = async (check: () => boolean): Promise<void> => {
-      const end = Date.now() + 8000;
-      while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-      expect(check(), 'умова не настала вчасно').toBe(true);
-    };
     await until(() => got.some((m) => m.type === 'homebrew'));
     socket.send(JSON.stringify({ type: 'use-item', character: 'nigra-4', item: CRYSTAL, spend: true }));
     await until(() => got.some((m) => m.type === 'refused'));

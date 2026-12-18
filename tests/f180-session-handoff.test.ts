@@ -26,7 +26,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { WebSocket } from 'ws';
 import type { SessionClosed, SheetSummary } from '@holotable/protocol';
 import { start } from '../apps/server/src/index.js';
 import {
@@ -35,6 +34,7 @@ import {
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { GmScreen, Session, TakeAway } from '../apps/web/src/App.js';
+import { settled, until, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -173,7 +173,7 @@ describe('F-180 · кінець сесії віддає один файл', () =
     await new Promise<void>((done) => {
       socket.on('open', () => {
         socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-        setTimeout(done, 250);
+        void settled().then(done);
       });
       socket.on('message', (data) => {
         const message = JSON.parse(String(data)) as { type?: string };
@@ -181,7 +181,7 @@ describe('F-180 · кінець сесії віддає один файл', () =
       });
     });
     socket.send(JSON.stringify({ type: 'close-session' }));
-    await new Promise<void>((done) => setTimeout(done, 1200));
+    await until(() => heard.length > 0);
     socket.close();
     const closed = heard[0];
     expect(closed, 'сервер відповів про закриття').toBeDefined();
@@ -211,12 +211,12 @@ describe('F-180 · кінець сесії віддає один файл', () =
       await new Promise<void>((done) => {
         socket.on('open', () => {
           socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-          setTimeout(done, 250);
+          void settled().then(done);
         });
         socket.on('message', (data) => got.push(JSON.parse(String(data)) as Record<string, unknown>));
       });
       for (const message of send) socket.send(JSON.stringify(message));
-      await new Promise<void>((done) => setTimeout(done, 400));
+      await settled();
       socket.close();
       return got;
     };

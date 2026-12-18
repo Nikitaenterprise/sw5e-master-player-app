@@ -19,6 +19,7 @@ import { computeSummaries, computeSummary } from '../apps/server/src/sheets.js';
 import { checkRawModifications, loadModifications, partsOf, type RawModifications } from '../apps/server/src/parts.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { WeaponsPanel } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures');
@@ -91,13 +92,12 @@ describe('F-088 зброя по частинах', () => {
       eventsDir: join(dir, 'events'), charactersDir: join(dir, 'characters', 'source-exports'), repoDir: dir,
       stateDir: dir, shipsDir: join(FROZEN, 'ships'),
     });
-    const { default: WebSocket } = await import('ws');
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const got: FromServer[] = [];
     socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
     await new Promise((r) => socket.on('open', r));
     socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'nigra-4' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     const sheets = (got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets;
     expect(sheets['nigra-4']?.weaponParts?.[0]?.parts[0]?.counted).toEqual(['+1 влучання', '+1 Залякування']);
     expect(sheets['alister']?.weaponParts, 'без частин — поля немає').toBeUndefined();

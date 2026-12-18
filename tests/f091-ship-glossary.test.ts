@@ -24,6 +24,7 @@ import { ShipSheet } from '../apps/web/src/ShipSheet.js';
 import { SeatingChart, StationSheet } from '../apps/web/src/StationSheets.js';
 import { crewLine } from '../apps/web/src/Ship.js';
 import { KIND_LABELS } from '../apps/web/src/GlossaryEditor.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures');
@@ -98,17 +99,16 @@ describe('F-091 глосарій: корабельні терміни', () => {
       eventsDir: join(dir, 'events'), charactersDir: join(FROZEN, 'characters', 'source-exports'), repoDir: dir,
       stateDir: dir, shipsDir: join(FROZEN, 'ships'),
     });
-    const { default: WebSocket } = await import('ws');
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const got: FromServer[] = [];
     socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
     await new Promise((r) => socket.on('open', r));
     socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     const index = got.find((m) => m.type === 'glossary-index') as { rows: GlossaryRow[] } | undefined;
     expect(index?.rows.find((r) => r.key === 'deployment.gunner'), 'Gunner — у списку редактора, на листах').toMatchObject({ kind: 'deployment', english: 'Gunner', onSheets: true });
     socket.send(JSON.stringify({ type: 'glossary-set', key: 'deployment.gunner', value: 'Навідник' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     const latest = got.filter((m) => m.type === 'glossary').at(-1) as { terms: Record<string, string> } | undefined;
     expect(latest?.terms['deployment.gunner']).toBe('Навідник');
     expect(got.some((m) => m.type === 'refused'), 'ключ не відкинуто').toBe(false);

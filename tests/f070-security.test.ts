@@ -8,7 +8,7 @@
 // a screen cannot send megabytes at once; and every response carries the security
 // headers, with the demo's own inline script allowed by its hash and nothing else.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
+import { settled, WebSocket } from './support/wait.js';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -90,8 +90,7 @@ describe('F-070 · аудит безпеки', () => {
     await new Promise((r) => ws.on('open', r));
     ws.send(JSON.stringify({ type: 'hello', role: 'gm' }));
     for (const p of probes) ws.send(JSON.stringify(p));
-    const end = Date.now() + 5000;
-    while (got.filter((m) => m.type === 'refused').length < probes.length && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    await settled();
     expect(got.filter((m) => m.type === 'refused')).toHaveLength(probes.length);
     expect(await alive(s), 'сервер живий').toBe(true);
   });

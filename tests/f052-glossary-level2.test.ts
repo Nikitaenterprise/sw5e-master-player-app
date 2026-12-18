@@ -20,6 +20,7 @@ import { buildTermCatalog, searchCatalog } from '../apps/server/src/termIndex.js
 import { resolveTerm } from '../apps/server/src/reference.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { GlossaryEditor } from '../apps/web/src/GlossaryEditor.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -33,11 +34,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 describe('F-052 · глосарій рівня 2', () => {
   it('каталог — усі назви компендіуму, з предметами й бестіарієм', () => {

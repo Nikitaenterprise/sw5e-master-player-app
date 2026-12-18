@@ -20,6 +20,7 @@ import { choiceGaps, computeSheet } from '../packages/engine/src/index.js';
 import { featChanges } from '../apps/server/src/rawWrites.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { ChoiceGaps, PhoneQuestions } from '../apps/web/src/Levels.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -33,7 +34,6 @@ function copy(): { dir: string; exports: string; events: string } {
   cpSync(FROZEN, join(dir, 'characters'), { recursive: true });
   return { dir, exports: join(dir, 'characters', 'source-exports'), events: join(dir, 'events') };
 }
-const tick = (ms = 350): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 let server: Server | null = null;
 afterEach(async () => {
@@ -73,14 +73,13 @@ describe('F-138 пробіли минулих рівнів: «запитати �
     const { exports, events, dir } = copy();
     const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') };
     server = await start(0, options);
-    const { default: WebSocket } = await import('ws');
     const open = async (role: 'gm' | 'player', character?: string): Promise<{ got: FromServer[]; send: (m: unknown) => void; close: () => void; questions: () => Question[] }> => {
       const socket = new WebSocket(`ws://127.0.0.1:${(server as Server).port}`);
       const got: FromServer[] = [];
       socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
       await new Promise((r) => socket.on('open', r));
       socket.send(JSON.stringify({ type: 'hello', role, ...(character === undefined ? {} : { character }) }));
-      await tick(300);
+      await settled();
       return {
         got, send: (m) => socket.send(JSON.stringify(m)), close: () => socket.close(),
         questions: () => (got.filter((m) => m.type === 'questions').at(-1) as { questions: Question[] } | undefined)?.questions ?? [],
@@ -92,31 +91,31 @@ describe('F-138 пробіли минулих рівнів: «запитати �
     const gap = 'не вибрано приріст: вид «Mon Calamari»';
 
     nigra.send({ type: 'ask', character: 'nigra-4', gap });
-    await tick();
+    await settled();
     expect(nigra.got.some((m) => m.type === 'refused' && m.reason === 'питає майстер')).toBe(true);
     gm.send({ type: 'ask', character: 'nigra-4', gap: 'вигаданий пробіл' });
-    await tick();
+    await settled();
     expect(gm.got.some((m) => m.type === 'refused' && m.reason.includes('такого пробілу немає'))).toBe(true);
 
     gm.send({ type: 'ask', character: 'nigra-4', gap });
-    await tick();
+    await settled();
     expect(nigra.questions().map((q) => q.text)).toEqual([gap]);
     expect(nigra.questions()[0]?.write.abilities).toEqual(['Intelligence', 'Wisdom']);
     expect(anam.questions(), 'чужого питання не видно').toEqual([]);
     expect(gm.questions()).toHaveLength(1);
     gm.send({ type: 'ask', character: 'nigra-4', gap });
-    await tick();
+    await settled();
     expect(gm.got.some((m) => m.type === 'refused' && m.reason.includes('вже спитано'))).toBe(true);
 
     const id = nigra.questions()[0]?.id;
     anam.send({ type: 'answer', question: id, ability: 'Wisdom' });
     nigra.send({ type: 'answer', question: id, ability: 'Strength' });
-    await tick();
+    await settled();
     expect(anam.got.some((m) => m.type === 'refused' && m.reason === 'такого питання тобі немає')).toBe(true);
     expect(nigra.got.some((m) => m.type === 'refused' && m.reason === 'такого варіанта в питанні немає')).toBe(true);
 
     nigra.send({ type: 'answer', question: id, ability: 'Wisdom' });
-    await tick(500);
+    await settled();
     const sheet = (nigra.got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets['nigra-4'];
     expect(sheet?.choices?.some((g) => g.text === gap), 'пробіл зник').toBe(false);
     expect(sheet?.warnings.some((w) => w.includes('Mon Calamari')), 'попередження зникло').toBe(false);
@@ -125,7 +124,7 @@ describe('F-138 пробіли минулих рівнів: «запитати �
 
     // A feat's question survives a restart.
     gm.send({ type: 'ask', character: 'anam-melekh', gap: 'не вибрано приріст: риса «Weapon Expert»' });
-    await tick();
+    await settled();
     for (const s of [gm, nigra, anam]) s.close();
     await server.close();
     server = await start(0, options);
@@ -133,7 +132,7 @@ describe('F-138 пробіли минулих рівнів: «запитати �
     const q = anamAgain.questions();
     expect(q.map((x) => x.text), 'питання дочекалось перезапуску').toEqual(['не вибрано приріст: риса «Weapon Expert»']);
     anamAgain.send({ type: 'answer', question: q[0]?.id, ability: 'Strength' });
-    await tick(500);
+    await settled();
     expect(JSON.parse(readFileSync(join(exports, 'anam-melekh.json'), 'utf8')).holotable).toEqual({ version: 1, featIncreases: { 'Weapon Expert': 'Strength' } });
     anamAgain.close();
   });

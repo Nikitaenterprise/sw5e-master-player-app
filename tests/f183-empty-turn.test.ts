@@ -10,7 +10,6 @@
 // the GM writes down what happened in his own words — which is a line of the log like
 // any other, and can be taken back.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +25,7 @@ import { CombatTracker } from '../apps/server/src/combat.js';
 import { Log } from '../apps/server/src/log.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { TurnTrail } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -139,25 +139,25 @@ describe('F-183 · хід, на якому нічого не записано, �
       socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
       await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
       socket.send(JSON.stringify({ type: 'hello', ...hello }));
-      await new Promise((r) => setTimeout(r, 250));
+      await settled();
       return { socket, heard };
     };
     const master = await open({ role: 'gm' });
     const player = await open({ role: 'player', character: 'sandra-vong' });
     master.socket.send(JSON.stringify({ type: 'combat-start' }));
-    await new Promise((r) => setTimeout(r, 250));
+    await settled();
     master.socket.send(JSON.stringify({ type: 'combat-roll', character: 'sandra-vong', roll: 15 }));
-    await new Promise((r) => setTimeout(r, 250));
+    await settled();
     master.socket.send(JSON.stringify({ type: 'combat-turn', direction: 'next' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     const combat = [...master.heard].reverse().find((m) => m.type === 'combat') as { combat: CombatState } | undefined;
     const turn = combat?.combat.turns?.[0];
     expect(turn, 'хід почався').toBeDefined();
     player.socket.send(JSON.stringify({ type: 'combat-note', turn: turn?.id ?? '', round: 1, what: 'атакував' }));
-    await new Promise((r) => setTimeout(r, 250));
+    await settled();
     expect(player.heard.some((m) => m.type === 'refused'), 'гравець ходи не записує').toBe(true);
     master.socket.send(JSON.stringify({ type: 'combat-note', turn: turn?.id ?? '', round: 1, what: 'атакував' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     const last = [...master.heard].reverse().find((m) => m.type === 'combat') as { combat: CombatState } | undefined;
     expect((last?.combat.noted ?? {})[turnKey(1, turn?.id ?? '')]).toBe('атакував');
     player.socket.close();

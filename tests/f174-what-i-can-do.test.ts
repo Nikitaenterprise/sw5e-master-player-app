@@ -23,7 +23,6 @@
 // What the app still does not do is roll or apply anything (ADR 0007): the press counts
 // one use and writes the line.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,6 +37,7 @@ import { limitFromText } from '../packages/engine/src/featureUses.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { FeaturesPanel, PhoneScreen } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -173,7 +173,7 @@ describe('F-174 · сили, здібності й дії — не лише в �
       socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
       await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
       socket.send(JSON.stringify({ type: 'hello', ...hello }));
-      await new Promise((r) => setTimeout(r, 250));
+      await settled();
       return { socket, heard };
     };
     const gm = await open({ role: 'gm' });
@@ -181,13 +181,13 @@ describe('F-174 · сили, здібності й дії — не лише в �
     // Three rages, put on by the GM — the press the table already makes (F-069).
     for (let i = 0; i < 3; i += 1) {
       gm.socket.send(JSON.stringify({ type: 'use-feature', character: 'anam-melekh', feature: 'Rage', allies: [] }));
-      await new Promise((r) => setTimeout(r, 200));
+      await settled();
     }
     // The fourth is refused: the book gives three at this level.
     gm.socket.send(JSON.stringify({ type: 'use-feature', character: 'anam-melekh', feature: 'Rage', allies: [] }));
     // And a player cannot write themselves more uses than the book gives, either.
     player.socket.send(JSON.stringify({ type: 'intent', character: 'anam-melekh', changes: { holotableFeatureUses: { Rage: 9 } } }));
-    await new Promise((r) => setTimeout(r, 500));
+    await settled();
     const refusals = [...gm.heard, ...player.heard].filter((m) => m.type === 'refused');
     expect(refusals.length, 'обидві спроби понад книгу відхилені').toBe(2);
     gm.socket.close();
@@ -198,7 +198,7 @@ describe('F-174 · сили, здібності й дії — не лише в �
     fresh.on('message', (raw) => later.push(JSON.parse(raw.toString('utf8')) as FromServer));
     await new Promise<void>((done, fail) => { fresh.on('open', () => done()); fresh.on('error', fail); });
     fresh.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     fresh.close();
     const state = [...later].reverse().find((m) => m.type === 'state');
     const mine = (state as { characters?: Record<string, CharacterState> } | undefined)?.characters?.['anam-melekh'] ?? {};

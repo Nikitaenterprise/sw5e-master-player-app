@@ -17,6 +17,7 @@ import { start, type Server, type Options } from '../apps/server/src/index.js';
 import { Log } from '../apps/server/src/log.js';
 import { connect, type Snapshot, type Controls } from '../apps/web/src/connection.js';
 import { collapse, undoOf, undoNote } from '../apps/web/src/feed.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -34,11 +35,6 @@ const options = (dir: string): Options => ({
   eventsDir: dir, charactersDir: CHARACTERS, repoDir: dir, stateDir: dir, sessionNumber: 1,
 });
 
-const until = async (check: () => boolean, ms = 10_000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 const logOf = (dir: string): GameEvent[] => {
   const file = join(dir, 'session-01.jsonl');
@@ -164,7 +160,7 @@ describe('F-009 · стенд на втрату даних', () => {
 
     const truth = (): string => JSON.stringify(server?.state.all());
     await until(() => logOf(dir).length === 2 && screens.every((s) =>
-      s.now().connection.status === 'online' && JSON.stringify(s.now().characters) === truth()), 15_000);
+      s.now().connection.status === 'online' && JSON.stringify(s.now().characters) === truth()));
     expect(server.state.one('sandra-vong')?.hitPointsLost).toBe(lost + 4);
     expect(server.state.one('nigra-4')?.exhaustion).toBe(2);
   });

@@ -27,6 +27,7 @@ import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { Card, Effects } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -43,11 +44,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 describe('F-065 · ефекти в рушії', () => {
   it('«Спритність +2» каскадом: модифікатор, ініціатива, КБ, навички, атаки', () => {

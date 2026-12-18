@@ -23,6 +23,7 @@ import { loadShips } from '../apps/server/src/ships.js';
 import { loadDeployments } from '../apps/server/src/deployments.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { GlossaryEditor, orderRows } from '../apps/web/src/GlossaryEditor.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -51,11 +52,6 @@ function scratchState(): string {
   return dir;
 }
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 async function connectAs(port: number, hello: object): Promise<{ socket: WebSocket; got: FromServer[] }> {
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);

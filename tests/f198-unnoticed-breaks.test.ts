@@ -19,6 +19,7 @@ import { computeSheet } from '../packages/engine/src/index.js';
 import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { connect, type Controls, type Snapshot } from '../apps/web/src/connection.js';
+import { until } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const Native = globalThis.WebSocket;
@@ -32,12 +33,6 @@ afterEach(async () => {
   await server?.close();
   server = null;
 });
-
-const until = async (what: string, check: () => boolean): Promise<void> => {
-  const end = Date.now() + 10_000;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), what).toBe(true);
-};
 
 function options(): Options {
   const dir = mkdtempSync(join(tmpdir(), 'holotable-f198-'));
@@ -58,7 +53,7 @@ async function phone(port: number, character: string): Promise<{ controls: Contr
   const controls = connect('player', character, (s) => { snapshot = s; });
   client = controls;
   const now = (): Snapshot => snapshot as unknown as Snapshot;
-  await until('телефон підключився', () => now()?.connection.status === 'online' && now().characters[character] !== undefined);
+  await until(() => now()?.connection.status === 'online' && now().characters[character] !== undefined, 'телефон підключився');
   return { controls, now };
 }
 
@@ -69,8 +64,8 @@ describe('F-198 підтверджена зміна не лишається в �
     const { controls, now } = await phone(server.port, 'alister');
     controls.sendChange('nigra-4', { exhaustion: 1 });
     expect(now().pending).toBe(1);
-    await until('сервер відмовив', () => now().refusal !== null);
-    await until('черга порожня', () => now().pending === 0);
+    await until(() => now().refusal !== null, 'сервер відмовив');
+    await until(() => now().pending === 0, 'черга порожня');
     expect(now().queued).toEqual([]);
     expect(linesOf(o), 'чужого листа не змінено').toBe(0);
   });
@@ -93,14 +88,14 @@ describe('F-198 підтверджена зміна не лишається в �
     const before = Number(now().characters['sandra-vong']?.temporaryHitPoints ?? 0);
     deaf = true;
     controls.sendChange('sandra-vong', { temporaryHitPoints: before + 5 });
-    await until('сервер записав зміну', () => linesOf(o) === 1);
+    await until(() => linesOf(o) === 1, 'сервер записав зміну');
     expect(now().pending, 'телефон про це ще не знає').toBe(1);
 
     controls.setCut(true);
-    await until('звʼязок обірвано', () => now().connection.status === 'cut');
+    await until(() => now().connection.status === 'cut', 'звʼязок обірвано');
     deaf = false;
     controls.setCut(false);
-    await until('черга порожня', () => now().connection.status === 'online' && now().pending === 0);
+    await until(() => now().connection.status === 'online' && now().pending === 0, 'черга порожня');
     expect(linesOf(o), 'повторна відправка не задвоїла зміну').toBe(1);
     expect(now().characters['sandra-vong']?.temporaryHitPoints).toBe(before + 5);
   });

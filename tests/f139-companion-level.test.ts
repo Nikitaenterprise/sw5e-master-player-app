@@ -21,6 +21,7 @@ import { computeCompanions, computeSummaries } from '../apps/server/src/sheets.j
 import { start, type Server } from '../apps/server/src/index.js';
 import { CompanionLevelForm } from '../apps/web/src/LevelUp.js';
 import { Card } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -33,7 +34,6 @@ function copy(): { dir: string; exports: string; companions: string; events: str
   cpSync(FROZEN, join(dir, 'characters'), { recursive: true });
   return { dir, exports: join(dir, 'characters', 'source-exports'), companions: join(dir, 'characters', 'companions'), events: join(dir, 'events') };
 }
-const tick = (ms = 400): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 let server: Server | null = null;
 afterEach(async () => {
@@ -117,17 +117,16 @@ describe('F-139 рівень компаньйона (дроїда)', () => {
     const port = server.port;
     const api = await (await fetch(`http://127.0.0.1:${port}/api/companion-level?who=nigra-4-droid`)).json() as { plan: CompanionLevelPlan; name: string };
     expect(api.plan.level).toBe(2);
-    const { default: WebSocket } = await import('ws');
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
     const got: FromServer[] = [];
     socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
     await new Promise((r) => socket.on('open', r));
     socket.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-    await tick(300);
+    await settled();
     const file = join(companions, 'nigra-4-droid.json');
     const original = readFileSync(file, 'utf8');
     socket.send(JSON.stringify({ type: 'raw-choice', character: 'nigra-4-droid', choice: { kind: 'companion-level', hitPoints: 3 } }));
-    await tick();
+    await settled();
     const latest = (got.filter((m) => m.type === 'companions').at(-1) as { companions: Record<string, CompanionSummary> }).companions['nigra-4-droid'];
     expect(latest).toMatchObject({ level: 2, maxHitPoints: 10, canLevel: true });
     const notes = (got.filter((m) => m.type === 'raw-notes').at(-1) as { notes: { id: string; text: string }[] }).notes;
@@ -136,7 +135,7 @@ describe('F-139 рівень компаньйона (дроїда)', () => {
     const written = readFileSync(file, 'utf8');
 
     socket.send(JSON.stringify({ type: 'raw-undo', event: notes.at(-1)?.id }));
-    await tick();
+    await settled();
     // The droid's file is our own, laid out by hand; the first write lays it out the
     // standard way, so undo gives back the same data, not the same spaces.
     const undone = readFileSync(file, 'utf8');

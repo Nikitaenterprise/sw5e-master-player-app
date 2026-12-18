@@ -6,7 +6,6 @@
 // interface match the real sheets, and that the server hands over exactly the shape of
 // data the sheet expects.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
@@ -14,6 +13,7 @@ import { STATE_FIELDS, type FromServer, type CharacterState } from '../packages/
 import { start, type Server } from '../apps/server/src/index.js';
 import { NAMES, name, LABELS } from '../apps/web/src/characters.js';
 import { roleFromUrl } from '../apps/web/src/connection.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const slugs = readdirSync(CHARACTERS)
@@ -64,7 +64,7 @@ describe('F-018 · лист персонажа', () => {
     const received: FromServer[] = [];
     socket.on('message', (s: Buffer) => received.push(JSON.parse(s.toString('utf8')) as FromServer));
     socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'krinzh-dor' }));
-    await new Promise((g) => setTimeout(g, 300));
+    await settled();
 
     const state = received.find((m) => m.type === 'state');
     expect(state, 'лист без повідомлення «стан» показував би «Чекаю стан…» назавжди')

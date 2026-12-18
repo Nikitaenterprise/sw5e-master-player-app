@@ -13,13 +13,13 @@ import { tmpdir, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import { WebSocket } from 'ws';
 import { start } from '../apps/server/src/index.js';
 import { listStory, readStory, storyDir, STORY_FILES_SHOWN } from '../apps/server/src/story.js';
 import { storyParts, Story } from '../apps/web/src/Story.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { GmScreen } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -139,7 +139,7 @@ describe('F-161 · сюжет із теки власника на екрані �
     await new Promise<void>((done) => {
       socket.on('open', () => {
         socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'krinzh-dor' }));
-        setTimeout(done, 400);
+        void settled().then(done);
       });
       socket.on('message', (data) => heard.push(String(data)));
     });

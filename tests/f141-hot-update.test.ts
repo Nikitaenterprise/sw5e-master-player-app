@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { FromServer } from '../packages/protocol/src/index.js';
 import { buildClient, checkServer, kindOf, merge, shortError } from '../tools/hot.js';
 import { start, type Server } from '../apps/server/src/index.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -81,14 +82,13 @@ describe('F-141 гаряче оновлення під час сесії', () =>
     const events = mkdtempSync(join(tmpdir(), 'holotable-f141-ev-'));
     server = await start(0, { eventsDir: events, charactersDir: join(FROZEN, 'source-exports'), repoDir: events, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') });
     const port = server.port;
-    const { default: WebSocket } = await import('ws');
     const open = async (hello: object): Promise<{ got: FromServer[]; close: () => void }> => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}`);
       const got: FromServer[] = [];
       socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
       await new Promise((r) => socket.on('open', r));
       socket.send(JSON.stringify(hello));
-      await new Promise((r) => setTimeout(r, 300));
+      await settled();
       return { got, close: () => socket.close() };
     };
     const gm = await open({ type: 'hello', role: 'gm' });
@@ -101,12 +101,12 @@ describe('F-141 гаряче оновлення під час сесії', () =>
     expect((await fetch(`http://127.0.0.1:${port}/api/hot`)).status, 'не POST — нічого').toBe(404);
 
     expect((await post({ reload: true, problem: null }, 'test-key-0f3a')).status).toBe(204);
-    await new Promise((r) => setTimeout(r, 200));
+    await settled();
     expect(gm.got.filter((m) => m.type === 'hot').at(-1)).toEqual({ type: 'hot', reload: true, problem: null });
     expect(phone.got.filter((m) => m.type === 'hot').at(-1)).toEqual({ type: 'hot', reload: true, problem: null });
 
     await post({ reload: false, problem: 'клієнт не зібрався: App.tsx' }, 'test-key-0f3a');
-    await new Promise((r) => setTimeout(r, 200));
+    await settled();
     expect(gm.got.filter((m) => m.type === 'hot').at(-1)).toEqual({ type: 'hot', reload: false, problem: 'клієнт не зібрався: App.tsx' });
     expect(phone.got.filter((m) => m.type === 'hot').at(-1), 'гравцям — без технічних подробиць').toEqual({ type: 'hot', reload: false, problem: null });
     const late = await open({ type: 'hello', role: 'gm' });

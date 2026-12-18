@@ -9,7 +9,6 @@
 // person presses. A shot is a press, because only the player knows the trigger was
 // pulled, and a reload is a press, because by the book it costs an action.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +21,7 @@ import {
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { WeaponsPanel } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -107,14 +107,14 @@ describe('F-181 · набої: застосунок їх рахує', () => {
     socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
     await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
     socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'nigra-4' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     socket.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableAmmoUsed: { 'Blaster pistol': 1 } } }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     // The reload: the counter is the player's own change, and the cell leaves the pack
     // through "use item" — a player may not write their own inventory (F-067, F-104).
     socket.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableAmmoUsed: { 'Blaster pistol': 0 } } }));
     socket.send(JSON.stringify({ type: 'use-item', character: 'nigra-4', item: 'Power cell', spend: true }));
-    await new Promise((r) => setTimeout(r, 500));
+    await settled();
     socket.close();
 
     // A screen that connects now gets the state as the server holds it: the test reads
@@ -124,7 +124,7 @@ describe('F-181 · набої: застосунок їх рахує', () => {
     fresh.on('message', (raw) => later.push(JSON.parse(raw.toString('utf8')) as FromServer));
     await new Promise<void>((done, fail) => { fresh.on('open', () => done()); fresh.on('error', fail); });
     fresh.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     fresh.close();
     const state = [...later].reverse().find((m) => m.type === 'state');
     const mine = (state as { characters?: Record<string, CharacterState> } | undefined)?.characters?.['nigra-4'] ?? {};
@@ -145,7 +145,7 @@ describe('F-181 · набої: застосунок їх рахує', () => {
       const socket = new WebSocket(`ws://127.0.0.1:${server?.port ?? 0}`);
       await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
       socket.send(JSON.stringify({ type: 'hello', ...hello }));
-      await new Promise((r) => setTimeout(r, 250));
+      await settled();
       return socket;
     };
     const player = await open({ role: 'player', character: 'nigra-4' });
@@ -158,12 +158,12 @@ describe('F-181 · набої: застосунок їх рахує', () => {
     const base = { holotableAmmoUsed: {} };
     player.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableAmmoUsed: { 'Blaster pistol': 1 } }, base }));
     gm.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableAmmoUsed: { Bowcaster: 1 } }, base }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     // Two more shots from the player, pressed twice on a screen that saw one shot.
     const seen = { holotableAmmoUsed: { 'Blaster pistol': 1 } };
     player.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableAmmoUsed: { 'Blaster pistol': 2 } }, base: seen }));
     player.send(JSON.stringify({ type: 'intent', character: 'nigra-4', changes: { holotableAmmoUsed: { 'Blaster pistol': 2 } }, base: seen }));
-    await new Promise((r) => setTimeout(r, 500));
+    await settled();
     player.close();
     gm.close();
 
@@ -173,7 +173,7 @@ describe('F-181 · набої: застосунок їх рахує', () => {
     fresh.on('message', (raw) => later.push(JSON.parse(raw.toString('utf8')) as FromServer));
     await new Promise<void>((done, fail) => { fresh.on('open', () => done()); fresh.on('error', fail); });
     fresh.send(JSON.stringify({ type: 'hello', role: 'gm' }));
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     fresh.close();
     expect(heard.filter((m) => m.type === 'refused'), 'нічого не відхилено').toEqual([]);
     const state = [...later].reverse().find((m) => m.type === 'state');

@@ -21,6 +21,7 @@ import { computeSummaries } from '../apps/server/src/sheets.js';
 import { readCharacter } from '../apps/server/src/sheetFiles.js';
 import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 import { demoOptions, start, type Server } from '../apps/server/src/index.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -157,26 +158,25 @@ describe('F-135 запис вибору в сирий файл: безпечно
     const { exports, events, dir } = copy();
     const options = { eventsDir: events, charactersDir: exports, repoDir: dir, stateDir: join(root, 'state'), shipsDir: join(import.meta.dirname, 'fixtures', 'ships') };
     server = await start(0, options);
-    const { default: WebSocket } = await import('ws');
     const connect = async (role: 'gm' | 'player', character?: string): Promise<{ got: FromServer[]; send: (m: unknown) => void; close: () => void }> => {
       const socket = new WebSocket(`ws://127.0.0.1:${(server as Server).port}`);
       const got: FromServer[] = [];
       socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
       await new Promise((r) => socket.on('open', r));
       socket.send(JSON.stringify({ type: 'hello', role, ...(character === undefined ? {} : { character }) }));
-      await new Promise((r) => setTimeout(r, 300));
+      await settled();
       return { got, send: (m) => socket.send(JSON.stringify(m)), close: () => socket.close() };
     };
     const player = await connect('player', 'nigra-4');
     player.send({ type: 'raw-choice', character: 'nigra-4', choice: { kind: 'species-ability', ability: 'Wisdom' } });
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     expect(player.got.some((m) => m.type === 'refused' && m.reason.includes('записує майстер'))).toBe(true);
     expect(readJson(join(exports, 'nigra-4.json'))['species']).toMatchObject({ abilityScoreImprovement: {} });
 
     const gm = await connect('gm');
     const wisdomBefore = (gm.got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets['nigra-4']?.abilityModifiers['Wisdom'];
     gm.send({ type: 'raw-choice', character: 'nigra-4', choice: { kind: 'species-ability', ability: 'Wisdom' } });
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     const sheets = (gm.got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets;
     expect(sheets['nigra-4']?.choices?.some((g) => g.text.includes('Mon Calamari')), 'пробіл зник без перезапуску').toBe(false);
     expect(sheets['nigra-4']?.abilityModifiers['Wisdom']).toBeGreaterThanOrEqual(wisdomBefore ?? 0);
@@ -194,7 +194,7 @@ describe('F-135 запис вибору в сирий файл: безпечно
     const kept = again.got.find((m) => m.type === 'raw-notes') as { notes: { id: string }[] };
     expect(kept.notes, 'рядок у стрічці після перезапуску').toHaveLength(1);
     again.send({ type: 'raw-undo', event: kept.notes[0]?.id });
-    await new Promise((r) => setTimeout(r, 400));
+    await settled();
     expect(readJson(join(exports, 'nigra-4.json'))['species']).toMatchObject({ abilityScoreImprovement: {} });
     const undone = (again.got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets;
     expect(undone['nigra-4']?.choices?.some((g) => g.text.includes('Mon Calamari')), 'відкат повернув пробіл').toBe(true);

@@ -25,6 +25,7 @@ import {
 import { loadShips } from '../apps/server/src/ships.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { Generator } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures');
@@ -57,11 +58,6 @@ async function screen(port: number, hello: object): Promise<{ got: FromServer[];
   return { got, send: (m) => socket.send(JSON.stringify(m)) };
 }
 
-async function until(check: () => boolean, ms = 8000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-}
 
 describe('F-082 космічна зустріч', () => {
   it('наш корабель — один боєць: корпус і щити зараз, кожна гармата раз за раунд, пілот за штурвалом', () => {

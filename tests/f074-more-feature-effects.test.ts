@@ -28,6 +28,7 @@ import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { Card, featureLabel } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -44,11 +45,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 const fighter = (id: string, roll: number) => ({
   id, kind: 'character' as const, character: id, name: id, modifier: 0, roll, total: roll, said: null, counts: 'app' as const, dexterity: 0,

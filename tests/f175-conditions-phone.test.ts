@@ -15,7 +15,6 @@
 // thing the phone could not do was get the list — the glossary index is sent to the GM
 // alone — so the server now sends the short list of condition names to every screen.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +26,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { Managed, PhoneScreen, conditionsOf } from '../apps/web/src/App.js';
 import { BriefContext } from '../apps/web/src/terms.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -130,7 +130,7 @@ describe('F-175 · умови на телефоні — зі списку кни
       socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
       await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
       socket.send(JSON.stringify({ type: 'hello', ...hello }));
-      await new Promise((r) => setTimeout(r, 400));
+      await settled();
       socket.close();
       return heard;
     };

@@ -14,7 +14,6 @@
 // session opens the next log without breaking the reading of the old ones; and the
 // button that closes it finally says what it will do and asks on the page itself.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,6 +24,7 @@ import { start, type Server } from '../apps/server/src/index.js';
 import { Log } from '../apps/server/src/log.js';
 import { Session } from '../apps/web/src/App.js';
 import { HandoutDesk, Handouts, groupBySession, sessionLabel } from '../apps/web/src/Handouts.js';
+import { settled, until, WebSocket } from './support/wait.js';
 
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
 const root = join(import.meta.dirname, '..');
@@ -62,15 +62,10 @@ async function connectPeer(port: number, hello: Record<string, unknown>): Promis
     socket.on('error', reject);
   });
   socket.send(JSON.stringify({ type: 'hello', ...hello }));
-  await new Promise((r) => setTimeout(r, 300));
+  await settled();
   return { messages, send: (m) => socket.send(JSON.stringify(m)), close: () => socket.close() };
 }
 
-const until = async (check: () => boolean, ms = 10_000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 25));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 /** The last list of handouts the server sent this screen. */
 const handoutsOf = (peer: Peer): Handout[] => {

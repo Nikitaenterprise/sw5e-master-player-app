@@ -16,7 +16,6 @@
 // (ADR 0002, ADR 0003): the character's file is never written to, and the armour class is
 // computed from the file plus what the evening changed.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -30,6 +29,7 @@ import { computeSummaries, computeSummary, applyWorn } from '../apps/server/src/
 import { start, type Server } from '../apps/server/src/index.js';
 import { EMPTY, type Snapshot } from '../apps/web/src/connection.js';
 import { ItemAction, PhoneScreen } from '../apps/web/src/App.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -149,7 +149,7 @@ describe('F-176 · речі: вдягнути й зняти, а не «вико�
     socket.on('message', (raw) => heard.push(JSON.parse(raw.toString('utf8')) as FromServer));
     await new Promise<void>((done, fail) => { socket.on('open', () => done()); socket.on('error', fail); });
     socket.send(JSON.stringify({ type: 'hello', role: 'player', character: 'nigra-4' }));
-    await new Promise((r) => setTimeout(r, 300));
+    await settled();
     const before = (heard.find((m) => m.type === 'sheets') as { sheets?: Record<string, SheetSummary> } | undefined)?.sheets?.['nigra-4'];
     expect(before?.armorClass, 'лист прийшов').toBeGreaterThan(0);
     socket.send(JSON.stringify({
@@ -157,7 +157,7 @@ describe('F-176 · речі: вдягнути й зняти, а не «вико�
       changes: { holotableWorn: { [itemKey('Combat suit')]: 1 } },
       note: 'Combat suit: вдягнуто · тіло (броня чи одяг)',
     }));
-    await new Promise((r) => setTimeout(r, 500));
+    await settled();
     const after = [...heard].reverse().find((m) => m.type === 'sheets') as { sheets?: Record<string, SheetSummary> } | undefined;
     expect(after?.sheets?.['nigra-4']?.armorClass, 'КБ виріс одразу на екрані')
       .toBeGreaterThan(before?.armorClass ?? 0);

@@ -18,6 +18,7 @@ import { Log } from '../apps/server/src/log.js';
 import { LevelCall } from '../apps/server/src/levelCall.js';
 import { start, type Server } from '../apps/server/src/index.js';
 import { LevelCallDesk, PhoneLevelUp } from '../apps/web/src/LevelUp.js';
+import { settled, WebSocket } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const FROZEN = join(import.meta.dirname, 'fixtures', 'characters');
@@ -40,13 +41,12 @@ afterEach(async () => {
 
 interface Screen { got: FromServer[]; send: (m: unknown) => void; close: () => void; last: () => LevelCallMessage['call'] }
 async function connect(port: number, role: 'gm' | 'player', character?: string): Promise<Screen> {
-  const { default: WebSocket } = await import('ws');
   const socket = new WebSocket(`ws://127.0.0.1:${port}`);
   const got: FromServer[] = [];
   socket.on('message', (data) => got.push(JSON.parse(String(data)) as FromServer));
   await new Promise((r) => socket.on('open', r));
   socket.send(JSON.stringify({ type: 'hello', role, ...(character === undefined ? {} : { character }) }));
-  await new Promise((r) => setTimeout(r, 300));
+  await settled();
   return {
     got,
     send: (m) => socket.send(JSON.stringify(m)),
@@ -54,7 +54,6 @@ async function connect(port: number, role: 'gm' | 'player', character?: string):
     last: () => (got.filter((m) => m.type === 'level-call').at(-1) as LevelCallMessage | undefined)?.call ?? null,
   };
 }
-const tick = (ms = 350): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 describe('F-137 підняття рівня за столом', () => {
   it('оголошення, чернетка, що замінюється, і все це переживає перезапуск', () => {
@@ -85,29 +84,29 @@ describe('F-137 підняття рівня за столом', () => {
     const nigra = await connect(server.port, 'player', 'nigra-4');
 
     alister.send({ type: 'level-call', characters: ['alister'] });
-    await tick();
+    await settled();
     expect(alister.got.some((m) => m.type === 'refused' && m.reason.includes('майстер'))).toBe(true);
 
     gm.send({ type: 'level-call', characters: ['alister', 'sandra-vong'] });
-    await tick();
+    await settled();
     expect(alister.last()?.entries, 'телефон бачить лише себе').toEqual([{ character: 'alister', status: 'thinking' }]);
     expect(sandra.last()?.entries.map((e) => e.character)).toEqual(['sandra-vong']);
     expect(nigra.last(), 'кому не оголошено — нічого').toBeNull();
     expect(gm.last()?.entries.map((e) => e.status)).toEqual(['thinking', 'thinking']);
 
     alister.send({ type: 'level-draft', choice: { ...ALISTER, powers: ['Slow'] } });
-    await tick();
+    await settled();
     expect(alister.got.some((m) => m.type === 'refused' && m.reason.includes('сили: вибери 2'))).toBe(true);
     gm.send({ type: 'level-draft', choice: ALISTER });
-    await tick();
+    await settled();
     expect(gm.got.some((m) => m.type === 'refused' && m.reason.includes('надсилає гравець'))).toBe(true);
     alister.send({ type: 'level-draft', choice: ALISTER });
-    await tick();
+    await settled();
     expect(gm.last()?.entries[0]).toEqual({ character: 'alister', status: 'chosen', text: 'рівень Sentinel 4 → 5: ХП 6 · сили: Force Jump, Slow' });
     expect(readFileSync(join(exports, 'alister.json'), 'utf8'), 'до підтвердження у файлі нічого').toContain('"levels":4');
 
     gm.send({ type: 'level-confirm' });
-    await tick(500);
+    await settled();
     expect(gm.last()?.entries.map((e) => e.status)).toEqual(['done', 'thinking']);
     const onPhone = (alister.got.filter((m) => m.type === 'sheets').at(-1) as { sheets: Record<string, SheetSummary> }).sheets['alister'];
     expect(onPhone?.classes?.[0]?.levels).toBe(5);
@@ -120,9 +119,9 @@ describe('F-137 підняття рівня за столом', () => {
     const sandraAgain = await connect(server.port, 'player', 'sandra-vong');
     expect(gm.last()?.entries.map((e) => e.status), 'після перезапуску стіл там, де був').toEqual(['done', 'thinking']);
     sandraAgain.send({ type: 'level-draft', choice: SANDRA });
-    await tick();
+    await settled();
     gm.send({ type: 'level-confirm' });
-    await tick(500);
+    await settled();
     expect(gm.last(), 'усі отримали рівень — оголошення закрите').toBeNull();
     const lines = new Log(events, 1).readAll().raws as RawEvent[];
     expect(lines.map((l) => l.character), 'по рядку на персонажа').toEqual(['alister', 'sandra-vong']);
@@ -137,11 +136,11 @@ describe('F-137 підняття рівня за столом', () => {
     const gm = await connect(server.port, 'gm');
     const alister = await connect(server.port, 'player', 'alister');
     gm.send({ type: 'level-call', characters: ['alister'] });
-    await tick();
+    await settled();
     alister.send({ type: 'level-draft', choice: ALISTER });
-    await tick();
+    await settled();
     gm.send({ type: 'level-cancel' });
-    await tick();
+    await settled();
     expect(gm.last()).toBeNull();
     expect(alister.last()).toBeNull();
     expect(readFileSync(join(exports, 'alister.json'), 'utf8')).toContain('"levels":4');

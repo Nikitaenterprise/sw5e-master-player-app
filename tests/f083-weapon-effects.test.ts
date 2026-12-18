@@ -37,6 +37,7 @@ import type { RawCharacter } from '../packages/schema/src/rawCharacter.js';
 import { computeSummaries } from '../apps/server/src/sheets.js';
 import { start, type Options, type Server } from '../apps/server/src/index.js';
 import { Card, MyTurn, effectTargetOptions } from '../apps/web/src/App.js';
+import { until } from './support/wait.js';
 
 const root = join(import.meta.dirname, '..');
 const CHARACTERS = join(import.meta.dirname, 'fixtures', 'characters', 'source-exports');
@@ -64,11 +65,6 @@ afterEach(async () => {
   server = null;
 });
 
-const until = async (check: () => boolean, ms = 8000): Promise<void> => {
-  const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-  expect(check(), 'умова не настала вчасно').toBe(true);
-};
 
 /** The markup of one weapon's line in a list of attacks, by the weapon's name. */
 const lineOf = (markup: string, weapon: string): string => {

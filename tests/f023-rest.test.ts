@@ -7,7 +7,7 @@
 // check the asymmetry on the five real characters, and check that a pool with no such
 // sentence anywhere is left alone and reported instead of quietly refilled.
 import { describe, it, expect, afterEach } from 'vitest';
-import WebSocket from 'ws';
+import { settled, WebSocket } from './support/wait.js';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -136,17 +136,17 @@ describe('F-023 · короткий і довгий відпочинок', () =>
     const socket = new WebSocket(`ws://127.0.0.1:${server.port}`);
     const events: GameEvent[] = [];
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => resolve(), 2500);
       socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', role: 'gm' })));
       socket.on('message', (raw) => {
         const m = JSON.parse(raw.toString('utf8')) as FromServer;
         if (m.type === 'state') {
           socket.send(JSON.stringify({ type: 'rest', kind: 'long' }));
+          settled().then(resolve, reject);
           return;
         }
         if (m.type === 'event') events.push(m.event);
       });
-      socket.on('error', (e) => { clearTimeout(timer); reject(e); });
+      socket.on('error', reject);
     });
     socket.close();
 
