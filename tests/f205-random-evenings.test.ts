@@ -4,7 +4,8 @@
 // presses in an order no table would come up with — the GM and the players, the fight, the
 // ship, the weather, the letters — with the server restarted in between, sometimes as a
 // power cut does it, in the middle of a line. The question is always the same: does a
-// screen that opens after the restart see exactly what one that opened before it saw?
+// screen that opens after the restart see exactly what one that opened before it saw? And
+// does a screen that was open all along show the same as one that has just opened (F-211)?
 //
 // The evenings are random but not different each time: the same numbers give the same
 // evening, so a red run can be repeated. To look for new ones:
@@ -23,8 +24,14 @@ const root = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const PARTY = ['alister', 'anam-melekh', 'krinzh-dor', 'nigra-4', 'sandra-vong'];
 const SHIP = 'mandrivna-zorya';
-const EVENINGS = Number(process.env['HOLOTABLE_EVENINGS'] ?? 8);
+const ASKED = process.env['HOLOTABLE_EVENINGS'];
 const FIRST = Number(process.env['HOLOTABLE_FIRST_EVENING'] ?? 1);
+/** Evenings that have already found something: the order of the fight (14), the queued weather (61, 77). */
+const REMEMBERED = [14, 61, 77];
+const EVENINGS = [
+  ...Array.from({ length: Number(ASKED ?? 8) }, (_, i) => FIRST + i),
+  ...(ASKED === undefined ? REMEMBERED : []),
+];
 const PRESSES = 120;
 
 const folders: string[] = [];
@@ -206,7 +213,13 @@ async function evening(seed: number): Promise<{ written: number; restarts: numbe
       expect(screen.got.filter((m) => m.type === 'error'), `вечір ${String(seed)}: сервер спіткнувся`).toEqual([]);
     }
     const before = await asSeen(server.port);
-    for (const screen of screens.values()) screen.close();
+    for (const [who, screen] of screens) {
+      // It was open all along; the other has just opened. The feed's history is sent only at opening.
+      const { session: _, history: __, ...all } = shown(screen);
+      const { session: ___, history: ____, ...fresh } = before[who] as Record<string, unknown>;
+      expect(all, `вечір ${String(seed)}: екран ${who}, відкритий увесь час, показує не те, що щойно відкритий`).toEqual(fresh);
+      screen.close();
+    }
     await server.close();
     // The power went out: the line being written then stays without its end.
     if (roll.chance(0.5)) appendFileSync(new Log(options.eventsDir as string).file, '{"id":"cut","type":"combat.ro', 'utf8');
@@ -225,7 +238,7 @@ async function evening(seed: number): Promise<{ written: number; restarts: numbe
 }
 
 describe('F-205 випадкові вечори: після перезапуску все те саме', () => {
-  it.each(Array.from({ length: EVENINGS }, (_, i) => FIRST + i))('вечір %i', async (seed) => {
+  it.each(EVENINGS)('вечір %i', async (seed) => {
     const { written, restarts } = await evening(seed);
     expect(written, 'вечір справді щось міняв').toBeGreaterThan(15);
     expect(restarts).toBeGreaterThan(1);
