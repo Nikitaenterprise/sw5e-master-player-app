@@ -120,6 +120,29 @@ describe('F-072 · таймер погоди', () => {
     expect(again.view().now?.name).toBe('Спів');
   });
 
+  it('черга дочекалась, а та погода вже стоїть — сказано вголос, і після перезапуску її немає (F-210)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'holotable-f210-'));
+    const first = scene(dir).weather;
+    first.roll(gm, 'queue', 2, 2);
+    first.set(gm, 'stina');
+    expect(first.roundStarted(gm, 3), 'екрани мусять почути, що черги більше немає').not.toBeNull();
+    expect(first.view().queued).toBeNull();
+    expect(first.view().now?.name).toBe('Стіна');
+    expect(first.notes().at(-1)?.text).toContain('Стіна і так стоїть');
+    const again = new SceneWeather(new Log(dir, 1), file());
+    expect(again.view(), 'після перезапуску — те саме').toEqual(first.view());
+    expect(again.roundStarted(gm, 4), 'і нічого не чекає').toBeNull();
+  });
+
+  it('погоду прибрали з файлу, поки вона чекала, — черга теж не повертається (F-210)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'holotable-f210-'));
+    scene(dir).weather.roll(gm, 'queue', 2, 2);
+    const without = { ...file(), weathers: file().weathers.filter((w) => w.name !== 'Стіна') };
+    expect(new SceneWeather(new Log(dir, 1), without).roundStarted(gm, 3)).not.toBeNull();
+    const back = new SceneWeather(new Log(dir, 1), file());
+    expect(back.view().queued, 'файл повернули — а раунд давно минув').toBeNull();
+  });
+
   it('чергу, якої ніхто не побачить, скасовано вголос', () => {
     const { weather } = scene();
     weather.roll(gm, 'queue', 2, 1);

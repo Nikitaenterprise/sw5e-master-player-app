@@ -166,10 +166,15 @@ export class SceneWeather {
   roundStarted(author: Author, round: number): SceneEvent | null {
     const waiting = this.queued;
     if (waiting === null || round < waiting.round) return null;
-    this.queued = null;
     const def = this.file.weathers.find((w) => w.key === waiting.weather);
-    if (def === undefined) return null;
-    if (def.key === this.now) return null;
+    // Nothing to change — but the queue is over, and the log must know it: forgotten in
+    // silence, it came back with every restart (F-210).
+    if (def === undefined || def.key === this.now) {
+      return this.write({
+        type: 'scene.weather-roll', author, why: 'queue', round,
+        note: def === undefined ? 'черга скасована: такої погоди у файлі вже немає' : `${def.name} і так стоїть`,
+      });
+    }
     return this.write({ type: 'scene.weather', author, weather: def.key, was: this.now, why: 'queue', round });
   }
 
