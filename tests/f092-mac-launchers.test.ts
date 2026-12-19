@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const LAUNCHERS = ['ВСТАНОВИТИ', 'ЗАПУСТИТИ', 'ПЕРЕВІРИТИ', 'ТЕСТ-4-ЕКРАНИ'];
+const LAUNCHERS = ['ВСТАНОВИТИ', 'ЗАПУСТИТИ', 'ПЕРЕВІРИТИ', 'ТЕСТ-4-ЕКРАНИ', 'ВИГЛЯДИ'];
 const onWindows = process.platform === 'win32';
 
 /** The Ukrainian lines a .bat prints, as the Mac twin must print them. */
@@ -130,8 +130,15 @@ describe('F-092 · запуск на Mac', () => {
     expect(result.output).toContain('сітка 2x2');
   });
 
+  it.skipIf(onWindows)('ВИГЛЯДИ.command стартує демо з оглядом виглядів, і QR веде туди ж (F-189)', () => {
+    const result = run('ВИГЛЯДИ', { linked: true });
+    expect(result.calls, result.output).toEqual([{ args: 'start', demo: '1', open: '/looks.html' }]);
+    expect(result.output).toContain('шістдесяти варіантах');
+    expect(readFileSync(join(root, 'ВИГЛЯДИ.command'), 'utf8')).toContain("HOLOTABLE_PHONE='/looks.html'");
+  });
+
   it.skipIf(onWindows)('без ВСТАНОВИТИ сервер не стартує, а людина чує, що робити', () => {
-    for (const name of ['ЗАПУСТИТИ', 'ТЕСТ-4-ЕКРАНИ', 'ПЕРЕВІРИТИ']) {
+    for (const name of ['ЗАПУСТИТИ', 'ТЕСТ-4-ЕКРАНИ', 'ПЕРЕВІРИТИ', 'ВИГЛЯДИ']) {
       const result = run(name);
       expect(result.calls, `${name}.command викликав npm без node_modules`).toEqual([]);
       expect(result.output).toContain('Спершу запусти ВСТАНОВИТИ.command');

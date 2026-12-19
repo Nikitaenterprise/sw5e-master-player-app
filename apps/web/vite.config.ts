@@ -14,6 +14,8 @@ export default defineConfig({
         index: resolve(import.meta.dirname, 'index.html'),
         // Four-screen demo — the owner's acceptance tool (F-011)
         demo: resolve(import.meta.dirname, 'demo.html'),
+        // Sixty looks of one sheet, ticked and commented by the owner (F-189)
+        looks: resolve(import.meta.dirname, 'looks.html'),
       },
     },
   },

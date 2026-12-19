@@ -113,7 +113,7 @@ describe('F-036 · застосунок справді стартує', () => {
     const scripts = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { allowScripts?: Record<string, boolean> }).allowScripts;
     expect(scripts, 'скрипти встановлення відхилені явно').toEqual({ esbuild: false, fsevents: false });
     expect(meets(process.versions.node, requiredRange(root)), 'тести самі мусять іти на годящому Node').toBe(true);
-    const launchers = ['ВСТАНОВИТИ', 'ЗАПУСТИТИ', 'ТЕСТ-4-ЕКРАНИ', 'ПЕРЕВІРИТИ'];
+    const launchers = ['ВСТАНОВИТИ', 'ЗАПУСТИТИ', 'ТЕСТ-4-ЕКРАНИ', 'ПЕРЕВІРИТИ', 'ВИГЛЯДИ'];
     // The Mac twins (F-092) say the same with a forward slash.
     for (const bat of [...launchers.map((n) => `${n}.bat`), ...launchers.map((n) => `${n}.command`)]) {
       const text = readFileSync(join(root, bat), 'utf8');

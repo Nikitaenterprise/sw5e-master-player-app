@@ -1,0 +1,62 @@
+/* The look gallery (F-189). The page itself stays plain and grey so it does not compete
+   with the sixty looks it shows. The fonts are the app's own files, nothing from the net. */
+@font-face { font-family: "Exo 2"; src: url("/fonts/exo2-latin.woff2") format("woff2"); font-weight: 500 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: "Exo 2"; src: url("/fonts/exo2-cyrillic.woff2") format("woff2"); font-weight: 500 800; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-cyrillic.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Bukvotron"; src: url("/fonts/bukvotron.ttf") format("truetype"); font-weight: 400 800; font-display: swap; }
+
+* { box-sizing: border-box; }
+html { color-scheme: dark; }
+body { margin: 0; background: #16181b; color: #d9dce0; font: 16px/1.45 "Exo 2", system-ui, sans-serif; }
+
+.gal-head { max-width: 1400px; margin: 0 auto; padding: 1.2rem 1rem .6rem; }
+.gal-head h1 { margin: 0 0 .5rem; font: 600 1.5rem/1.2 "Exo 2", system-ui, sans-serif; }
+.gal-head p { margin: .3rem 0; max-width: 60rem; color: #aab0b8; }
+.gal-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+.gal-filter, .gal-save {
+  font: inherit; font-size: 1rem; color: #d9dce0; background: #22262b; border: 1px solid #3a4048;
+  padding: .45rem .8rem; min-height: 44px; cursor: pointer;
+}
+.gal-filter[aria-pressed="true"] { background: #d9dce0; color: #16181b; border-color: #d9dce0; }
+.gal-save { margin-left: auto; border-color: #c9a15a; color: #f0d9a8; }
+.gal-save:hover, .gal-filter:hover { border-color: #8a929c; }
+
+.gal-meter {
+  position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; justify-content: space-between;
+  padding: .45rem 1rem; background: rgba(22, 24, 27, .94); border-block: 1px solid #2c3137;
+  font: 500 .9rem/1.3 "JetBrains Mono", ui-monospace, monospace; color: #b9c0c8;
+}
+.gal-meter-cap { color: #7c858f; }
+
+.gal-index { max-width: 1400px; margin: .8rem auto 0; padding: 0 1rem; display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: .9rem; }
+.gal-index a { color: #8f98a2; text-decoration: none; white-space: nowrap; }
+.gal-index a:hover { color: #d9dce0; }
+.gal-index a.gal-index-liked { color: #f0d9a8; }
+
+.gal-list {
+  max-width: 1400px; margin: 0 auto; padding: 1rem; display: grid; gap: 1.6rem 1.2rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+.gal-empty { color: #8f98a2; }
+.gal-card { display: flex; flex-direction: column; gap: .5rem; scroll-margin-top: 3rem; }
+.gal-card-head { display: flex; align-items: baseline; gap: .6rem; }
+.gal-card-head h2 { margin: 0; font: 600 1.15rem/1.2 "Exo 2", system-ui, sans-serif; }
+.gal-no { font: 500 .9rem "JetBrains Mono", ui-monospace, monospace; color: #7c858f; }
+.gal-kind { margin-left: auto; font-size: .8rem; color: #7c858f; border: 1px solid #3a4048; padding: 0 .4rem; }
+.gal-kind-shader { color: #9fd3ff; border-color: #2f5f86; }
+
+/* The stage: every look draws inside it and may not leak out. A phone-sized sheet. */
+.gal-stage { position: relative; isolation: isolate; overflow: hidden; min-height: 560px; container-type: inline-size; }
+.gal-liked .gal-stage { outline: 2px solid #c9a15a; outline-offset: 3px; }
+.gal-idea { margin: 0; color: #c3c8ce; }
+.gal-from { margin: 0; color: #8f98a2; font-size: .9rem; }
+.gal-from b { color: #aab0b8; font-weight: 600; }
+.gal-like { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; font-size: 1rem; }
+.gal-like input { width: 1.4rem; height: 1.4rem; accent-color: #c9a15a; }
+/* 16 px and up, or an iPhone zooms the page when the field gets focus. */
+.gal-note { font: inherit; font-size: 16px; color: #d9dce0; background: #1d2024; border: 1px solid #3a4048; padding: .5rem; resize: vertical; width: 100%; }
+
+/* The shader layer every look gets from <Shader>: fills its positioned parent. */
+.lk-shader { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.lk-canvas { display: block; width: 100%; height: 100%; }

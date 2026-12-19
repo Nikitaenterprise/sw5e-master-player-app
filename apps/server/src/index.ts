@@ -1240,7 +1240,9 @@ export async function main(): Promise<void> {
     console.log('  Ноутбук не підключений до мережі, тому телефони сервер не побачать.');
     console.log('  Увімкни wifi або роздай точку доступу й запусти ще раз.');
   } else {
-    const url = `http://${address}:${server.port}/`;
+    // Where the QR leads. The look gallery (F-189) sends phones straight to itself.
+    const phone = process.env['HOLOTABLE_PHONE'] ?? '';
+    const url = `http://${address}:${server.port}${phone.startsWith('/') ? phone : '/'}`;
     console.log(`  Для телефонів:   ${url}`);
     console.log('');
     console.log(await qrForTerminal(url));

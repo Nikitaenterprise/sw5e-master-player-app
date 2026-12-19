@@ -1,0 +1,213 @@
+/* The four first looks (F-189). Every rule is scoped by the stage class .lk-<id>. */
+
+/* ---------- Cockpit: painted metal, round instruments, guarded switches ---------- */
+.lk-cockpit {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 255, 255, .06), transparent 40%),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .05) 0 2px, transparent 2px 7px),
+    #3c4238;
+  color: #e9dfc4;
+  font-family: "Exo 2", system-ui, sans-serif;
+}
+.lk-cockpit .ck { display: grid; gap: 12px; padding: 14px; }
+.lk-cockpit .ck-plate {
+  position: relative; padding: 10px 14px; background: linear-gradient(#2a2e27, #23261f);
+  border: 2px solid #1a1c17; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 0 rgba(0, 0, 0, .5);
+}
+.lk-cockpit .ck-rivet { position: absolute; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #9a9f92, #444a40); }
+.lk-cockpit .ck-rivet:first-child { left: 6px; }
+.lk-cockpit .ck-rivet:nth-child(2) { right: 6px; }
+.lk-cockpit .ck-name strong { display: block; font-size: 1.45rem; letter-spacing: .06em; text-transform: uppercase; color: #f3e7c8; }
+.lk-cockpit .ck-name small { color: #a9a58f; font-size: .85rem; }
+.lk-cockpit .ck-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lk-cockpit .ck-gauge { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.lk-cockpit .ck-gauge svg { width: 100%; max-width: 170px; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .6)); }
+.lk-cockpit .ck-bezel { fill: #6d705f; stroke: #1b1d17; stroke-width: 2; }
+.lk-cockpit .ck-face { fill: #0f100e; }
+.lk-cockpit .ck-tick { stroke: #e9dfc4; stroke-width: 1.6; }
+.lk-cockpit .ck-red { fill: none; stroke: #b8362b; stroke-width: 4; }
+.lk-cockpit .ck-needle { stroke: #f2b33d; stroke-width: 2.6; stroke-linecap: round; }
+.lk-cockpit .ck-hub { fill: #2a2a26; stroke: #8b8c7d; }
+.lk-cockpit figcaption { display: flex; align-items: baseline; gap: 8px; }
+.lk-cockpit .ck-gauge-label { font-weight: 700; letter-spacing: .12em; font-size: .85rem; color: #c6bfa3; }
+.lk-cockpit .ck-window { font: 600 1.1rem "JetBrains Mono", ui-monospace, monospace; background: #0d0e0c; padding: 1px 6px; border: 1px solid #555a4c; color: #e9dfc4; }
+.lk-cockpit .ck-window b { color: #f2b33d; font-size: 1.35rem; }
+.lk-cockpit .ck-unit { font-size: .75rem; color: #8f8c78; }
+.lk-cockpit .ck-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.lk-cockpit .ck-readout {
+  display: grid; justify-items: center; padding: 6px 2px; background: #121410; border: 2px solid #1a1c17;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .8), 0 1px 0 rgba(255, 255, 255, .07);
+}
+.lk-cockpit .ck-readout span { font-size: .68rem; letter-spacing: .1em; color: #9b977f; }
+.lk-cockpit .ck-readout b { font: 600 1.6rem "JetBrains Mono", ui-monospace, monospace; color: #f3e7c8; }
+.lk-cockpit .ck-drums { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.lk-cockpit .ck-drum {
+  display: grid; justify-items: center; padding: 4px 0;
+  background: linear-gradient(#0c0d0b, #2b2d27 18%, #1a1b18 50%, #2b2d27 82%, #0c0d0b);
+  border: 1px solid #555a4c;
+}
+.lk-cockpit .ck-drum span { font-size: .66rem; color: #9b977f; letter-spacing: .08em; }
+.lk-cockpit .ck-drum b { font: 600 1.25rem "JetBrains Mono", ui-monospace, monospace; color: #f3e7c8; }
+.lk-cockpit .ck-drum i { font-style: normal; font-size: .8rem; color: #f2b33d; }
+.lk-cockpit .ck-stencil { display: block; font-weight: 800; letter-spacing: .3em; font-size: .72rem; color: #c9a54a; margin-bottom: 4px; }
+.lk-cockpit .ck-arm { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; padding: 2px 0; }
+.lk-cockpit .ck-arm b { font-family: "JetBrains Mono", ui-monospace, monospace; color: #f2b33d; }
+.lk-cockpit .ck-arm em { font-style: normal; color: #a9a58f; font-size: .85rem; }
+.lk-cockpit .ck-switches { display: flex; flex-wrap: wrap; gap: 8px; }
+.lk-cockpit .ck-switch {
+  position: relative; font: 700 .85rem "Exo 2", system-ui, sans-serif; letter-spacing: .06em; color: #1b1c17;
+  background: linear-gradient(#d8d2bb, #a8a28b); border: 2px solid #1a1c17; padding: 12px 14px 10px 30px; min-height: 44px;
+  box-shadow: 0 4px 0 #14150f, inset 0 1px 0 rgba(255, 255, 255, .6); cursor: pointer;
+}
+.lk-cockpit .ck-switch:active { transform: translateY(3px); box-shadow: 0 1px 0 #14150f; }
+.lk-cockpit .ck-amber { background: linear-gradient(#f2c25a, #c58f22); }
+.lk-cockpit .ck-guard { position: absolute; left: 8px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff7a5c, #8f1d12); box-shadow: 0 0 0 2px #1a1c17; }
+
+/* ---------- Liquid glass: refraction where the engine can, blur and shine where not ---------- */
+.lk-liquid-glass { background: #0b1020; color: #f4f7ff; font-family: "Exo 2", system-ui, sans-serif; }
+.lk-liquid-glass .lg { position: relative; display: grid; gap: 12px; padding: 16px; min-height: 560px; }
+.lk-liquid-glass .lg-defs { position: absolute; }
+.lk-liquid-glass .lg-scene { position: absolute; inset: 0; overflow: hidden; z-index: 0;
+  background:
+    radial-gradient(circle at 18% 22%, #ff7a3d 0 13%, transparent 13.5%),
+    radial-gradient(circle at 85% 62%, #1fd1c1 0 17%, transparent 17.5%),
+    radial-gradient(circle at 30% 85%, #8a5cff 0 15%, transparent 15.5%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 1px, transparent 1px 28px),
+    linear-gradient(160deg, #101a3a, #050814);
+}
+.lk-liquid-glass .lg-word { position: absolute; left: -4%; top: 36%; font: 800 5.4rem/1 "Bukvotron", "Exo 2", sans-serif; color: #ffd35c; transform: rotate(-8deg); letter-spacing: .02em; }
+.lk-liquid-glass .lg-ring { position: absolute; right: -60px; top: -40px; width: 220px; height: 220px; border-radius: 50%; border: 18px solid #ff4d6d; }
+.lk-liquid-glass .lg-bar { position: absolute; left: 0; right: 0; height: 10px; background: #f4f7ff; opacity: .55; }
+.lk-liquid-glass .lg-bar-1 { top: 58%; } .lk-liquid-glass .lg-bar-2 { top: 61%; } .lk-liquid-glass .lg-bar-3 { top: 64%; }
+.lk-liquid-glass .lg-pane, .lk-liquid-glass .lg-pill {
+  position: relative; z-index: 1; border-radius: 26px;
+  /* Layer 3, everywhere: a dense tint that reads without any filter. */
+  background: rgba(16, 22, 44, .78);
+  border: 1px solid rgba(255, 255, 255, .35);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .7), inset 0 -10px 18px rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .08), 0 10px 26px rgba(0, 0, 0, .35);
+}
+/* Layer 2: blur and saturation — WebKit and everyone with backdrop-filter. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .lk-liquid-glass .lg-pane, .lk-liquid-glass .lg-pill {
+    background: rgba(255, 255, 255, .10);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+  }
+}
+/* Layer 1: true refraction, Chromium only — the tint goes almost away so the bending shows. */
+.lk-liquid-glass .lg-refract .lg-pane, .lk-liquid-glass .lg-refract .lg-pill {
+  background: rgba(255, 255, 255, .06);
+  backdrop-filter: url(#lk-lg-refract) saturate(160%) brightness(1.05);
+}
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  .lk-liquid-glass .lg-pane, .lk-liquid-glass .lg-pill { -apple-visual-effect: -apple-system-glass-material; }
+}
+.lk-liquid-glass .lg-pane { padding: 12px 16px; text-shadow: 0 1px 2px rgba(0, 0, 0, .55); }
+.lk-liquid-glass .lg-head strong { display: block; font-size: 1.5rem; font-weight: 700; }
+.lk-liquid-glass .lg-head small { color: rgba(244, 247, 255, .8); }
+.lk-liquid-glass .lg-big { display: flex; align-items: baseline; gap: 8px; }
+.lk-liquid-glass .lg-big b { font-size: 3.4rem; line-height: 1; font-weight: 800; }
+.lk-liquid-glass .lg-big span { font-size: 1.1rem; }
+.lk-liquid-glass .lg-meter { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .2); margin: 8px 0; overflow: hidden; }
+.lk-liquid-glass .lg-meter i { display: block; height: 100%; background: linear-gradient(90deg, #6cf0c2, #b8ffe8); border-radius: 4px; }
+.lk-liquid-glass .lg-trio { display: flex; justify-content: space-between; gap: 6px; font-size: .9rem; }
+.lk-liquid-glass .lg-trio b { font-size: 1.25rem; }
+.lk-liquid-glass .lg-abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; }
+.lk-liquid-glass .lg-abilities div { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 6px; }
+.lk-liquid-glass .lg-abilities span { font-size: .75rem; opacity: .85; }
+.lk-liquid-glass .lg-abilities b { font-size: 1.3rem; }
+.lk-liquid-glass .lg-abilities i { font-style: normal; font-size: .85rem; color: #b8ffe8; }
+.lk-liquid-glass .lg-force { display: flex; align-items: baseline; justify-content: space-between; }
+.lk-liquid-glass .lg-force b { font-size: 2rem; }
+.lk-liquid-glass .lg-force small { font-size: 1rem; opacity: .8; }
+.lk-liquid-glass .lg-attack div { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; padding: 2px 0; }
+.lk-liquid-glass .lg-attack em { font-style: normal; opacity: .85; font-size: .9rem; }
+.lk-liquid-glass .lg-buttons { display: flex; gap: 8px; position: relative; z-index: 1; }
+.lk-liquid-glass .lg-pill { color: #fff; font: 700 1rem "Exo 2", system-ui, sans-serif; padding: 12px 18px; min-height: 48px; cursor: pointer; }
+.lk-liquid-glass .lg-pill-wide { flex: 1; }
+.lk-liquid-glass .lg-pill:active { transform: scale(.96); }
+
+/* ---------- Hologram: a projector beam, no panels at all ---------- */
+.lk-hologram { background: radial-gradient(ellipse at 50% 100%, #0b2238, #02060c 70%); color: #bfe6ff; font-family: "Exo 2", system-ui, sans-serif; }
+.lk-hologram .hg { position: relative; min-height: 560px; }
+.lk-hologram .hg-body { position: relative; z-index: 1; display: grid; gap: 14px; padding: 22px 22px 60px; text-shadow: 0 0 6px rgba(90, 180, 255, .8), 0 0 18px rgba(60, 140, 255, .4); }
+.lk-hologram .hg-body::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(2, 6, 12, .35) 0 1px, transparent 1px 3px);
+}
+.lk-hologram .hg-name { font: 600 1.9rem/1.1 "Bukvotron", "Exo 2", sans-serif; letter-spacing: .04em; color: #e2f4ff; }
+.lk-hologram .hg-line { opacity: .8; letter-spacing: .08em; }
+.lk-hologram .hg-label { font: 600 1.05rem "JetBrains Mono", ui-monospace, monospace; }
+.lk-hologram .hg-ticks { display: flex; gap: 3px; margin-top: 6px; }
+.lk-hologram .hg-ticks i { flex: 1; height: 16px; border: 1px solid rgba(160, 215, 255, .6); }
+.lk-hologram .hg-ticks i.on { background: rgba(160, 215, 255, .75); box-shadow: 0 0 8px rgba(120, 200, 255, .8); }
+.lk-hologram .hg-trio { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.lk-hologram .hg-trio b { display: block; font: 600 2.6rem/1 "JetBrains Mono", ui-monospace, monospace; color: #e2f4ff; }
+.lk-hologram .hg-trio span { font-size: .75rem; letter-spacing: .2em; opacity: .8; }
+.lk-hologram .hg-hexes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.lk-hologram .hg-hex {
+  display: grid; justify-items: center; padding: 10px 0;
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  background: linear-gradient(rgba(120, 200, 255, .22), rgba(120, 200, 255, .08));
+}
+.lk-hologram .hg-hex span { font-size: .7rem; letter-spacing: .15em; }
+.lk-hologram .hg-hex b { font: 600 1.4rem "JetBrains Mono", ui-monospace, monospace; color: #e2f4ff; }
+.lk-hologram .hg-hex i { font-style: normal; font-size: .85rem; }
+.lk-hologram .hg-force { font: 500 .95rem "JetBrains Mono", ui-monospace, monospace; border-top: 1px dashed rgba(160, 215, 255, .5); padding-top: 8px; }
+.lk-hologram .hg-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.lk-hologram .hg-list b { color: #e2f4ff; }
+.lk-hologram .hg-power { opacity: .75; font-size: .9rem; }
+.lk-hologram .hg-power::before { content: "◇ "; }
+.lk-hologram .hg-buttons { display: flex; gap: 10px; }
+.lk-hologram .hg-buttons button {
+  font: 600 1rem "JetBrains Mono", ui-monospace, monospace; color: #e2f4ff; background: rgba(120, 200, 255, .12);
+  border: 1px solid rgba(160, 215, 255, .8); padding: 10px 18px; min-height: 44px; cursor: pointer;
+  box-shadow: 0 0 12px rgba(90, 180, 255, .45), inset 0 0 10px rgba(90, 180, 255, .3); text-shadow: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lk-hologram .hg-body { animation: lk-hg-jitter 6s steps(1) infinite; }
+}
+@keyframes lk-hg-jitter {
+  0%, 92%, 100% { transform: none; opacity: 1; }
+  93% { transform: translateX(2px); opacity: .8; }
+  95% { transform: translateX(-1px); opacity: .95; }
+}
+
+/* ---------- Nebula: a living sky under heavy, solid plates ---------- */
+.lk-nebula { background: radial-gradient(circle at 30% 30%, #3a1240, #07040f 70%); color: #f1e9dc; font-family: "Exo 2", system-ui, sans-serif; }
+.lk-nebula .nb { position: relative; min-height: 560px; }
+.lk-nebula .nb-body { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px; }
+.lk-nebula .nb-plate {
+  background: linear-gradient(180deg, #2b2a31, #1b1a20); border: 1px solid #4b4852; padding: 12px 14px;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .7));
+}
+.lk-nebula .nb-head strong { display: block; font: 700 1.5rem "Bukvotron", "Exo 2", sans-serif; color: #ffd8a8; }
+.lk-nebula .nb-head span { color: #b7aebf; }
+.lk-nebula .nb-pucks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lk-nebula .nb-puck {
+  display: grid; justify-items: center; align-content: center; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #3b3943, #16151a 70%);
+  border: 3px solid #5a5562; box-shadow: 0 10px 18px rgba(0, 0, 0, .7), inset 0 2px 0 rgba(255, 255, 255, .15), inset 0 -6px 10px rgba(0, 0, 0, .6);
+}
+.lk-nebula .nb-puck b { font: 700 2.1rem/1 "JetBrains Mono", ui-monospace, monospace; }
+.lk-nebula .nb-puck span { font-size: .72rem; text-align: center; color: #c2b8c9; }
+.lk-nebula .nb-hp { border-color: #e0794a; }
+.lk-nebula .nb-hp b { color: #ffb58a; }
+.lk-nebula .nb-strip { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.lk-nebula .nb-strip b { font-family: "JetBrains Mono", ui-monospace, monospace; color: #ffd8a8; }
+.lk-nebula .nb-abilities { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; }
+.lk-nebula .nb-abilities span { display: block; font-size: .68rem; color: #b7aebf; }
+.lk-nebula .nb-abilities b { display: block; font: 700 1.3rem "JetBrains Mono", ui-monospace, monospace; }
+.lk-nebula .nb-abilities i { font-style: normal; font-size: .8rem; color: #ffb58a; }
+.lk-nebula .nb-skills div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid #3a3842; }
+.lk-nebula .nb-skills div:last-child { border-bottom: 0; }
+.lk-nebula .nb-skills b { font-family: "JetBrains Mono", ui-monospace, monospace; color: #ffd8a8; }
+.lk-nebula .nb-keys { display: flex; gap: 10px; }
+.lk-nebula .nb-keys button {
+  flex: 1; font: 700 1rem "Exo 2", system-ui, sans-serif; color: #2a1408; background: linear-gradient(#ffcf9a, #e0894f);
+  border: 0; padding: 12px; min-height: 48px; cursor: pointer; box-shadow: 0 5px 0 #7a3a17, 0 8px 14px rgba(0, 0, 0, .6);
+}
+.lk-nebula .nb-keys button:active { transform: translateY(4px); box-shadow: 0 1px 0 #7a3a17; }
