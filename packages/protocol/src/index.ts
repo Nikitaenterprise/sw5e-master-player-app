@@ -1390,6 +1390,8 @@ export interface SheetSummary {
    * and not the next one (F-083).
    */
   rollModes?: Record<string, 'advantage' | 'disadvantage' | 'both'>;
+  /** What puts each of those marks there, in words — an effect or the armour (F-200). */
+  rollModeWhy?: Record<string, string[]>;
   /** Features that give an effect the GM can put on (F-069). Absent when there are none. */
   featureEffects?: FeatureEffectSummary[];
   /**

@@ -432,6 +432,7 @@ function summarize(
     skills: Object.entries(sheet.skills).map(([name, v]) => ({ name, modifier: v.modifier, proficiency: v.proficiency })),
     explain,
     rollModes: sheet.rollModes,
+    rollModeWhy: sheet.rollModeWhy,
     ...(features.length === 0 ? {} : { featureEffects: features }),
     ...(limited.length === 0 ? {} : { limitedFeatures: limited }),
     ...(restTraits(raw).length === 0 ? {} : { restTraits: restTraits(raw) }),

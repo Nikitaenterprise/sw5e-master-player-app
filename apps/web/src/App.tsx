@@ -2012,6 +2012,8 @@ export function SkillsPanel({ sheet }: { sheet: SheetSummary }): JSX.Element {
             <span className="skill-name"><TermLink kind="skill" english={k.name}>{term('skill', k.name)}</TermLink></span>
             {k.proficiency !== 'none' && <em className="skill-mark">{PROFICIENCY_MARK[k.proficiency]}</em>}
             <b className="ds-num">{signed(k.modifier)}</b>
+            {/* Advantage or disadvantage on the roll (F-200): the armour's, or an effect's. */}
+            <RollMode mode={sheet.rollModes?.[`skill:${k.name}`]} why={sheet.rollModeWhy?.[`skill:${k.name}`]} />
           </li>
         ))}
       </ul>
@@ -2666,12 +2668,16 @@ export function CompanionBlock({
   );
 }
 
-/** ▲ advantage, ▼ disadvantage, ▲▼ both (they cancel out by the book) — from active effects. */
-function RollMode({ mode }: { mode: 'advantage' | 'disadvantage' | 'both' | undefined }): JSX.Element | null {
+/**
+ * ▲ advantage, ▼ disadvantage, ▲▼ both (they cancel out by the book). From active effects,
+ * and since F-200 from the armour too — `why` says which, in words.
+ */
+export function RollMode({ mode, why = [] }: { mode: 'advantage' | 'disadvantage' | 'both' | undefined; why?: string[] | undefined }): JSX.Element | null {
   if (mode === undefined) return null;
   const [mark, words] =
-    mode === 'advantage' ? ['▲', 'перевага (ефект)'] : mode === 'disadvantage' ? ['▼', 'недолік (ефект)'] : ['▲▼', 'і перевага, і недолік — гасять одне одного'];
-  return <Tip className={`roll-mode ${mode}`} text={words}>{mark}</Tip>;
+    mode === 'advantage' ? ['▲', 'перевага'] : mode === 'disadvantage' ? ['▼', 'недолік'] : ['▲▼', 'і перевага, і недолік — гасять одне одного'];
+  const text = why.length > 0 ? `${words} — ${why.join('; ')}` : mode === 'both' ? words : `${words} (ефект)`;
+  return <Tip className={`roll-mode ${mode}`} text={text}>{mark}</Tip>;
 }
 
 /**
@@ -4272,7 +4278,7 @@ export function MyTurn({
                       </small>
                       {x.problem !== undefined && <small className="problem">{x.problem}</small>}
                       {x.attack !== undefined && counts === 'player' && <AttackHintLine sheet={sheet} index={x.attack} />}
-                      {x.attack !== undefined && <RollMode mode={sheet.rollModes?.[`attack:${x.attack}`]} />}
+                      {x.attack !== undefined && <RollMode mode={sheet.rollModes?.[`attack:${x.attack}`]} why={sheet.rollModeWhy?.[`attack:${x.attack}`]} />}
                     </span>
                     {a !== undefined && (
                       <RollInput
@@ -5119,7 +5125,7 @@ export function Card({
                 <Why sheet={sheet} what={`save:${key}`} signedTotal>
                   {signed(sheet.savingThrows[key] ?? 0)}
                 </Why>
-                <RollMode mode={sheet.rollModes?.[`save:${key}`]} />
+                <RollMode mode={sheet.rollModes?.[`save:${key}`]} why={sheet.rollModeWhy?.[`save:${key}`]} />
               </td>
             ))}
           </tr>
@@ -5174,7 +5180,7 @@ export function Card({
               <span className="what"><TermLink kind="weapon" english={a.name}>{term('weapon', a.name)}</TermLink></span>
               <span className="hit">
                 <Why sheet={sheet} what={`attack:${i}`} signedTotal>{signed(a.toHit)}</Why>
-                <RollMode mode={sheet.rollModes?.[`attack:${i}`]} />
+                <RollMode mode={sheet.rollModes?.[`attack:${i}`]} why={sheet.rollModeWhy?.[`attack:${i}`]} />
               </span>
               <span className="dmg">
                 {a.damageType === undefined ? a.damage : (
@@ -5213,7 +5219,7 @@ export function Card({
               <li key={k.name} className={k.proficiency === 'none' ? undefined : 'proficient'}>
                 <span className="what"><TermLink kind="skill" english={k.name}>{term('skill', k.name)}</TermLink></span>
                 <Why sheet={sheet} what={`skill:${k.name}`} signedTotal>{signed(k.modifier)}</Why>
-                <RollMode mode={sheet.rollModes?.[`skill:${k.name}`]} />
+                <RollMode mode={sheet.rollModes?.[`skill:${k.name}`]} why={sheet.rollModeWhy?.[`skill:${k.name}`]} />
               </li>
             ))}
           </ul>

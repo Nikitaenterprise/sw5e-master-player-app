@@ -90,6 +90,8 @@ export interface ComputedSheet {
   effectParts: Record<string, { label: string; value: number }[]>;
   /** Advantage or disadvantage from effects, per breakdown key (F-065). */
   rollModes: Record<string, 'advantage' | 'disadvantage' | 'both'>;
+  /** What puts each mark there, in words for the screen: an effect by its source, or the armour by name (F-200). */
+  rollModeWhy: Record<string, string[]>;
   /** Initiative is the Dexterity modifier; nothing in the five sheets changes it yet. */
   initiative: number;
   passivePerception: number;
@@ -322,6 +324,13 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
   // What the effects add, per target, and where it came from — for the breakdowns.
   const effectParts: Record<string, { label: string; value: number }[]> = {};
   const rollModes: Record<string, 'advantage' | 'disadvantage' | 'both'> = {};
+  // Where each mark comes from (F-200): an effect, or the armour itself.
+  const rollModeWhy: Record<string, string[]> = {};
+  const markRoll = (target: string, mode: 'advantage' | 'disadvantage', why: string): void => {
+    const now = rollModes[target];
+    rollModes[target] = now === undefined || now === mode ? mode : 'both';
+    (rollModeWhy[target] ??= []).push(why);
+  };
   const bonusFor = (target: string): number => {
     let total = 0;
     for (const e of effects) {
@@ -335,8 +344,7 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
     // Attacks are worked out per weapon below: one effect may hit the rifle and not
     // the sabre, so their mark belongs to the weapon, not to the word "attacks" (F-083).
     if (e.mode === undefined || isAttackTarget(e.target)) continue;
-    const now = rollModes[e.target];
-    rollModes[e.target] = now === undefined || now === e.mode ? e.mode : 'both';
+    markRoll(e.target, e.mode, `ефект: ${e.source}`);
   }
   const warnings: string[] = [];
   const level = totalLevel(raw);
@@ -457,6 +465,13 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
   const armorClass = computeArmorClass(
     raw, compendium, abilities.Dexterity.modifier, warnings,
   );
+  // The book's "disadvantage on Stealth" (F-200): the armour's, as long as it is worn. First
+  // in the list, before the effects: it is there all evening, they come and go.
+  if (armorClass.stealthDisadvantage) {
+    const fromEffects = rollModes['skill:Stealth'];
+    rollModes['skill:Stealth'] = fromEffects === undefined || fromEffects === 'disadvantage' ? 'disadvantage' : 'both';
+    rollModeWhy['skill:Stealth'] = [`броня: ${armorClass.armor?.name ?? '?'}`, ...(rollModeWhy['skill:Stealth'] ?? [])];
+  }
   const modifiers = Object.fromEntries(
     ABILITIES.map((a) => [a, abilities[a].modifier]),
   ) as Record<AbilityName, number>;
@@ -476,7 +491,10 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
         weapon.attackBonus += e.bonus;
         parts.push({ label: `ефект: ${e.source}`, value: e.bonus });
       }
-      if (e.mode !== undefined) mode = mode === undefined || mode === e.mode ? e.mode : 'both';
+      if (e.mode !== undefined) {
+        mode = mode === undefined || mode === e.mode ? e.mode : 'both';
+        (rollModeWhy[`attack:${i}`] ??= []).push(`ефект: ${e.source}`);
+      }
     }
     if (parts.length > 0) effectParts[`attack:${i}`] = parts;
     if (mode !== undefined) rollModes[`attack:${i}`] = mode;
@@ -508,6 +526,7 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
     passivePerception: 10 + skills.Perception.modifier,
     effectParts,
     rollModes,
+    rollModeWhy,
     warnings,
   };
 }

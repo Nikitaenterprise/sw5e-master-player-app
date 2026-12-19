@@ -16,7 +16,7 @@ import {
 import { readMode } from './terms.js';
 import {
   Ability, ArmorClass, FeatureRow, Group, Panel, Pill, Sheet, SheetHeader, SkillRow, Ticks,
-  Vital, WeaponTable, signed, type Mark,
+  Vital, WeaponTable, rollLegend, signed, type Mark,
 } from './paper.js';
 
 const ABILITIES: { key: string; short: string }[] = [
@@ -377,6 +377,9 @@ export function PrintSheet({
   const classLine = sheet.classes
     .map((c) => `${term('class', c.name)} ${c.levels}${c.archetype === undefined ? '' : ` · ${term('archetype', c.archetype)}`}`)
     .join(' / ');
+  // The marks on saves and skills (F-200), and the one line that says what they mean.
+  const rollKeys = [...ABILITIES.map(({ key }) => `save:${key}`), ...sheet.skills.map((k) => `skill:${k.name}`)];
+  const rolls = rollLegend(rollKeys.map((k) => sheet.rollModes?.[k]), rollKeys.flatMap((k) => sheet.rollModeWhy?.[k] ?? []));
   const skillsOf = (ability: string): typeof sheet.skills =>
     sheet.skills.filter((k) => SKILL_ABILITY[k.name] === ability);
   // As on the sample: the circle says "proficient", the diamond beside it says
@@ -413,6 +416,7 @@ export function PrintSheet({
                   mark={d.proficientSaves.includes(key) ? 'proficient' : 'none'}
                   modifier={sheet.savingThrows[key] ?? 0}
                   name="Рятівний кидок"
+                  roll={sheet.rollModes?.[`save:${key}`]}
                 />
                 {skillsOf(short).map((k) => (
                   <SkillRow
@@ -421,11 +425,13 @@ export function PrintSheet({
                     expertise={k.proficiency === 'Expertise'}
                     modifier={k.modifier}
                     name={narrow('skill', k.name)}
+                    roll={sheet.rollModes?.[`skill:${k.name}`]}
                   />
                 ))}
               </Ability>
             ))}
             <p className="paper-legend">● володіння · ◇ експертиза</p>
+            {rolls !== null && <p className="paper-legend">{rolls}</p>}
           </Group>
 
         </section>

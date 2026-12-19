@@ -93,14 +93,27 @@ export function Ability(
   );
 }
 
+/** Advantage, disadvantage, or both on the roll (F-200): the armour's or an effect's. */
+export type RollMark = 'advantage' | 'disadvantage' | 'both';
+export const ROLL_MARK: Record<RollMark, string> = { advantage: '▲', disadvantage: '▼', both: '▲▼' };
+const ROLL_WORDS: Record<RollMark, string> = { advantage: 'перевага', disadvantage: 'недолік', both: 'гасять одне одного' };
+
+/** The legend for the marks that are on this page, with where they come from; null when none is. */
+export function rollLegend(marks: (RollMark | undefined)[], why: string[]): string | null {
+  const used = (['disadvantage', 'advantage', 'both'] as const).filter((m) => marks.includes(m));
+  if (used.length === 0) return null;
+  const from = [...new Set(why)];
+  return `${used.map((m) => `${ROLL_MARK[m]} ${ROLL_WORDS[m]}`).join(' · ')}${from.length === 0 ? '' : ` (${from.join('; ')})`}`;
+}
+
 /** 5 · One line of a skill or a saving throw. */
 export function SkillRow(
-  { mark, expertise = false, modifier, name, note }:
-  { mark: Mark; expertise?: boolean; modifier: number; name: string; note?: string },
+  { mark, expertise = false, modifier, name, note, roll }:
+  { mark: Mark; expertise?: boolean; modifier: number; name: string; note?: string; roll?: RollMark | undefined },
 ): JSX.Element {
   return (
     <div className="paper-skill">
-      <span className="paper-marks">{MARK[mark]}{expertise ? ' ◇' : ''}</span>
+      <span className="paper-marks">{MARK[mark]}{expertise ? ' ◇' : ''}{roll === undefined ? '' : ` ${ROLL_MARK[roll]}`}</span>
       <span className="paper-value">{signed(modifier)}</span>
       <span className="paper-what">{name}</span>
       {note !== undefined && <span className="paper-note">{note}</span>}
