@@ -9,7 +9,9 @@ import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 const linter = join(root, 'node_modules', 'oxlint', 'bin', 'oxlint');
-if (!existsSync(linter) || !existsSync(join(root, 'node_modules', 'oxlint-tsgolint'))) {
+// The browser's driver (F-199) is asked for here too: better now than after all the tests.
+const needed = ['oxlint', 'oxlint-tsgolint', 'playwright-core'].map((name) => join(root, 'node_modules', name));
+if (!needed.every((path) => existsSync(path))) {
   console.error('\n  Зʼявився новий інструмент перевірки, а його ще не встановлено.');
   console.error('  Запусти ВСТАНОВИТИ.bat (на Mac — ВСТАНОВИТИ.command) і перевір ще раз.\n');
   process.exit(1);

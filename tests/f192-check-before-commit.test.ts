@@ -116,10 +116,10 @@ describe('F-192 · червона перевірка не потрапляє в 
     expect(run('git status').status).toBe(0);
   });
 
-  it('`npm run check` ставить позначку лише після типів, лінтера, тестів і збірки', () => {
+  it('`npm run check` ставить позначку лише після типів, лінтера, тестів, збірки й кнопок у браузері', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
     expect(scripts['check']?.split(' && ')).toEqual([
-      'node tools/green-check.ts begin', 'npm run typecheck', 'npm run lint', 'npm run test', 'npm run build', 'node tools/green-check.ts end',
+      'node tools/green-check.ts begin', 'npm run typecheck', 'npm run lint', 'npm run test', 'npm run build', 'npm run browser', 'node tools/green-check.ts end',
     ]);
   });
 });
