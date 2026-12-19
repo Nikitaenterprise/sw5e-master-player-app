@@ -505,7 +505,8 @@ function HolonetNews({ d }: { d: D }): ReactElement {
 
 /* ====================== 8. opening-crawl ====================== */
 
-const CRAWL = `
+/** Also a backdrop of the bred looks (F-215). */
+export const CRAWL = `
 void main() {
   vec2 px = gl_FragCoord.xy;
   vec3 col = vec3(0.0, 0.0, 0.015);
@@ -875,7 +876,8 @@ function Asteroids({ d }: { d: D }): ReactElement {
 
 /* ====================== 14. maelstrom ====================== */
 
-const MAELSTROM = `
+/** Also a backdrop of the bred looks (F-215). */
+export const MAELSTROM = `
 void main() {
   vec2 px = gl_FragCoord.xy;
   vec2 c = vec2(0.5 * u_res.x, u_res.y - 0.30 * u_res.x);

@@ -335,7 +335,8 @@ function Hoth({ d }: { d: LookData }): ReactElement {
 }
 
 /* ---------- 8. Mustafar ---------- */
-const MUSTAFAR = `
+/** Also a backdrop of the bred looks (F-215). */
+export const MUSTAFAR = `
 void main() {
   vec2 uv = gl_FragCoord.xy / u_res;
   float asp = u_res.x / u_res.y;

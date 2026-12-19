@@ -614,7 +614,8 @@ function Holocron({ d }: { d: LookData }): ReactElement {
 
 /* ------------------------------------------------------------------ 14. Force lightning */
 
-const LIGHTNING = `
+/** Also a backdrop of the bred looks (F-215). */
+export const LIGHTNING = `
 float bolt(float s, float q, float seed, float amp) {
   float tt = floor(u_time * 14.0);
   float off = 9.0 + (noise(vec2(s * 0.045 + seed, tt * 0.7 + seed)) - 0.5) * amp

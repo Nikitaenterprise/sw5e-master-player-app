@@ -62,12 +62,44 @@ export function summaryFileName(when: Date): string {
   return `вигляди-підсумок-${String(when.getFullYear())}-${two(when.getMonth() + 1)}-${two(when.getDate())}.txt`;
 }
 
+/** A bred look as the summary needs it: its card number and its genes in plain words (F-215). */
+export interface SummaryChild { id: string; name: string; shader: boolean; label: string; genes: string }
+
+/**
+ * The bred generation's part of the summary (F-215): the ticked children with their comments
+ * and genes — the genes are what the next generation is bred from, so the file alone is enough.
+ */
+function generationPart(choices: Choices, children: SummaryChild[], seed: number): string[] {
+  if (children.length === 0) return [];
+  const kind = (c: SummaryChild): string => (c.shader ? 'з шейдером' : 'без шейдера');
+  const liked: string[] = [];
+  const noted: string[] = [];
+  for (const child of children) {
+    const c = choices[child.id];
+    if (c === undefined) continue;
+    const note = c.note.trim();
+    const comment = note === '' ? [] : note.split('\n').map((s) => `     ${s}`);
+    if (c.liked) liked.push(`  ✓ ${child.label} · ${child.name} (${kind(child)})`, ...comment, `     гени: ${child.genes}`);
+    else if (note !== '') noted.push(`  · ${child.label} · ${child.name} (${kind(child)})`, ...comment, `     гени: ${child.genes}`);
+  }
+  const count = children.filter((c) => choices[c.id]?.liked === true).length;
+  return [
+    `Покоління 2 (насіння ${String(seed)}): подобається ${String(count)} із ${String(children.length)}`,
+    ...(liked.length > 0 ? liked : ['  галочок ще немає']),
+    ...(noted.length > 0 ? ['  з коментарем, але без галочки:', ...noted] : []),
+    '',
+  ];
+}
+
 /**
  * The summary as the owner reads it: the ticked looks in gallery order with their comments,
  * then the commented ones without a tick. In gallery order, not by preference — the page
- * ranks nothing.
+ * ranks nothing. The bred generation, when there is one, follows as its own part.
  */
-export function summaryText(choices: Choices, looks: { id: string; name: string; shader: boolean }[], when: Date): string {
+export function summaryText(
+  choices: Choices, looks: { id: string; name: string; shader: boolean }[], when: Date,
+  children: SummaryChild[] = [], seed = 0,
+): string {
   const line = (n: number, l: { name: string; shader: boolean }): string =>
     `${two(n)} · ${l.name} (${l.shader ? 'з шейдером' : 'без шейдера'})`;
   const liked: string[] = [];
@@ -89,5 +121,6 @@ export function summaryText(choices: Choices, looks: { id: string; name: string;
     ...(liked.length > 0 ? ['Подобається:', ...liked] : ['Галочок ще немає.']),
     ...(noted.length > 0 ? ['', 'З коментарем, але без галочки:', ...noted] : []),
     '',
+    ...generationPart(choices, children, seed),
   ].join('\n');
 }

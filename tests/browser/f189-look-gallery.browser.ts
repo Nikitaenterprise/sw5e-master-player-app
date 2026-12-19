@@ -43,7 +43,8 @@ async function open(options: { reducedMotion?: 'reduce' } = {}, using: Browser =
   page.on('request', (r) => { if (!r.url().startsWith(origin) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) foreign.push(r.url()); });
   page.on('websocket', (ws) => sockets.push(ws.url()));
   page.on('pageerror', (e) => faults.push(String(e)));
-  await page.goto(`${origin}/looks.html`);
+  // The page opens on generation 2 since F-215; the sixty are the first set, named in the address.
+  await page.goto(`${origin}/looks.html?set=first`);
   await page.locator('[data-look]').first().waitFor();
 }
 

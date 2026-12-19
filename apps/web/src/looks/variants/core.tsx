@@ -73,8 +73,9 @@ function Cockpit({ d }: { d: LookData }): ReactElement {
   );
 }
 
-/** Chromium refracts through an SVG filter; WebKit cannot (bug 245510) and keeps blur and shine. */
-function refracts(): boolean {
+/** Chromium refracts through an SVG filter; WebKit cannot (bug 245510) and keeps blur and shine.
+ * Also used by the bred looks' glass (F-215). */
+export function refracts(): boolean {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
   return /Chrome\//.test(ua) && !/iPhone|iPad|CriOS|FxiOS|EdgiOS/.test(ua);
 }

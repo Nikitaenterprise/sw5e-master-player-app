@@ -1,0 +1,232 @@
+/* The bred looks (F-215). One stylesheet for every child: a class per choice gene on the
+   root, a custom property per number and colour (set by Evolved.tsx from the genome).
+   Every rule sits under .ev, so nothing reaches the sixty looks or the gallery around them.
+   No animation here at all: what moves is the parents' shaders, through shader.tsx. */
+
+.ev {
+  position: relative; min-height: 560px; overflow: hidden;
+  color: var(--ev-ink); font-family: "Exo 2", system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% 100%, var(--ev-accent-deep), var(--ev-ground) 62%), var(--ev-ground);
+}
+.ev .ev-defs { position: absolute; width: 0; height: 0; }
+.ev .lk-shader { filter: hue-rotate(var(--ev-tint)); }
+.ev-b-flat { background: radial-gradient(ellipse at 50% 0%, var(--ev-block), var(--ev-ground) 70%); }
+.ev-b-stars { background: radial-gradient(circle at 50% 70%, var(--ev-block), var(--ev-ground) 70%); }
+
+.ev .ev-scene {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 28px),
+    var(--ev-ground);
+}
+.ev .ev-scene i { position: absolute; border-radius: 50%; }
+.ev .ev-scene-a { left: -8%; top: 7%; width: 46%; aspect-ratio: 1; background: var(--ev-accent); }
+.ev .ev-scene-b { right: -14%; top: 42%; width: 54%; aspect-ratio: 1; background: var(--ev-force); }
+.ev .ev-scene-c { left: 16%; bottom: -8%; width: 40%; aspect-ratio: 1; border: 18px solid var(--ev-accent-deep); }
+.ev .ev-scene-bar { left: 0; right: 0; top: 61%; height: 10px; border-radius: 0; background: var(--ev-ink); opacity: .5; }
+
+/* ---------- the body and its blocks ---------- */
+.ev .ev-body { position: relative; z-index: 1; display: grid; gap: var(--ev-gap); padding: 14px; }
+.ev-b-vortex .ev-body { padding-top: 172px; }
+.ev-b-lightning .ev-body { margin: 16px; padding: 10px; }
+.ev .ev-block { min-width: 0; padding: 10px 12px; border-radius: var(--ev-radius); }
+.ev.ev-cut .ev-block, .ev.ev-cut .ev-key {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--ev-cut)) 0, 100% var(--ev-cut), 100% 100%, var(--ev-cut) 100%, 0 calc(100% - var(--ev-cut)));
+}
+.ev .ev-vitals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ev-gap); }
+.ev.ev-g-ring .ev-vitals { grid-template-columns: minmax(0, 1fr); }
+.ev .ev-trio { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ev-gap); }
+/* A label that wraps to two lines must not lift its number above the neighbours'. */
+.ev .ev-cell { display: grid; align-content: space-between; gap: 4px; }
+.ev .ev-deep, .ev .ev-deep-in { display: grid; gap: var(--ev-gap); }
+
+/* ---------- surfaces: what every block is made of ---------- */
+.ev-s-slab .ev-block {
+  background: linear-gradient(160deg, var(--ev-block-hi), var(--ev-block));
+  border-left: 4px solid var(--ev-accent); border-bottom: 4px solid var(--ev-accent-deep);
+  box-shadow: inset 0 0 calc(var(--ev-glow) * 26px) var(--ev-accent-deep);
+}
+.ev-s-glass .ev-block {
+  background: var(--ev-glass-fill); border: 1px solid rgba(255, 255, 255, .35);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .6), inset 0 -10px 18px rgba(255, 255, 255, .05), 0 10px 26px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(10px) saturate(150%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+}
+.ev-s-glass.ev-refract .ev-block { backdrop-filter: var(--ev-refract) saturate(160%); }
+.ev-s-tile .ev-block { background: var(--ev-block-hi); box-shadow: 0 3px 0 rgba(0, 0, 0, .45); }
+/* The two coloured tiles. Everything on them takes the dark ink of the fill: these rules carry
+   .ev.ev-s-tile so they outrank the general colours of numbers and labels further down. */
+.ev.ev-s-tile .ev-hp { background: var(--ev-accent); color: var(--ev-on-accent); }
+.ev.ev-s-tile .ev-force { background: var(--ev-force); color: var(--ev-on-force); }
+.ev.ev-s-tile .ev-hp .ev-n, .ev.ev-s-tile .ev-hp .ev-k, .ev.ev-s-tile .ev-hp em, .ev.ev-s-tile .ev-hp .ev-k-small, .ev.ev-s-tile .ev-hp .ev-k-big,
+.ev.ev-s-tile .ev-force .ev-n, .ev.ev-s-tile .ev-force .ev-k, .ev.ev-s-tile .ev-force em, .ev.ev-s-tile .ev-force .ev-k-small, .ev.ev-s-tile .ev-force .ev-k-big {
+  color: inherit; text-shadow: none;
+}
+/* An LCD window is dark whatever it sits on: its digits stay light. */
+.ev.ev-s-tile.ev-n-lcd .ev-hp .ev-n { color: var(--ev-accent-text); text-shadow: 0 0 calc(4px + var(--ev-glow) * 10px) var(--ev-accent); }
+.ev.ev-s-tile.ev-n-lcd .ev-force .ev-n { color: var(--ev-force-text); text-shadow: 0 0 calc(4px + var(--ev-glow) * 10px) var(--ev-force); }
+.ev.ev-s-tile .ev-hp .ev-bar, .ev.ev-s-tile .ev-force .ev-bar { background: rgba(0, 0, 0, .28); border-color: transparent; }
+.ev.ev-s-tile .ev-hp .ev-bar i, .ev.ev-s-tile .ev-force .ev-bar i { background: currentColor; box-shadow: none; }
+/* Bare text is never cut: a chamfer would bite the letters, not a panel. */
+.ev.ev-s-bare .ev-block { background: none; padding-inline: 0; border-top: 1px solid var(--ev-line); border-radius: 0; clip-path: none; }
+.ev.ev-s-bare .ev-head { border-top: 0; }
+.ev-s-steel .ev-block {
+  background: linear-gradient(var(--ev-block-hi), var(--ev-block)); border: 3px solid #0a090e;
+  box-shadow: 0 4px 0 #000, inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+.ev-s-device .ev-body {
+  margin: 12px; padding: 12px; border: 3px solid #111214; border-radius: max(var(--ev-radius), 14px);
+  background: linear-gradient(var(--ev-block-hi), var(--ev-block));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .15), 0 6px 0 #0b0b0d;
+}
+.ev-s-device .ev-block { background: var(--ev-screen); border: 3px solid #111214; box-shadow: inset 0 3px 8px rgba(0, 0, 0, .65); }
+.ev-s-frame .ev-block { background: var(--ev-ground); border: 2px solid var(--ev-accent); box-shadow: 0 3px 0 #000; }
+
+/* ---------- the head ---------- */
+.ev .ev-name { display: block; font-size: 1.5rem; font-weight: 800; line-height: 1.15; }
+.ev .ev-head small { color: var(--ev-muted); font-size: .85rem; }
+.ev-t-tracked .ev-name, .ev-t-crawl .ev-name { text-transform: uppercase; letter-spacing: calc(var(--ev-track) * .5); }
+.ev-t-crawl .ev-head { text-align: center; }
+.ev-t-crawl .ev-name { color: var(--ev-accent-text); }
+
+/* ---------- labels ---------- */
+.ev .ev-k { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: var(--ev-track); color: var(--ev-muted); }
+.ev-t-tracked .ev-k, .ev-t-crawl .ev-k { color: var(--ev-accent-text); }
+.ev-t-crawl .ev-k { text-align: center; }
+.ev-t-plain .ev-k { text-transform: none; font-weight: 600; font-size: .8rem; letter-spacing: 0; }
+.ev-t-glyph .ev-k-big { display: block; font: 400 1.9rem/1 Bukvotron, "Exo 2", sans-serif; letter-spacing: .04em; color: var(--ev-ink); }
+.ev-t-glyph .ev-k-small { display: block; font-size: .62rem; letter-spacing: .06em; color: var(--ev-muted); }
+/* However wide the tracking gene and however narrow the cell — four across on a phone, less
+   still inside a device body or the lightning margin — a label word stays whole on one line:
+   a speed label with its last letter on the next line reads as two words. The cell is a size
+   container, and the label's type shrinks with it (the cqi limits come from each label's
+   longest word, measured in Chrome: the speed label is 4.2em tracked and 4.0em plain, the
+   armour word in Bukvotron 4.3em, "initiative" 5.6em). Words are never broken: what still does
+   not fit spills, and the browser test of F-215 — at 400 and at 360 px — sees the spill. The
+   two vitals are containers too: the hit-points word in Bukvotron is 4.3em, and their big
+   numbers below shrink the same way. */
+.ev .ev-cell { container-type: inline-size; padding-inline: 8px; }
+.ev .ev-hp, .ev .ev-force { container-type: inline-size; }
+.ev .ev-cell .ev-k { letter-spacing: min(var(--ev-track), .08em); font-size: min(.7rem, 23cqi); }
+.ev-t-plain .ev-cell .ev-k { font-size: min(.8rem, 24cqi); }
+.ev-t-glyph .ev-cell .ev-k-big { font-size: min(.9rem, 22cqi); }
+.ev-t-glyph .ev-cell .ev-k-small { font-size: min(.62rem, 17cqi); }
+.ev-t-glyph .ev-hp .ev-k-big, .ev-t-glyph .ev-force .ev-k-big { font-size: min(1.9rem, 22cqi); }
+.ev-t-glyph .ev-ring .ev-k-big { display: none; }
+
+/* ---------- numbers ---------- */
+.ev .ev-n {
+  font-weight: 800; line-height: 1; color: var(--ev-accent-text);
+  text-shadow: 0 0 calc(var(--ev-glow) * 12px) var(--ev-accent);
+}
+.ev .ev-force .ev-n, .ev .ev-ring-fp .ev-n { color: var(--ev-force-text); text-shadow: 0 0 calc(var(--ev-glow) * 12px) var(--ev-force); }
+.ev .ev-cell .ev-n, .ev .ev-ab .ev-n { color: var(--ev-ink); }
+.ev-n-mono .ev-n { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.ev-n-sans .ev-n { font-family: "Exo 2", system-ui, sans-serif; letter-spacing: -.03em; }
+.ev-n-lcd .ev-n {
+  position: relative; display: inline-block; padding: 3px 6px 2px; font-family: "JetBrains Mono", ui-monospace, monospace;
+  background: var(--ev-screen); border-radius: 4px; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .75);
+  transform: skewX(-6deg); color: var(--ev-accent-text);
+  text-shadow: 0 0 calc(4px + var(--ev-glow) * 10px) var(--ev-accent);
+}
+.ev-n-lcd .ev-n::before { content: attr(data-ghost); position: absolute; right: 6px; top: 3px; opacity: .13; }
+.ev-n-lcd .ev-cell .ev-n, .ev-n-lcd .ev-ab .ev-n { color: var(--ev-accent-text); }
+.ev .ev-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+/* The size a layout asks for (--ev-big-rem, set in the layouts below), but never wider than its
+   block: two digits are 1.2em, so 66cqi leaves room for the LCD window's padding; «/ 19»
+   wraps under the number when it does not fit beside. Cells: same, a value is two characters. */
+.ev .ev-big .ev-n { font-size: min(calc(var(--ev-num) * var(--ev-big-rem, 3.2rem)), 66cqi); }
+.ev .ev-big em { font-style: normal; font-size: 1.05rem; color: var(--ev-muted); }
+.ev .ev-cell .ev-n { font-size: min(calc(var(--ev-num) * 1.9rem), 62cqi); }
+.ev-n-lcd .ev-cell .ev-n { font-size: min(calc(var(--ev-num) * 1.9rem), 52cqi); }
+
+/* ---------- gauges ---------- */
+.ev .ev-bar { height: 10px; margin-top: 8px; background: rgba(0, 0, 0, .45); border: 1px solid var(--ev-line); border-radius: min(var(--ev-radius), 5px); overflow: hidden; }
+.ev .ev-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--ev-accent-deep), var(--ev-accent)); box-shadow: 0 0 calc(var(--ev-glow) * 10px) var(--ev-accent); }
+.ev .ev-force .ev-bar i { background: var(--ev-force); box-shadow: 0 0 calc(var(--ev-glow) * 10px) var(--ev-force); }
+.ev .ev-ring-box { display: grid; place-items: center; padding: 12px; }
+.ev .ev-ring {
+  position: relative; width: min(220px, 100%); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--ev-block-hi), var(--ev-block));
+  box-shadow: 0 0 calc(var(--ev-glow) * 26px) var(--ev-accent), 0 4px 0 #000;
+}
+.ev .ev-ring::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--ev-accent) 0 var(--hp), var(--ev-ground) var(--hp) 100%);
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 0 80%, #000 81%);
+  mask-image: radial-gradient(circle closest-side, transparent 0 80%, #000 81%);
+}
+.ev .ev-ring::before {
+  content: ""; position: absolute; inset: 12%; border-radius: 50%;
+  background: conic-gradient(var(--ev-force) 0 var(--fp), var(--ev-ground) var(--fp) 100%);
+  -webkit-mask-image: radial-gradient(circle closest-side, transparent 0 76%, #000 77%);
+  mask-image: radial-gradient(circle closest-side, transparent 0 76%, #000 77%);
+}
+.ev .ev-ring-in {
+  position: absolute; inset: 25%; z-index: 1; display: grid; place-content: center; justify-items: center; text-align: center;
+  border-radius: 50%; background: radial-gradient(circle at 50% 30%, var(--ev-block-hi), var(--ev-block)); box-shadow: inset 0 3px 8px #000;
+}
+.ev .ev-ring-in .ev-k { font-size: .58rem; }
+.ev .ev-ring-in .ev-n { font-size: 1.3rem; }
+.ev .ev-ring-in em { font-style: normal; font-size: .72rem; color: var(--ev-muted); }
+
+/* ---------- abilities, weapons ---------- */
+.ev .ev-abil { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
+.ev .ev-ab { display: grid; justify-items: center; padding: 2px 0; }
+.ev .ev-ab-k { font-size: .68rem; font-weight: 800; letter-spacing: var(--ev-track); color: var(--ev-accent-text); }
+.ev-t-glyph .ev-ab-k { font: 400 1.15rem Bukvotron, "Exo 2", sans-serif; letter-spacing: .04em; }
+.ev .ev-ab .ev-n { font-size: calc(var(--ev-num) * 1.45rem); }
+.ev .ev-ab i { font-style: normal; font-size: .8rem; color: var(--ev-muted); }
+.ev .ev-arms p { margin: 3px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline; }
+.ev .ev-arms b { font-family: "JetBrains Mono", ui-monospace, monospace; color: var(--ev-accent-text); }
+.ev .ev-arms em { grid-column: span 2; font-style: normal; font-size: .82rem; color: var(--ev-muted); }
+
+/* ---------- buttons: the depth is a border, so a cut corner does not clip it ---------- */
+.ev .ev-keys { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
+.ev .ev-key {
+  min-height: 48px; cursor: pointer; font: 800 .95rem "Exo 2", system-ui, sans-serif; letter-spacing: .04em;
+  color: var(--ev-on-accent); background: var(--ev-accent); border: 0; border-bottom: var(--ev-press) solid var(--ev-accent-deep);
+  border-radius: var(--ev-radius); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .3);
+}
+.ev .ev-key:active { border-bottom-width: 1px; transform: translateY(calc(var(--ev-press) - 1px)); }
+.ev.ev-s-bare .ev-key { background: none; color: var(--ev-ink); border-bottom-color: var(--ev-accent); border-radius: 0; box-shadow: none; clip-path: none; }
+.ev-s-glass .ev-key { background: var(--ev-glass-fill); color: var(--ev-ink); border: 1px solid rgba(255, 255, 255, .35); border-bottom: var(--ev-press) solid rgba(255, 255, 255, .28); }
+
+/* ---------- layout: bento — tiles of different sizes on a four-column grid ---------- */
+.ev-l-bento .ev-body { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ev-l-bento .ev-vitals, .ev-l-bento .ev-trio, .ev-l-bento .ev-deep, .ev-l-bento .ev-deep-in { display: contents; }
+.ev-l-bento .ev-head { grid-column: span 4; }
+.ev-l-bento .ev-hp, .ev-l-bento .ev-ring-box { grid-column: span 2; grid-row: span 2; order: 1; }
+.ev-l-bento .ev-cell { order: 2; }
+.ev-l-bento .ev-force { grid-column: span 4; order: 3; }
+.ev-l-bento .ev-abil { grid-column: span 4; order: 4; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ev-l-bento .ev-arms { grid-column: span 4; order: 5; }
+.ev-l-bento .ev-keys { grid-column: span 4; order: 6; }
+.ev-l-bento .ev-hp { --ev-big-rem: 4.2rem; }
+
+/* ---------- layout: editorial — the name runs up the edge, the rest is type ---------- */
+.ev-l-editorial .ev-body { grid-template-columns: 46px minmax(0, 1fr); }
+.ev-l-editorial .ev-body > * { grid-column: 2; }
+.ev-l-editorial .ev-body > .ev-head {
+  grid-column: 1; grid-row: 1 / span 5; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 8px 0; border-top: 0; border-right: 1px solid var(--ev-line);
+}
+.ev-l-editorial .ev-head strong, .ev-l-editorial .ev-head small { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.ev-l-editorial .ev-vitals { grid-template-columns: minmax(0, 1fr); }
+.ev-l-editorial .ev-force { text-align: right; }
+.ev-l-editorial .ev-force .ev-big { justify-content: flex-end; }
+.ev-l-editorial { --ev-big-rem: 4rem; }
+.ev-l-editorial .ev-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* ---------- layout: crawl — the key numbers level at the top, the rest flies off ---------- */
+.ev-l-crawl .ev-body { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 0; }
+.ev-l-crawl .ev-vitals, .ev-l-crawl .ev-trio { display: contents; }
+.ev-l-crawl .ev-head, .ev-l-crawl .ev-ring-box, .ev-l-crawl .ev-keys, .ev-l-crawl .ev-deep { grid-column: 1 / -1; }
+.ev-l-crawl .ev-head { text-align: center; }
+.ev-l-crawl .ev-keys { order: 1; }
+.ev-l-crawl .ev-deep { order: 2; height: 300px; overflow: hidden; perspective: 720px; perspective-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(transparent 0, #000 35%); mask-image: linear-gradient(transparent 0, #000 35%); }
+.ev-l-crawl .ev-deep-in { width: 92%; margin: 0 auto; transform-origin: 50% 100%; transform: rotateX(36deg) translateY(-10px); }
+.ev-l-crawl { --ev-big-rem: 2.2rem; }
