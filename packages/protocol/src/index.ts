@@ -4944,6 +4944,18 @@ export interface LevelCallEntry {
 export interface LevelCallMessage {
   type: 'level-call';
   call: { at: number; entries: LevelCallEntry[] } | null;
+  /**
+   * How the call has just ended, said once at that moment (F-213): confirming everyone
+   * closes the call at once, and without this the phones only saw it vanish. A screen that
+   * opens later is not told — it already shows the sheet as it is.
+   */
+  ended?: LevelCallEnded;
+}
+
+/** The end of a level call, as one screen may hear it: the GM — everyone, a phone — itself. */
+export interface LevelCallEnded {
+  reason: 'confirmed' | 'cancelled';
+  entries: LevelCallEntry[];
 }
 
 export function parseLevelCall(data: unknown): LevelCallStart | string {

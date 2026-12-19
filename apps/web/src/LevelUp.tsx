@@ -319,6 +319,34 @@ export function PhoneLevelUp({
 }
 
 /**
+ * How the level ended, on the phone (F-213). Confirming everyone closes the call in the same
+ * moment, so this is the only place the player reads that the level is in the sheet — or
+ * that the GM cancelled it. It stays until the player has read it.
+ */
+export function PhoneLevelOver({
+  reason,
+  entry,
+  dismiss,
+}: {
+  reason: 'confirmed' | 'cancelled';
+  entry: LevelCallEntry;
+  dismiss: () => void;
+}): JSX.Element {
+  const written = reason === 'confirmed' && entry.status === 'done';
+  return (
+    <section className="level-phone ds-glass">
+      <h2>{written ? '⬆ Новий рівень!' : 'Рівень скасовано'}</h2>
+      <p>
+        {written
+          ? 'Майстер підтвердив — у тебе новий рівень. Числа на листі вже нові.'
+          : 'Майстер скасував рівень — у лист нічого не записано.'}
+      </p>
+      <button type="button" onClick={dismiss}>зрозуміло</button>
+    </section>
+  );
+}
+
+/**
  * The GM's side of a level at the table (F-137): call it — for all or for some — then
  * watch who has chosen what, and confirm. Confirming writes everyone who has chosen; who
  * is still thinking stays called.

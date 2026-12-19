@@ -90,6 +90,10 @@ function shown(screen: Screen): Record<string, unknown> {
       const state = seen['state'] as Extract<FromServer, { type: 'state' }>;
       const side = m.event.character in state.characters ? 'characters' : 'companions';
       seen['state'] = { ...state, [side]: { ...state[side], [m.event.character]: m.state } };
+    } else if (m.type === 'level-call') {
+      // How a call ended is news, told once to whoever was there (F-213): the state is the call.
+      const { ended: _, ...call } = m;
+      seen[m.type] = call;
     } else seen[m.type] = m;
   }
   return seen;

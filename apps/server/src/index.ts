@@ -37,6 +37,7 @@ import {
   type HandoutLine,
   HISTORY_LIMIT,
   type QuestionsMessage,
+  type LevelCallEnded,
   type LevelCallMessage,
   type LevelUpChoice,
   type RawEvent,
@@ -283,8 +284,12 @@ export async function start(
     const mine = c.role === 'gm' ? entries : entries.filter((e) => e.character === c.character);
     return { type: 'level-call', call: mine.length === 0 ? null : { at: levelCall.at, entries: mine } };
   };
-  const broadcastLevelCall = (): void => {
-    for (const c of connected.values()) send(c.socket, levelCallFor(c));
+  /** With `ended` the call has just closed, and each screen hears how — about its own (F-213). */
+  const broadcastLevelCall = (ended?: LevelCallEnded): void => {
+    for (const c of connected.values()) {
+      const mine = ended?.entries.filter((e) => c.role === 'gm' || e.character === c.character) ?? [];
+      send(c.socket, { ...levelCallFor(c), ...(ended === undefined || mine.length === 0 ? {} : { ended: { reason: ended.reason, entries: mine } }) });
+    }
   };
   /** The open questions one screen may see: the GM — all; a phone — its own (F-138). */
   const questionsFor = (c: { role: string; character?: string }): QuestionsMessage => {

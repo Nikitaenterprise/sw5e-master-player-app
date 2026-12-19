@@ -1,7 +1,7 @@
 // Levels and the choices written into the files (F-135…F-140).
 //
 // Part of the table of handlers (F-196): see game.ts for what each of them is given.
-import { parseRawChoice, parseRawUndo, parseLevelCall, parseLevelDraft, parseAsk, parseAnswer, type RawEvent } from '@holotable/protocol';
+import { parseRawChoice, parseRawUndo, parseLevelCall, parseLevelDraft, parseAsk, parseAnswer, type LevelCallEnded, type RawEvent } from '@holotable/protocol';
 import { choiceChanges, companionLevelChanges, levelUpChanges, undoRaw, writeRaw } from '../rawWrites.js';
 import { readCharacter, readCompanion, readDeployment, readShip } from '../sheetFiles.js';
 import { rankChanges, tierChanges } from '../shipLevels.js';
@@ -15,6 +15,7 @@ export function levelsHandlers(game: Game) {
       send(socket, { type: 'refused', reason: 'рівень оголошує й підтверджує майстер' });
       return;
     }
+    let ended: LevelCallEnded | undefined;
     if (kind === 'level-call') {
       const asked = parseLevelCall(data);
       if (typeof asked === 'string') {
@@ -29,6 +30,8 @@ export function levelsHandlers(game: Game) {
       const refused = levelCall.start(authorOf(), asked.characters);
       if (refused !== null) send(socket, { type: 'refused', reason: refused });
     } else if (kind === 'level-cancel') {
+      const entries = levelCall.entries(rawLines, describeDraft);
+      if (entries.length > 0) ended = { reason: 'cancelled', entries };
       levelCall.end(authorOf(), 'cancelled');
     } else {
       const problems: string[] = [];
@@ -47,10 +50,14 @@ export function levelsHandlers(game: Game) {
         rawLines.push(written);
         characterFileChanged(entry.character);
       }
-      if (levelCall.entries(rawLines, describeDraft).every((e) => e.status === 'done')) levelCall.end(authorOf(), 'confirmed');
+      const after = levelCall.entries(rawLines, describeDraft);
+      if (after.every((e) => e.status === 'done')) {
+        if (after.length > 0) ended = { reason: 'confirmed', entries: after };
+        levelCall.end(authorOf(), 'confirmed');
+      }
       if (problems.length > 0) send(socket, { type: 'refused', reason: problems.join('; ') });
     }
-    broadcastLevelCall();
+    broadcastLevelCall(ended);
   };
 
   const raw: Handler = ({ data, kind, socket, who, authorOf }) => {

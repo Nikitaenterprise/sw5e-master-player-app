@@ -7,7 +7,7 @@
 import type { WebSocket } from 'ws';
 import type {
   Author, ChatLine, Client, CompanionSummary, FromServer, GameEvent, HandoutLine, HolotableEffect, HomebrewItem,
-  LevelUpChoice, RawEvent, SheetSummary, ShipSummary, ToServer,
+  LevelCallEnded, LevelUpChoice, RawEvent, SheetSummary, ShipSummary, ToServer,
 } from '@holotable/protocol';
 import type { Compendium } from '@holotable/compendium';
 import type { EnemyProfile, PartyKit, RestKind, RestPlan } from '../../../../packages/engine/src/index.js';
@@ -108,7 +108,7 @@ export interface Game {
 
   // Levels and questions
   readonly levelCall: LevelCall;
-  readonly broadcastLevelCall: () => void;
+  readonly broadcastLevelCall: (ended?: LevelCallEnded) => void;
   readonly describeDraft: (slug: string, choice: LevelUpChoice) => string;
   readonly questions: Questions;
   readonly broadcastQuestions: () => void;

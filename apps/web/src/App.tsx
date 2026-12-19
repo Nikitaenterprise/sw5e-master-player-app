@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { SessionBundle, StorySource, StoryStatblock, CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
+import type { LevelCallEnded, SessionBundle, StorySource, StoryStatblock, CharacterProfile, ChoiceGap, RawChoice, RawNote, TurnAction, Handout, RestedMessage, CharacterState, CombatState, CompanionSummary, FeatureEffectSummary, HolotableEffect, HomebrewItem, FightSummary, Fighter, GameEvent, LastAttack, SceneNote, SceneUndo, SessionClosed, SheetSummary, SlotRow, StateValue, ThrownItem, WhoCounts } from '@holotable/protocol';
 import {
   connect,
   roleFromUrl,
@@ -28,7 +28,7 @@ import { ShipPanel, ShipStrip, SpaceFight, StationTurn, SIZE_UK } from './Ship.j
 import { MyStation } from './RoleCards.js';
 import { ChoiceGaps, NextLevels, PhoneQuestions } from './Levels.js';
 import { WeaponPartsLine } from './Parts.js';
-import { CompanionLevelPage, LevelCallDesk, LevelUpPage, PhoneLevelUp } from './LevelUp.js';
+import { CompanionLevelPage, LevelCallDesk, LevelUpPage, PhoneLevelOver, PhoneLevelUp } from './LevelUp.js';
 import { RankPage, ShipLevelLinks, TierPage } from './ShipLevels.js';
 import { ShipPrintLinks } from './ShipSheet.js';
 import { saveChosen } from './Choose.js';
@@ -1013,6 +1013,8 @@ export function PhoneScreen({
   const phoneTerm = useTerm();
   const [chosen, setView] = useState<PhoneView>(initialView);
   const [seen, setSeen] = useState<string[]>(() => readSeen(character));
+  /** The ending of a level the player has read (F-213): the card goes, the next one comes. */
+  const [readEnding, setReadEnding] = useState<LevelCallEnded | null>(null);
   const [chatSeen, setChatSeen] = useState<string[]>(() => readChatSeen(character));
   const state = withQueued(snapshot.characters[character], snapshot.queued, character) ?? {};
   const waiting = queuedFields(snapshot.queued, character);
@@ -1094,6 +1096,12 @@ export function PhoneScreen({
       {(() => {
         // A level called at the table (F-137): the phone gets its own entry only.
         const entry = snapshot.levelCall?.entries.find((e) => e.character === character);
+        // The call is over (F-213): how, until the player has read it.
+        const over = snapshot.levelEnded?.entries.find((e) => e.character === character);
+        if (entry === undefined && over !== undefined && snapshot.levelEnded !== readEnding) {
+          const ended = snapshot.levelEnded as LevelCallEnded;
+          return <PhoneLevelOver reason={ended.reason} entry={over} dismiss={() => setReadEnding(ended)} />;
+        }
         return entry === undefined ? null : (
           <PhoneLevelUp
             who={character}

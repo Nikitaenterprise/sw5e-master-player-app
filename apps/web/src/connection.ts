@@ -3,7 +3,7 @@
 // The client never considers itself the source of truth (ADR 0002). It sends
 // intents and listens for events. If the socket drops it reconnects on its own,
 // because nobody at the table should reload a phone page over a two-second wifi dip.
-import { rebase, type CharacterProfile, type ChatMessage, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type StoryStatblock, type ToServer } from '@holotable/protocol';
+import { rebase, type CharacterProfile, type ChatMessage, type EncounterProposal, type EnemyShipSize, type ShipDamageOptions, type ShipState, type ShipSummary, type Handout, type HolotableEffect, type HomebrewDef, type HomebrewItem, type SceneNote, type RawChoice, type RawNote, type LevelCallEnded, type LevelCallMessage, type LevelUpChoice, type Question, type NpcRecord, type SceneUndo, type SceneNpc, type WeatherNow, type WeatherWhy, type RoleCard, type ShipActionCard, type CompanionSummary, type FightSummary, type CharacterState, type Client, type CombatState, type WhoCounts, type FromServer, type RestedMessage, type GameEvent, type GlossaryRow, type Intent, type Role, type SessionClosed, type SheetSummary, type StateField, type StoryStatblock, type ToServer } from '@holotable/protocol';
 
 export type Connection =
   | { status: 'connecting' }
@@ -87,6 +87,8 @@ export interface Snapshot {
   rawNotes: RawNote[];
   /** A level called at the table (F-137): the GM sees everyone, a phone sees itself. */
   levelCall: LevelCallMessage['call'];
+  /** How the last call ended (F-213), kept until the next one: the phone says it until it is read. */
+  levelEnded: LevelCallEnded | null;
   /** Questions about past levels' choices (F-138): the GM's all, a phone its own. */
   questions: Question[];
   /** What broke in the last hot update (F-141) — the GM's red line; null — nothing. */
@@ -139,6 +141,7 @@ export const EMPTY: Snapshot = {
   sceneNotes: [],
   rawNotes: [],
   levelCall: null,
+  levelEnded: null,
   questions: [],
   hotProblem: null,
   sheetProblems: [],
@@ -440,7 +443,8 @@ export function connect(
           update({ rawNotes: m.notes });
           break;
         case 'level-call':
-          update({ levelCall: m.call });
+          // A new call makes the old ending old news; a reconnect (no `ended`) keeps it.
+          update({ levelCall: m.call, ...(m.ended !== undefined ? { levelEnded: m.ended } : m.call !== null ? { levelEnded: null } : {}) });
           break;
         case 'questions':
           update({ questions: m.questions });
