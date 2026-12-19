@@ -26,7 +26,7 @@ describe('F-203 доказ, що тест ловить поломку', () => {
   it('кожна готова фіча каже, що в ній зламали і що впало', () => {
     const done = features.filter((f) => bound(f.id) && f.text.includes('**Статус:** готова'));
     expect(done.length, 'готові фічі знайдено').toBeGreaterThan(0);
-    const silent = done.filter((f) => !/[ву]пал|пада/.test(proofIn(f.text))).map((f) => `F-${String(f.id)}`);
+    const silent = done.filter((f) => !/[ву]па[вл]|пада/.test(proofIn(f.text))).map((f) => `F-${String(f.id)}`);
     expect(silent, 'немає рядка **Зламано навмисно:** зі словами, яка перевірка впала').toEqual([]);
   });
 
