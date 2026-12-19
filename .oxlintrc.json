@@ -1,0 +1,26 @@
+{
+  // The linter (F-206): mistakes the types cannot see — a promise nobody waits for, a hook
+  // that keeps an old value. Not style: a rule that only argues about taste is off.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "oxc"],
+  "categories": { "correctness": "error" },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+
+    // The rule books come as plain JSON, so every field read from them is "unknown" to the
+    // types: 25 honest String(doc['x']) and no mistakes among them.
+    "typescript/no-base-to-string": "off",
+    // Advice for the React Compiler, which this project does not use: "5 minutes ago" is
+    // meant to read the clock, and an emptied search box is meant to empty its list.
+    "react/purity": "off",
+    "react/set-state-in-effect": "off",
+    // Tests are .ts without JSX, so children can only be a prop there.
+    "react/no-children-prop": "off"
+  },
+  // The last two are in .gitignore as well, but a downloaded zip has no git to ask.
+  "ignorePatterns": ["vendor", "reference", "state", "apps/web/dist", "node_modules", ".node26"]
+}

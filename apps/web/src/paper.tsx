@@ -278,6 +278,8 @@ export function fitScale(heightMm: number, scale: number): number {
 export function Sheet({ children }: { children: ReactNode }): JSX.Element {
   const ref = useRef<HTMLElement>(null);
   const [scale, setScale] = useState(1);
+  // Measured after every drawing on purpose: fitScale only ever shrinks, so it stops by itself.
+  // oxlint-disable-next-line react/exhaustive-deps
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) return;

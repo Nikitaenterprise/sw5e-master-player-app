@@ -4952,7 +4952,7 @@ export function Card({
   setEffects,
   items,
   useItem,
-  useFeature,
+  useFeature: spendFeature, // renamed: a name that starts with "use" is a hook's
   party = [],
   scene: sceneOn,
   setInspiration,
@@ -5242,12 +5242,12 @@ export function Card({
         {...(useItem === undefined ? {} : { use: useItem })}
         spend={false}
       />
-      {useFeature !== undefined && (sheet?.featureEffects ?? []).map((f) => (
+      {spendFeature !== undefined && (sheet?.featureEffects ?? []).map((f) => (
         <FeatureButton
           key={f.feature}
           feature={f}
           allies={party.filter((p) => p !== slug)}
-          use={(allies) => useFeature(f.feature, allies)}
+          use={(allies) => spendFeature(f.feature, allies)}
           {...(() => {
             // How many uses are left, right here on the card (F-174): the GM presses this
             // button, and the press is what spends one.

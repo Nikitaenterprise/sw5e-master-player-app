@@ -12,8 +12,9 @@
     "apps/*"
   ],
   "scripts": {
-    "check": "node tools/green-check.ts begin && npm run typecheck && npm run test && npm run build && node tools/green-check.ts end",
+    "check": "node tools/green-check.ts begin && npm run typecheck && npm run lint && npm run test && npm run build && node tools/green-check.ts end",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "node tools/lint.mjs",
     "test": "vitest run --passWithNoTests",
     "build": "vite build --config apps/web/vite.config.ts",
     "start": "npm run build && tsx apps/server/src/run.ts",
@@ -27,6 +28,8 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "tsx": "^4.23.15",
     "typescript": "~7.1.2",
     "vite": "~8.4.2",

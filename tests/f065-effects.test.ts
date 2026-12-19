@@ -149,9 +149,9 @@ describe('F-065 · ефекти в рушії', () => {
 
     s2.send(JSON.stringify({ type: 'combat-start' }));
     s2.send(JSON.stringify({ type: 'combat-end' }));
-    await until(() => (server?.state.one('nigra-4')?.holotableEffects as HolotableEffect[]).length === 1);
+    await until(() => (server?.state.one('nigra-4')?.holotableEffects as HolotableEffect[] | undefined)?.length === 1);
     s2.send(JSON.stringify({ type: 'rest', kind: 'long' }));
-    await until(() => (server?.state.one('nigra-4')?.holotableEffects as HolotableEffect[]).length === 0);
+    await until(() => (server?.state.one('nigra-4')?.holotableEffects as HolotableEffect[] | undefined)?.length === 0);
   });
 
   it('екрани: ефект на карточці, ▲ біля навички, форма для майстра, список у гравця', () => {

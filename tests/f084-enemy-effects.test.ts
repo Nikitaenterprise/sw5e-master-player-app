@@ -131,7 +131,7 @@ describe('F-084 · ефекти й сейви на ворогах', () => {
     const charisma = admiral.find((s) => s.ability === 'Charisma');
     expect(charisma?.unclear, 'число сейва не приїхало — сказати про це').toBe(true);
     expect(charisma?.book, 'книжковим його не називаємо').toBe(false);
-    expect(charisma?.modifier).toBe((compendium.get('monster', 'grand-admiral')?.['abilities'] as Record<string, { modifier: number }>)['charisma']?.modifier);
+    expect(charisma?.modifier).toBe((compendium.get('monster', 'grand-admiral')?.['abilities'] as Record<string, { modifier: number }> | undefined)?.['charisma']?.modifier);
     expect(toMonsterAbility('  WIS ')).toBe('Wisdom');
     expect(toMonsterAbility('Constitution')).toBe('Constitution');
     expect(toMonsterAbility('Luck')).toBeUndefined();

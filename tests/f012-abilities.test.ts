@@ -225,7 +225,6 @@ describe('F-012 · рушій: базові характеристики', () =>
         compare(skill, golden.skillModifiers[skill as SkillName] ?? null, computed.skills[skill].modifier);
       }
     }
-    // eslint-disable-next-line no-console
     console.log(`  золотий тест: звірено ${checked} чисел`);
     expect(wrong, `рушій розійшовся зі sw5e.com:\n${wrong.join('\n')}`).toEqual([]);
   });

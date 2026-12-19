@@ -9,7 +9,7 @@
 // so Алістер's vibrorapier shows +4 there instead of +6. We follow the books, by the
 // owner's ruling of 2026-11-16, and say so in a warning when we cannot tell.
 import type { AbilityName, RawCharacter } from '../../schema/src/rawCharacter.js';
-import type { Compendium, CompendiumDoc } from '../../compendium/src/index.js';
+import type { Compendium } from '../../compendium/src/index.js';
 
 export type WeaponCategory = 'Blaster' | 'Lightweapon' | 'Vibroweapon';
 export type WeaponTier = 'simple' | 'martial' | 'exotic';
@@ -198,7 +198,7 @@ export function computeWeapons(
   const out: WeaponAttack[] = [];
 
   const build = (
-    name: string, doc: CompendiumDoc | null, properties: string[], damageDice: string,
+    name: string, properties: string[], damageDice: string,
     damageType: string, classification: string | null,
     tweak: { bonus?: number | null; override?: number | null } | undefined,
     custom: boolean,
@@ -249,7 +249,6 @@ export function computeWeapons(
       custom,
       breakdown: { ability: abilityMod, proficiency: profPart, tweak: tweakBonus },
     });
-    void doc;
   };
 
   for (const item of raw.equipment) {
@@ -258,7 +257,7 @@ export function computeWeapons(
     if (doc === undefined || String(doc['category']) !== 'weapon') continue;
     const damage = doc['damage'] as { numberOfDice?: number; dieFaces?: number; type?: string } | undefined;
     build(
-      doc.name, doc,
+      doc.name,
       (doc['properties'] as string[] | undefined) ?? [],
       `${damage?.numberOfDice ?? 1}d${damage?.dieFaces ?? 4}`,
       String(damage?.type ?? 'kinetic'),
@@ -272,7 +271,7 @@ export function computeWeapons(
     if (String(item.equipmentCategory ?? '') !== 'Weapon') continue;
     const dieSize = item.tweaks?.damageDice?.dieSize ?? 4;
     build(
-      item.name.trim(), null, [],
+      item.name.trim(), [],
       `${item.damageNumberOfDice ?? 1}d${dieSize}`,
       String(item.damageType ?? 'kinetic'), null,
       item.tweaks?.toHit, true,

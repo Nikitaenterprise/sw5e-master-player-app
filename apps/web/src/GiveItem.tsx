@@ -121,7 +121,10 @@ export function GiveItem({
   }, [initialStory]);
 
   const shown = (english: string): string => thingName(term, english);
-  const found = useMemo(() => findThings(q, homebrew, books, shown, story), [q, homebrew, books, story, term]);
+  const found = useMemo(
+    () => findThings(q, homebrew, books, (english) => thingName(term, english), story),
+    [q, homebrew, books, story, term],
+  );
   const typedNew = q.trim() !== '' && !found.some((t) => itemKey(t.name) === itemKey(q));
   const n = Math.max(1, Math.floor(Number(count) || 1));
   const whoName = party.find((p) => p.slug === who)?.name ?? who;

@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 const archive = join(root, 'vendor', 'sw5e-database.tar.gz');

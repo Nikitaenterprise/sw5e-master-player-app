@@ -156,7 +156,6 @@ describe('F-017 · суперіориті й маневри', () => {
         if (actual !== dc) wrong.push(`${file} · DC ${group}: у книзі ${dc}, рушій дав ${String(actual)}`);
       }
     }
-    // eslint-disable-next-line no-console
     console.log(`  маневри: звірено ${checked} чисел`);
     expect(wrong, `рушій розійшовся з книгою:\n${wrong.join('\n')}`).toEqual([]);
   });

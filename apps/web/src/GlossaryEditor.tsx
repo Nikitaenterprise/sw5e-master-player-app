@@ -74,6 +74,9 @@ export function GlossaryEditor({
     if (searchAll === undefined || q.length < 2) return;
     const timer = setTimeout(() => searchAll(q), 250);
     return () => clearTimeout(timer);
+    // Only the words typed: `searchAll` is new on every drawing, and its answer draws again —
+    // listed here, it would ask the server four times a second for ever.
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [q]);
   const known = new Set(rows.map((r) => r.key));
   const extra = found.q === q ? found.rows.filter((r) => !known.has(r.key)) : [];

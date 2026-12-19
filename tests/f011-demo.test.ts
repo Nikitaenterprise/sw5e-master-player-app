@@ -87,6 +87,8 @@ describe('F-011 · демо на чотирьох екранах', () => {
       createTextNode: (text: string) => ({ text }),
       getElementById: (id: string) => (id === 'grid' ? grid : null),
     };
+    // The page's own script, from our own file: running it is the point of this test.
+    // oxlint-disable-next-line typescript/no-implied-eval
     new Function('document', code as string)(document);
 
     expect(grid.children, 'демо мусить побудувати чотири панелі').toHaveLength(4);

@@ -112,7 +112,7 @@ Excel з ініціативою, лист корабля в PowerPoint і обм
 ## Стек
 
 Node 26+, TypeScript 7, npm workspaces. Сервер: `node:http` + `ws`. Клієнт:
-Vite 8 + React 19. Тести: Vitest 5. Пошук: `minisearch`. QR: `qrcode`. Усе на чистому
+Vite 8 + React 19. Тести: Vitest 5. Лінтер: `oxlint`. Пошук: `minisearch`. QR: `qrcode`. Усе на чистому
 JS — див. ADR 0004. Пастки оновлення — у `docs/ПРОГРЕС.md`, розділ
 «Стек і перевірки».
 

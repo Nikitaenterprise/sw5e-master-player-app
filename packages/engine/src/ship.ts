@@ -159,7 +159,7 @@ export function computeShip(raw: RawShip, compendium: Compendium): ComputedShip 
   if (shieldItem !== undefined) {
     const capacity = multiplier(block(shieldItem, 'shield')['capacityMultiplier']);
     const regeneration = multiplier(block(shieldItem, 'shield')['regenerationRateCoefficient']);
-    if (capacity === null || regeneration === null) warnings.push(`множників щита «${shieldItem['name']}» не прочитано`);
+    if (capacity === null || regeneration === null) warnings.push(`множників щита «${String(shieldItem['name'])}» не прочитано`);
     shields = {
       max: Math.floor(pool(mod('Strength')) * (capacity ?? 1)),
       regeneration: Math.floor(faces * (regeneration ?? 1)),

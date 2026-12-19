@@ -51,6 +51,7 @@ export function merge(kinds: (ChangeKind | null)[]): { client: boolean; server: 
 /** The first lines of a failure, enough for the GM to tell someone what broke. */
 export function shortError(output: string): string {
   // Terminal colours and the builder's own headings say nothing to the GM.
+  // oxlint-disable-next-line no-control-regex
   const lines = output.replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((l) => l.trim())
     .filter((l) => l.trim() !== '' && !/^(error during build:|Build failed with \d+ errors?:?)$/i.test(l.trim()));
   // The fault, and where it is: a file with its line number tells whoever fixes it where to look.

@@ -95,7 +95,7 @@ describe('F-145 · шрифт заголовків', () => {
 
   it('шрифт справді має всю українську абетку — прочитано з самого файла', () => {
     const can = charactersOf(FONT);
-    const missing = [...UKRAINIAN].filter((c) => !can.has(c.codePointAt(0) ?? 0));
+    const missing = Array.from(UKRAINIAN).filter((c) => !can.has(c.codePointAt(0) ?? 0));
     expect(missing, `у шрифті немає: ${missing.join('')}`).toEqual([]);
     // The apostrophe the sheets really use, and the hryvnia sign the paper may show.
     expect(can.has(0x02BC), 'апостроф ʼ (U+02BC), яким набрано «імʼя»').toBe(true);
