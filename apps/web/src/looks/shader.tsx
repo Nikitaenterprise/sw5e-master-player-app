@@ -9,6 +9,9 @@
 //     dropped (browsers allow only ~16 live contexts, and the page has thirty shaders), and
 //     while the tab is hidden the shared loop stops.
 //  3. prefers-reduced-motion: one still frame, no loop.
+//  4. Only on a real GPU. Where WebGL would be drawn by the processor (no GPU, or one the
+//     browser does not trust), the context is given back and the look shows without its
+//     shader: drawn in software, the shaders froze the page for seconds each (F-214).
 //
 // All shaders on the page share one requestAnimationFrame loop, so the meter at the top can
 // say honestly how many are drawing and at what frame rate — and that the GPU sleeps when
@@ -64,6 +67,7 @@ const looping = new Set<Runner>();
 let frameRequest = 0;
 let framesDrawn = 0;
 let pageVisible = typeof document === 'undefined' ? true : !document.hidden;
+let noGpu = false;
 const watchers = new Set<() => void>();
 
 function tick(now: number): void {
@@ -84,19 +88,47 @@ if (typeof document !== 'undefined') {
   });
 }
 
-/** For the meter: frames drawn so far by the shared loop, and how many shaders are in it. */
-export function shaderStats(): { frames: number; drawing: number } {
-  return { frames: framesDrawn, drawing: looping.size };
+/** For the meter: frames drawn so far by the shared loop, how many shaders are in it, and
+ * whether the browser refused a shader for want of a GPU. */
+export function shaderStats(): { frames: number; drawing: number; noGpu: boolean } {
+  return { frames: framesDrawn, drawing: looping.size, noGpu };
 }
 
 interface Live { canvas: HTMLCanvasElement; gl: WebGLRenderingContext; time: WebGLUniformLocation | null; res: WebGLUniformLocation | null }
 
-/** A canvas with its program, or null when the browser has no WebGL or the shader is wrong. */
-function build(host: HTMLElement, fragment: string): Live | null {
+/** Why a shader does not draw: no GPU to draw it (or no WebGL at all), or the shader is wrong. */
+type Refusal = 'no-gpu' | 'broken';
+
+/**
+ * WebGL drawn by the processor, by the renderer's name: Chrome's SwiftShader, Windows' WARP
+ * ("Microsoft Basic Render Driver"), Mesa's llvmpipe and softpipe. The browser's own flag
+ * (failIfMajorPerformanceCaveat) is not enough: Chrome told to use SwiftShader does not raise it.
+ */
+export function softwareRenderer(name: string): boolean {
+  return /swiftshader|basic render driver|llvmpipe|softpipe|software/i.test(name);
+}
+
+function rendererName(gl: WebGLRenderingContext): string {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info === null ? gl.RENDERER : info.UNMASKED_RENDERER_WEBGL));
+}
+
+/** A canvas with its program, or why there is none. */
+function build(host: HTMLElement, fragment: string): Live | Refusal {
+  // Asked once a page: in software every new context alone stalls the page for half a second.
+  if (noGpu) return 'no-gpu';
   const canvas = document.createElement('canvas');
   canvas.className = 'lk-canvas';
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: true, depth: false, powerPreference: 'low-power', premultipliedAlpha: false });
-  if (gl === null) return null;
+  const gl = canvas.getContext('webgl', {
+    antialias: false, alpha: true, depth: false, powerPreference: 'low-power', premultipliedAlpha: false,
+    // Software WebGL is refused: the processor would compute every pixel of every frame.
+    failIfMajorPerformanceCaveat: true,
+  });
+  if (gl === null || softwareRenderer(rendererName(gl))) {
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    noGpu = true;
+    return 'no-gpu';
+  }
   const compile = (type: number, source: string): WebGLShader | null => {
     const shader = gl.createShader(type);
     if (shader === null) return null;
@@ -111,11 +143,11 @@ function build(host: HTMLElement, fragment: string): Live | null {
   const vs = compile(gl.VERTEX_SHADER, VERTEX);
   const fs = compile(gl.FRAGMENT_SHADER, PRELUDE + fragment);
   const program = gl.createProgram();
-  if (vs === null || fs === null || program === null) return null;
+  if (vs === null || fs === null || program === null) return 'broken';
   gl.attachShader(program, vs);
   gl.attachShader(program, fs);
   gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) return null;
+  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) return 'broken';
   gl.useProgram(program);
   // One triangle bigger than the screen: no seam down the diagonal.
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -138,7 +170,7 @@ export function Shader({ frag, className = '', scale = 1 }: { frag: string; clas
     const el = host.current;
     if (el === null) return undefined;
     let live: Live | null = null;
-    let broken = false;
+    let refused: Refusal | null = null;
     let onScreen = false;
     let frames = 0;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -170,10 +202,11 @@ export function Shader({ frag, className = '', scale = 1 }: { frag: string; clas
     const update = (): void => {
       const mode = shaderMode({ onScreen, pageVisible, reducedMotion: motion.matches });
       if (mode === 'off') drop();
-      else if (live === null && !broken) {
-        live = build(el, frag);
-        broken = live === null;
-        el.dataset['gl'] = broken ? 'none' : 'yes';
+      else if (live === null && refused === null) {
+        const built = build(el, frag);
+        if (typeof built === 'string') refused = built;
+        else live = built;
+        el.dataset['gl'] = refused ?? 'yes';
       }
       if (mode === 'loop' && live !== null) looping.add(runner);
       else looping.delete(runner);

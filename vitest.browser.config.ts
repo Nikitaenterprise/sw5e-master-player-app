@@ -12,6 +12,9 @@ if (findBrowser(process.platform, process.env, existsSync) === null) {
 export default defineConfig({
   test: {
     include: ['tests/browser/*.browser.ts'],
+    // One file after another: each starts its own Chrome, and side by side on a four-core
+    // machine (GitHub's Windows) they starved each other into timeouts (F-214).
+    fileParallelism: false,
     testTimeout: 90_000,
     hookTimeout: 60_000,
   },

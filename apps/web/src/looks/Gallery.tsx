@@ -18,10 +18,11 @@ function Meter(): ReactElement {
     let last = shaderStats().frames;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     const timer = window.setInterval(() => {
-      const { frames, drawing } = shaderStats();
+      const { frames, drawing, noGpu } = shaderStats();
       const fps = frames - last;
       last = frames;
-      if (still.matches) setText('Рух вимкнено в системі — шейдери стоять одним кадром, GPU спить');
+      if (noGpu) setText('Відеокарти немає · шейдери вимкнено');
+      else if (still.matches) setText('Рух вимкнено в системі — шейдери стоять одним кадром, GPU спить');
       else if (drawing === 0) setText('GPU спить · жоден шейдер не малює');
       else setText(`GPU працює · шейдерів на екрані: ${String(drawing)} · ${String(fps)} кадрів/с`);
     }, 1000);

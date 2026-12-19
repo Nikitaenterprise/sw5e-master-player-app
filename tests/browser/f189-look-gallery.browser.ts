@@ -13,6 +13,8 @@ import { browserPath, mustRun } from './stand.js';
 
 const root = join(import.meta.dirname, '..', '..');
 let browser: Browser;
+/** A second Chrome, made to draw WebGL in software — a machine with no GPU. */
+let soft: Browser | undefined;
 let server: Server;
 let dir: string;
 let context: BrowserContext;
@@ -32,9 +34,10 @@ function sizes(folder: string): Record<string, number> {
   return out;
 }
 
-async function open(options: { reducedMotion?: 'reduce' } = {}): Promise<void> {
-  context = await browser.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 3, ...options });
+async function open(options: { reducedMotion?: 'reduce' } = {}, using: Browser = browser, before?: () => void): Promise<void> {
+  context = await using.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 3, ...options });
   page = await context.newPage();
+  if (before !== undefined) await page.addInitScript(before);
   page.setDefaultTimeout(15_000);
   const origin = `http://127.0.0.1:${String(server.port)}`;
   page.on('request', (r) => { if (!r.url().startsWith(origin) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) foreign.push(r.url()); });
@@ -42,6 +45,15 @@ async function open(options: { reducedMotion?: 'reduce' } = {}): Promise<void> {
   page.on('pageerror', (e) => faults.push(String(e)));
   await page.goto(`${origin}/looks.html`);
   await page.locator('[data-look]').first().waitFor();
+}
+
+/** What each shader layer on the page said about itself: drawing, no GPU, or a wrong shader.
+ * Waits until all have spoken — the last one scrolled to is told it is seen a frame later. */
+async function verdicts(): Promise<Record<string, string>> {
+  const read = (): Promise<[string, string | null][]> => page.locator('.lk-shader').evaluateAll((els) =>
+    els.map((e): [string, string | null] => [e.closest('[data-look]')?.getAttribute('data-look') ?? '?', e.getAttribute('data-gl')]));
+  await expect.poll(async () => (await read()).filter(([, gl]) => gl === null).map(([id]) => id), { timeout: 10_000 }).toEqual([]);
+  return Object.fromEntries((await read()).map(([id, gl]) => [id, gl ?? '']));
 }
 
 /** The shader layer of a look: its mode and how many frames it has drawn. */
@@ -54,8 +66,7 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
   beforeAll(async () => {
     if (browserPath === null) throw new Error('Немає ні Chrome, ні Edge');
     if (!existsSync(join(root, 'apps', 'web', 'dist', 'looks.html'))) throw new Error('Клієнта не зібрано: спершу npm run build');
-    // SwiftShader: WebGL in software where the machine has no GPU (GitHub's runner).
-    browser = await chromium.launch({ executablePath: browserPath, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+    browser = await chromium.launch({ executablePath: browserPath });
   });
   afterAll(() => browser?.close());
   beforeEach(async () => {
@@ -71,6 +82,8 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
   });
   afterEach(async () => {
     await context?.close();
+    await soft?.close();
+    soft = undefined;
     await server.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     expect(faults, 'код сторінки падав').toEqual([]);
@@ -88,6 +101,8 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
 
     // Scroll through every look: none may break the page while it draws.
     for (const look of LOOKS) await page.locator(`[data-look="${look.id}"] .gal-stage`).scrollIntoViewIfNeeded();
+    // Where there is a GPU, every shader compiled; a wrong one would just quietly show nothing.
+    expect(Object.entries(await verdicts()).filter(([, gl]) => gl === 'broken').map(([id]) => id), 'шейдер не скомпілювався').toEqual([]);
 
     const card = (id: string) => page.locator(`[data-look="${id}"]`);
     await card(first.id).getByRole('checkbox', { name: 'подобається' }).check();
@@ -120,7 +135,9 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
     const meter = page.getByRole('status');
     await page.locator(`[data-look="${look.id}"] .gal-stage`).scrollIntoViewIfNeeded();
     await expect.poll(async () => (await shader(look.id)).mode, { timeout: 10_000 }).toMatch(/^(loop|no-gl)$/);
-    if ((await shader(look.id)).mode === 'loop') {
+    // No GPU on this machine (GitHub's): the shader stays off, and the meter says why.
+    const gpu = (await shader(look.id)).mode === 'loop';
+    if (gpu) {
       const start = (await shader(look.id)).frames;
       await expect.poll(async () => (await shader(look.id)).frames, { timeout: 10_000 }).toBeGreaterThan(start + 5);
       await expect.poll(async () => meter.textContent(), { timeout: 5000 }).toContain('GPU працює');
@@ -132,7 +149,7 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect.poll(async () => (await shader(look.id)).mode, { timeout: 10_000 }).toBe('off');
     expect(await page.locator(`[data-look="${look.id}"] .lk-canvas`).count(), 'поза екраном полотно й контекст GPU віддано').toBe(0);
-    await expect.poll(async () => meter.textContent(), { timeout: 5000 }).toContain('GPU спить');
+    await expect.poll(async () => meter.textContent(), { timeout: 5000 }).toContain(gpu ? 'GPU спить' : 'Відеокарти немає');
   });
 
   it('«менше руху» в системі — шейдер стоїть одним кадром', async () => {
@@ -141,6 +158,7 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
     if (look === undefined) throw new Error('жодного шейдерного варіанта');
     await page.locator(`[data-look="${look.id}"] .gal-stage`).scrollIntoViewIfNeeded();
     await expect.poll(async () => (await shader(look.id)).mode, { timeout: 10_000 }).toMatch(/^(still|no-gl)$/);
+    const gpu = (await shader(look.id)).mode === 'still';
     const once = (await shader(look.id)).frames;
     // Thirty frames of the page go by — counted, not slept through — and the shader drew none.
     await page.evaluate(() => new Promise<void>((done) => {
@@ -149,6 +167,30 @@ describe.skipIf(browserPath === null && !mustRun)('F-189 огляд вигляд
       requestAnimationFrame(step);
     }));
     expect((await shader(look.id)).frames, 'жодного кадру після першого').toBe(once);
-    await expect.poll(async () => page.getByRole('status').textContent(), { timeout: 5000 }).toContain('Рух вимкнено');
+    await expect.poll(async () => page.getByRole('status').textContent(), { timeout: 5000 }).toContain(gpu ? 'Рух вимкнено' : 'Відеокарти немає');
+  });
+
+  it('без відеокарти шейдери не малюють — сторінка не замерзає, а лічильник каже чому', async () => {
+    // As on GitHub's machines: WebGL is there, but the processor would draw it (SwiftShader).
+    soft = await chromium.launch({ executablePath: browserPath ?? '', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    // Counts how many times the page asks for WebGL: each ask alone stalls a page with no GPU.
+    await open({}, soft, () => {
+      const original: unknown = Reflect.get(HTMLCanvasElement.prototype, 'getContext');
+      if (typeof original !== 'function') return;
+      Reflect.set(window, 'webglAsked', 0);
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+        value(this: HTMLCanvasElement, kind: string, ...rest: unknown[]): unknown {
+          if (kind === 'webgl') Reflect.set(window, 'webglAsked', Number(Reflect.get(window, 'webglAsked')) + 1);
+          return Reflect.apply(original, this, [kind, ...rest]);
+        },
+      });
+    });
+    const shaders = LOOKS.filter((l) => l.shader);
+    for (const look of shaders) await page.locator(`[data-look="${look.id}"] .gal-stage`).scrollIntoViewIfNeeded();
+    expect([...new Set(Object.values(await verdicts()))], 'жоден шейдер не взявся малювати процесором').toEqual(['no-gpu']);
+    expect(await page.evaluate(() => Number(Reflect.get(window, 'webglAsked'))), `WebGL спитано один раз, а не ${String(shaders.length)}`).toBe(1);
+    expect(await page.evaluate(() => document.createElement('canvas').getContext('webgl') !== null), 'у цьому Chrome WebGL є — лише без відеокарти').toBe(true);
+    expect(await page.locator('.lk-canvas').count(), 'на сторінці жодного полотна').toBe(0);
+    await expect.poll(async () => page.getByRole('status').textContent(), { timeout: 5000 }).toContain('Відеокарти немає');
   });
 });
