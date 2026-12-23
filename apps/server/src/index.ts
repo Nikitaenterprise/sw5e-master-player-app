@@ -87,6 +87,7 @@ import {
 import { catalogRows } from './catalog.js';
 import { localAddress, qrForTerminal } from './network.js';
 import { openInBrowser } from './open-browser.js';
+import { PORT_TAKEN, secondStart, whoHolds, type Decision } from './second-start.js';
 import { saveDir } from './handoff.js';
 import { findPicture, listStory, readStory, storyDir, storySources } from './story.js';
 import { loadGlossary, loadSummaries } from './glossary.js';
@@ -938,7 +939,7 @@ export async function start(
       answer(200, presentDoc(doc, glossary.terms, compendium));
       return;
     }
-    void serveFile(req, response, connected.size);
+    void serveFile(req, response, connected.size, demo);
   };
 
   // Everything a screen may ask for, one handler each (F-196). The compiler counts them:
@@ -1105,7 +1106,15 @@ export async function start(
     });
   });
 
-  await new Promise<void>((done) => http.listen(port, done));
+  // A taken port is an answer, not a crash (F-216): ws repeats the server's error on itself,
+  // and an error nobody listens to there used to end the process with a stack trace.
+  await new Promise<void>((done, fail) => {
+    ws.once('error', fail);
+    http.listen(port, () => {
+      ws.off('error', fail);
+      done();
+    });
+  });
   // Port 0: the kernel picks one, on every address at once. On macOS it can pick a port
   // that another program holds on 127.0.0.1 only (PhpStorm keeps 63342 there), and then
   // whoever knocks on 127.0.0.1 reaches that program, not us. Take another one (F-150).
@@ -1174,6 +1183,7 @@ async function serveFile(
   req: IncomingMessage,
   response: ServerResponse,
   connectedCount: number,
+  demo: boolean,
 ): Promise<void> {
   const rawText = (req.url ?? '/').split('?')[0] ?? '/';
   // Cyrillic paths arrive percent-encoded (%D0%B7...), so decode before matching.
@@ -1188,7 +1198,8 @@ async function serveFile(
 
   if (path === '/health') {
     response.writeHead(200, { 'content-type': TYPES['.json'] as string });
-    response.end(JSON.stringify({ alive: true, connectedNow: connectedCount }));
+    // Whether this is a demo: a second launcher asks before starting (F-216).
+    response.end(JSON.stringify({ alive: true, connectedNow: connectedCount, demo }));
     return;
   }
 
@@ -1220,11 +1231,46 @@ async function serveFile(
   }
 }
 
+/** Says why no second server starts, and opens the running one's page when that is the answer (F-216). */
+function refuse(decision: Decision, port: number): void {
+  console.log('');
+  for (const line of decision.lines) console.log(`  ${line}`);
+  if (decision.open !== null) {
+    const url = `http://localhost:${String(port)}${decision.open}`;
+    console.log(`  ${url}`);
+    openInBrowser(url);
+  }
+  console.log('');
+  process.exitCode = PORT_TAKEN;
+}
+
 /** Command-line entry: start the server and print how to connect to it. */
 export async function main(): Promise<void> {
   const port = Number(process.env['HOLOTABLE_PORT'] ?? DEFAULT_PORT);
   const demo = process.env['HOLOTABLE_DEMO'] === '1';
-  const server = await start(port, demo ? demoOptions(ROOT) : {});
+  const want = { demo, open: process.env['HOLOTABLE_OPEN'] ?? '', port };
+  // A second double-click (F-216): the port is asked about before anything is read or wiped.
+  // Port 0 is the tests' — the system picks a free one, there is nothing to ask.
+  if (port !== 0) {
+    const holder = await whoHolds(port);
+    if (holder.kind !== 'free') {
+      refuse(secondStart(want, holder), port);
+      return;
+    }
+  }
+  let server: Server;
+  try {
+    server = await start(port, demo ? demoOptions(ROOT) : {});
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+    // Taken in the moment between the question and the start: two launches at once.
+    const holder = await whoHolds(port);
+    refuse(secondStart(want, holder.kind === 'free' ? { kind: 'other' } : holder), port);
+    // The started half (its timers) must not keep the window from closing; the words above
+    // get a moment to reach a Windows console first, its writes are not synchronous.
+    setTimeout(() => process.exit(PORT_TAKEN), 300).unref();
+    return;
+  }
   const address = localAddress();
 
   console.log('');

@@ -118,7 +118,8 @@ describe('F-010 · сервер і підключення', () => {
     server = await start(0);
     const response = await fetch(`http://127.0.0.1:${server.port}/health`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ alive: true, connectedNow: 0 });
+    // `demo` since F-216: a second launcher asks what is running before it starts.
+    expect(await response.json()).toEqual({ alive: true, connectedNow: 0, demo: false });
   });
 
   it('майстер підключається і бачить себе одного', async () => {

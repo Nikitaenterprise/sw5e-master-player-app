@@ -22,6 +22,7 @@ import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, renameSync, rmSync, watch } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PORT_TAKEN } from '../apps/server/src/second-start.js';
 
 export type ChangeKind = 'client' | 'server' | 'both';
 
@@ -105,7 +106,7 @@ async function main(): Promise<void> {
   let firstStart = true;
 
   const startServer = (): void => {
-    child = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/run.ts'], {
+    const started = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/run.ts'], {
       cwd: root,
       stdio: 'inherit',
       env: {
@@ -115,6 +116,11 @@ async function main(): Promise<void> {
         HOLOTABLE_OPEN: firstStart ? (process.env['HOLOTABLE_OPEN'] ?? '/?as=gm') : '',
       },
     });
+    // Another Holotable already holds the port (F-216): the server said so and why; watching
+    // the code for a server that never started would only keep the window open for nothing.
+    // Only the first start: a restart may meet its predecessor still letting go.
+    if (firstStart) started.once('exit', (code) => { if (code === PORT_TAKEN) process.exit(PORT_TAKEN); });
+    child = started;
     firstStart = false;
   };
   const stopServer = async (): Promise<void> => {
