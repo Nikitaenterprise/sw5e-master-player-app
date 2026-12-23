@@ -4435,7 +4435,25 @@ export function nextTurnRound(combat: CombatState, id: string): number | null {
   if (mine === -1) return null;
   if (combat.turn === null) return combat.round;
   const now = queue.findIndex((f) => f.id === combat.turn);
+  // Moved below the current turn after having had one: no second turn this round (F-218).
+  if (mine > now && combat.turns !== undefined && actedThisRound(combat).has(id)) return combat.round + 1;
   return mine > now ? combat.round : combat.round + 1;
+}
+
+/**
+ * Who has had a turn in this round (F-218), read from the trail of turns (F-183) — nothing new
+ * is stored. A turn the GM stepped back from does not count: going back to someone takes back
+ * every turn after theirs, so "next" gives those turns again.
+ */
+export function actedThisRound(combat: CombatState): Set<string> {
+  const path: string[] = [];
+  for (const t of combat.turns ?? []) {
+    if (t.round !== combat.round) continue;
+    const seen = path.indexOf(t.id);
+    if (seen !== -1) path.length = seen;
+    path.push(t.id);
+  }
+  return new Set(path);
 }
 
 /**
@@ -4459,12 +4477,17 @@ export function nextTurn(
   // Walk the order one place at a time, passing over a downed enemy (F-096); going past
   // the end starts the next round, going before the start goes back one.
   const step = direction === 'next' ? 1 : -1;
+  // The order follows the sheets at once (F-209), so someone who has had their turn may now
+  // stand below the current one: "next" passes them, they do not act twice in a round (F-218).
+  // Only with the trail of turns; a state without it moves as it always did.
+  const acted = direction === 'next' && combat.turns !== undefined ? actedThisRound(combat) : new Set<string>();
   for (let moved = 1; moved <= queue.length; moved += 1) {
     const place = at + step * moved;
     const wrapped = place >= queue.length || place < 0;
     if (wrapped && direction === 'back' && combat.round <= 1) return { turn: combat.turn, round: 1 };
     const fighter = queue[(place + queue.length) % queue.length] as Fighter;
     if (skipsTurn(fighter)) continue;
+    if (!wrapped && acted.has(fighter.id)) continue;
     return { turn: fighter.id, round: combat.round + (wrapped ? step : 0) };
   }
   return { turn: combat.turn, round: combat.round };
