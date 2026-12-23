@@ -77,10 +77,10 @@ describe("F-013 · рушій: ХП і кубики здоровʼя", () => {
     }
   });
 
-  it('ініціатива — це модифікатор спритності', () => {
+  it('ініціатива — це модифікатор спритності (і половина майстерності, де клас її дає — F-217)', () => {
     for (const { file, computed } of sheets) {
       expect(computed.initiative, `${file}: ініціатива`)
-        .toBe(computed.abilities.Dexterity.modifier);
+        .toBe(computed.abilities.Dexterity.modifier + (computed.initiativeHalf?.bonus ?? 0));
     }
   });
 

@@ -158,7 +158,11 @@ export function explainSheet(sheet: ComputedSheet): SheetExplanations {
 
   const initiative: Explanation = {
     total: sheet.initiative,
-    parts: [abilityPart(sheet, 'Dexterity')],
+    // Named like on the skills (F-178, F-217): the book says "you can", so whoever skips it sees what to leave out.
+    parts: [
+      abilityPart(sheet, 'Dexterity'),
+      ...(sheet.initiativeHalf === undefined ? [] : [{ label: `половина майстерності (${sheet.initiativeHalf.feature})`, value: sheet.initiativeHalf.bonus }]),
+    ],
     notes: [],
   };
 

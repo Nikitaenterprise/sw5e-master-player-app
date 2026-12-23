@@ -16,8 +16,9 @@
 //
 // What the engine still does not do: decide. The book says "you CAN add", so every screen
 // that shows the number also shows where it came from (F-042) — a player who chooses not
-// to use it can see what to subtract. Initiative is deliberately left out: by the book it
-// is a Dexterity check too, and that is a separate question to the owner (docs/ЩО-МУСИТЬ-ЛЮДИНА.md).
+// to use it can see what to subtract. Initiative was left out at first — a separate
+// question, since it changes the order of a fight; on 23.12.2026 the owner said "by the
+// book" there too (F-217), so it gets the same +1 and names it the same way.
 import { describe, it, expect } from 'vitest';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -102,13 +103,20 @@ describe('F-178 · половина майстерності на перевір
     expect(why.skills.Stealth.parts.map((p) => p.label).some((l) => l.includes('половина')), 'у Stealth половини немає').toBe(false);
   });
 
-  it('ініціатива й пасивна увага не чіпані — це окреме питання до власника', () => {
+  it('ініціатива — теж за книгою (F-217): +1 від Led by the Force, назване в поясненні; пасивна увага не чіпана', () => {
     const alister = sheetOf('alister');
-    // By the book initiative is a Dexterity check with no proficiency in it, so the same
-    // sentence would add +1 here too. The owner has not been asked yet (docs/ЩО-МУСИТЬ-ЛЮДИНА.md), and until
-    // he answers the app adds nothing: an initiative that silently changed would change
-    // the order of a fight.
-    expect(alister.initiative, 'ініціатива — як була').toBe(alister.abilities.Dexterity.modifier);
+    // Initiative is a Dexterity check with no proficiency in it, so the same sentence adds
+    // +1 here. The owner chose the book on 23.12.2026 (docs/ЩО-МУСИТЬ-ЛЮДИНА.md, step 16).
+    expect(alister.initiative, 'ініціатива: Спритність + половина майстерності').toBe(alister.abilities.Dexterity.modifier + 1);
+    expect(alister.initiativeHalf).toEqual({ feature: 'Led by the Force', bonus: 1 });
+    const why = explainSheet(alister);
+    expect(why.initiative.parts.map((p) => `${p.label} ${String(p.value)}`), 'гравець бачить, що відняти, якщо не хоче').toContain('половина майстерності (Led by the Force) 1');
+    expect(why.initiative.parts.reduce((s, p) => s + p.value, 0), 'частини дають число').toBe(alister.initiative);
+    for (const name of PARTY.filter((p) => p !== 'alister')) {
+      const other = sheetOf(name);
+      expect(other.initiative, `${name}: ініціатива — як була`).toBe(other.abilities.Dexterity.modifier);
+      expect(other.initiativeHalf, name).toBeUndefined();
+    }
     // Passive perception follows Perception, and Perception is proficient, so it is
     // untouched either way — the number the owner copied off sw5e.com still holds.
     expect(alister.passivePerception).toBe(10 + alister.skills.Perception.modifier);

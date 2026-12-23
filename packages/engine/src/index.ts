@@ -92,8 +92,13 @@ export interface ComputedSheet {
   rollModes: Record<string, 'advantage' | 'disadvantage' | 'both'>;
   /** What puts each mark there, in words for the screen: an effect by its source, or the armour by name (F-200). */
   rollModeWhy: Record<string, string[]>;
-  /** Initiative is the Dexterity modifier; nothing in the five sheets changes it yet. */
+  /**
+   * The Dexterity modifier, what effects add, and half the proficiency bonus where a class
+   * feature gives it on checks without proficiency: initiative is a Dexterity check (F-217).
+   */
   initiative: number;
+  /** That half, named, for the hint beside the number (F-217). Absent when there is none. */
+  initiativeHalf?: { feature: string; bonus: number };
   passivePerception: number;
   /**
    * Things the engine could not work out and is not pretending to. The owner must be
@@ -436,6 +441,9 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
     warnings,
   );
 
+  // Initiative is a Dexterity check with no proficiency in it, so it gets the half too (F-217).
+  const halfInitiative = half !== null && half.bonus > 0 ? half : null;
+
   const skills = {} as Record<SkillName, SkillValue>;
   for (const skill of SKILLS) {
     const ability = SKILL_ABILITY[skill];
@@ -522,7 +530,9 @@ export function computeSheet(raw: RawCharacter, compendium: Compendium, effects:
     superiority,
     pendingChoices,
     speed: speciesSpeed(compendium, raw.species.name, warnings),
-    initiative: abilities.Dexterity.modifier + bonusFor('initiative'),
+    // By the book, as the owner said on 23.12.2026 (docs/ЩО-МУСИТЬ-ЛЮДИНА.md, step 16): the same half as on the skills.
+    initiative: abilities.Dexterity.modifier + (halfInitiative?.bonus ?? 0) + bonusFor('initiative'),
+    ...(halfInitiative === null ? {} : { initiativeHalf: { feature: halfInitiative.feature, bonus: halfInitiative.bonus } }),
     passivePerception: 10 + skills.Perception.modifier,
     effectParts,
     rollModes,
